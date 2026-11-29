@@ -1231,8 +1231,8 @@
           }
         }
         const EXPLICATIONS_PISTAGE = {
-          stricte: "Bloque tous les traqueurs connus : les pages chargent moins de scripts, vont plus vite et prennent moins de mémoire. Peut, rarement, empêcher un contenu intégré (connexion via un autre site, vidéo).",
-          equilibree: "Bloque les traqueurs connus en laissant passer ce qui sert le plus souvent aux contenus intégrés.",
+          stricte: "Bloque tous les traqueurs connus : les pages chargent moins de scripts, vont plus vite et prennent moins de mémoire. Attention : YouTube croit alors que vous bloquez la pub (« De quelles extensions disposez-vous ? »). Peut aussi empêcher un contenu intégré (connexion via un autre site, vidéo).",
+          equilibree: "Bloque les traqueurs connus en laissant passer ce qui sert le plus souvent aux contenus intégrés, et ce dont YouTube a besoin. Conseillée.",
           aucune: "Rien n'est bloqué : les pages chargent tous leurs scripts de pistage.",
         };
         $("seg-pistage").addEventListener("click", (e) => {
@@ -1808,7 +1808,7 @@
             ipc({ m: "lecturesCompter" });
           }
           const pistage = $("anti-pistage");
-          if (document.activeElement !== pistage) pistage.value = r.antiPistage || "stricte";
+          if (document.activeElement !== pistage) pistage.value = r.antiPistage || "equilibree";
           const n = r.adressesNettoyees || 0;
           $("txt-nettoyage").textContent =
             "Retire les paramètres de pistage (utm, fbclid, campagnes Amazon…) avant d'ouvrir une page." +

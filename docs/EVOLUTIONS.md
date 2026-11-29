@@ -1735,7 +1735,7 @@ une règle s'enregistre » de `tester-ui` (échoue sur l'ancien fichier, passe s
 `outils/eprouver-rangement-edition.mjs` (vraies Réglages, vrais clics et frappes, `reglages.json`
 relu, Trame relancé) — vert.
 
-## 10 quatervicies. 2026-11-29 — le témoin publicitaire de YouTube (0.4.104)
+## 10 quatervicies. 2026-11-29 — YouTube et la fenêtre « bloqueurs » : témoin servi, anti-pistage équilibré (0.4.104)
 
 Capture d'un fils : fenêtre YouTube « De quelles extensions disposez-vous ? » (AdBlock, Adblock
 Plus, uBlock Origin…), saute-pub **coupé**. Lu dans le lecteur (`base.js` b485e332) : quand le
@@ -1766,6 +1766,18 @@ Preuves : `cargo test` 286/286 (2 nouveaux : témoin servi à l'identique, rien 
 0.0.0.0) : vert sur la nouvelle version (page locale `google_ad_status = 1`, lu depuis youtube.com,
 journal), **rouge sur la 0.4.103 installée**. **Pas éprouvé** : la fenêtre elle-même, qu'un profil
 neuf avec « Tout refuser » ne déclenche jamais (le témoin n'y est pas chargé).
+
+**Choix de Clément (« 1 : Équilibrée partout »)** : l'anti-pistage par défaut devient
+**« équilibrée »** (`model::pistage_defaut`, valeur inconnue = équilibrée dans
+`moteur_ext::niveau_pistage`), et chaque profil en « stricte » y passe **une seule fois**
+(`Reglages::migrer_pistage`, drapeau `pistage_revu` : un « stricte » rechoisi ensuite est gardé),
+avec un message au démarrage. Réglages → Confidentialité : « Stricte » prévient que YouTube croit
+alors à un bloqueur ; « Équilibrée » est dite conseillée.
+
+Preuves de la 0.4.104 : `cargo test` 287/287 (passage unique : stricte → équilibrée, une fois ;
+désactivée gardée ; profil neuf), `tester-ui` 123/123, banc `eprouver-temoin-youtube.mjs` qui part
+d'un profil d'avant en « stricte » : passage écrit dans `reglages.json`, journal et message, témoin
+servi (page locale et youtube.com), puis « stricte » rechoisi gardé et appliqué au redémarrage.
 
 ## 11. L'état aujourd'hui
 

@@ -87,10 +87,11 @@ pub fn niveau_pistage(webview: &WebView, niveau: &str) -> Result<(), String> {
         ICoreWebView2Profile3, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
         COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT,
     };
+    // Valeur inconnue : l'equilibree, le defaut depuis la 0.4.104 (`model::pistage_defaut`).
     let valeur = match niveau {
         "aucune" => COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE,
-        "equilibree" => COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
-        _ => COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT,
+        "stricte" => COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT,
+        _ => COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
     };
     unsafe {
         webview
@@ -136,6 +137,8 @@ pub const FILTRE_AD_STATUS: &str = "https://static.doubleclick.net/instream/ad_s
 /// `hosts`) le fait echouer : YouTube conclut a un bloqueur et affiche « De quelles extensions
 /// disposez-vous ? », alors que les pubs passent. Servi ici, il ne depend plus du DNS ; les pubs,
 /// elles, sont toujours chargees normalement. Releve du 2026-11-29 (lecteur b485e332).
+/// Limite : l'anti-pistage « stricte » refuse ce domaine AVANT `WebResourceRequested` ; d'ou
+/// l'equilibree par defaut depuis la 0.4.104 (`model::pistage_defaut`).
 pub fn reponse_locale(uri: &str) -> Option<(&'static str, &'static str)> {
     let sans_requete = uri.split(['?', '#']).next().unwrap_or(uri);
     let chemin = sans_requete

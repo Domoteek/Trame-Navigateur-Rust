@@ -410,6 +410,10 @@ pub struct Reglages {
     /// Protection anti-pistage de WebView2 : "aucune", "equilibree" ou "stricte".
     #[serde(default = "pistage_defaut")]
     pub anti_pistage: String,
+    /// Le passage unique « stricte » -> « equilibree » de la 0.4.104 est fait
+    /// (`Reglages::migrer_pistage`) : un « stricte » choisi ensuite est garde.
+    #[serde(default)]
+    pub pistage_revu: bool,
     /// Portier « tunnel obligatoire » : quand il est allume et qu'aucun tunnel (VPN) n'est monte,
     /// Trame refuse d'ouvrir un site et affiche une page qui explique. Choix de Clement (2026-11-27)
     /// pour ne jamais laisser passer du trafic en clair a son insu.
@@ -536,8 +540,11 @@ impl Reglages {
     }
 }
 
+/// « equilibree » depuis la 0.4.104 (choix de Clement, 2026-11-29) : en « stricte », WebView2
+/// refuse depuis youtube.com le temoin publicitaire `ad_status.js`, et YouTube croit a un
+/// bloqueur de pub (« De quelles extensions disposez-vous ? »). L'equilibree est le defaut d'Edge.
 fn pistage_defaut() -> String {
-    "stricte".to_string()
+    "equilibree".to_string()
 }
 
 /// Ce qu'une extension coute, mesure et date.
@@ -633,6 +640,21 @@ impl Reglages {
         }
         anciennes.len()
     }
+
+    /// Passage unique de l'anti-pistage « stricte » a « equilibree » (0.4.104, voir
+    /// `pistage_defaut`). `None` : deja fait, rien a ecrire ; `Some(change)` : le drapeau vient
+    /// d'etre pose (reglages a ecrire), `change` dit si le niveau a bouge.
+    pub fn migrer_pistage(&mut self) -> Option<bool> {
+        if self.pistage_revu {
+            return None;
+        }
+        self.pistage_revu = true;
+        let change = self.anti_pistage == "stricte";
+        if change {
+            self.anti_pistage = pistage_defaut();
+        }
+        Some(change)
+    }
 }
 
 impl Default for Reglages {
@@ -656,6 +678,8 @@ impl Default for Reglages {
             nettoyer_adresses: true,
             garder_affiliation: true,
             anti_pistage: pistage_defaut(),
+            // Un profil neuf part deja de l'equilibree : rien a revoir.
+            pistage_revu: true,
         tunnel_oblige: false,
             pause_onglets: true,
             memoire_lecture: true,
@@ -1487,6 +1511,29 @@ mod tests {
         // Sans choix, c'est le manifeste qui decide.
         assert!(Reglages::default().extension_active("inconnue", true));
         assert!(!Reglages::default().extension_active("inconnue", false));
+    }
+
+    #[test]
+    fn l_anti_pistage_stricte_passe_une_fois_en_equilibree() {
+        // Profil d'avant la 0.4.104, en « stricte » (l'ancien defaut) : passe en equilibree.
+        let mut r: Reglages = serde_json::from_str(r#"{"anti_pistage":"stricte"}"#).unwrap();
+        assert_eq!(r.migrer_pistage(), Some(true));
+        assert_eq!(r.anti_pistage, "equilibree");
+        // Une seule fois : un « stricte » choisi ensuite reste, meme apres relecture du fichier.
+        r.anti_pistage = "stricte".into();
+        let mut relu: Reglages = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(relu.migrer_pistage(), None);
+        assert_eq!(relu.anti_pistage, "stricte");
+        // « Désactivée » n'est pas touchee, mais le drapeau est pose (a ecrire).
+        let mut aucune: Reglages = serde_json::from_str(r#"{"anti_pistage":"aucune"}"#).unwrap();
+        assert_eq!(aucune.migrer_pistage(), Some(false));
+        assert_eq!(aucune.anti_pistage, "aucune");
+        // Profil neuf ou fichier sans le champ : equilibree.
+        assert_eq!(Reglages::default().anti_pistage, "equilibree");
+        let mut neuf = Reglages::default();
+        assert_eq!(neuf.migrer_pistage(), None);
+        let sans: Reglages = serde_json::from_str("{}").unwrap();
+        assert_eq!(sans.anti_pistage, "equilibree");
     }
 
     #[test]
