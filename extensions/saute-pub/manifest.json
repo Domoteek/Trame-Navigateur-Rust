@@ -1,8 +1,9 @@
 {
   "name": "Saute-pub YouTube",
-  "version": "3.0.0",
-  "description": "Mode discret : laisse YouTube charger ses pubs (il ne voit donc pas de bloqueur), puis les rend muettes, les passe en accéléré et clique « Passer ». Masque les encarts et saute les passages sponsorisés signalés sur SponsorBlock.",
+  "version": "3.1.0",
+  "description": "Rend les pubs de YouTube muettes, les passe en accéléré et clique « Passer » ; saute les passages sponsorisés signalés sur SponsorBlock. Attention : YouTube peut repérer les pubs accélérées et bloquer la lecture (vidéo noire). Coupée par défaut.",
   "author": "Trame",
+  "enabled_by_default": false,
   "matches": [
     "*://www.youtube.com/*",
     "*://m.youtube.com/*",

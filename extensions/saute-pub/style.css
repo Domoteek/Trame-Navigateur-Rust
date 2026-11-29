@@ -1,29 +1,8 @@
-/* Encarts publicitaires autour du lecteur et dans la page de la video (pas la pub video
-   elle-meme : elle passe dans le lecteur, contenu.js s'en charge). */
-.ytp-ad-overlay-container,
-.ytp-ad-overlay-slot,
-.ytp-ad-image-overlay,
-#player-ads,
-ytd-player-legacy-desktop-watch-ads-renderer,
-ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
-/* Encarts sponsorises de l'accueil, des recherches et de la colonne de droite. */
-#masthead-ad,
-ytd-ad-slot-renderer,
-ytd-in-feed-ad-layout-renderer,
-ytd-promoted-sparkles-web-renderer,
-ytd-promoted-video-renderer,
-ytd-display-ad-renderer,
-ytd-banner-promo-renderer,
-ytd-statement-banner-renderer,
-ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
-ytd-rich-section-renderer:has(ytd-statement-banner-renderer),
-ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
-/* Fenetre « les bloqueurs de pub ne sont pas autorises », avec sa boite de dialogue : cacher le
-   message seul laissait la boite ouverte et son voile gris sur la page (contenu.js ferme le voile). */
-ytd-enforcement-message-view-model,
-tp-yt-paper-dialog:has(ytd-enforcement-message-view-model) {
-  display: none !important;
-}
+/* Plus aucun masquage d'encart publicitaire depuis la 3.1.0 (Trame 0.4.105) : YouTube verifie que
+   ses emplacements de pub (banniere de tete, encart a cote du lecteur, annonces du fil) sont
+   visibles, et bloque la lecture sinon (« La lecture des videos est bloquee si le bloqueur de
+   publicite est active », constat chez un fils de Clement le 2026-11-29). La fenetre
+   d'avertissement de YouTube n'est plus cachee non plus : elle explique la video noire. */
 
 /* Petit signe discret le temps qu'une pub soit sautee. */
 #trame-saute-pub {

@@ -175,11 +175,13 @@
   /* --- Voile gris orphelin -----------------------------------------------------------------
      Une fenetre de YouTube (« les bloqueurs de publicites ne sont pas autorises ») s'ouvre dans
      une boite de dialogue qui pose sur toute la page un voile gris (`tp-yt-iron-overlay-backdrop`)
-     qui prend les clics. style.css cache le message, debut.js le retire de la reponse : la boite
-     peut alors rester ouverte, vide ou cachee, avec son voile — la video grisee, plus rien de
-     cliquable, et a chaque rechargement (constat chez un fils de Clement, 2026-11-24).
+     qui prend les clics. Quand la boite reste ouverte, vide ou cachee, avec son voile : la video
+     grisee, plus rien de cliquable, et a chaque rechargement (constat chez un fils de Clement,
+     2026-11-24).
      Regle : un voile ouvert alors qu'AUCUNE fenetre de YouTube n'est visible est un orphelin,
-     on le ferme. Les vraies fenetres (partager, enregistrer…) gardent le leur. */
+     on le ferme. Les vraies fenetres (partager, enregistrer…) gardent le leur — la fenetre
+     d'avertissement des bloqueurs aussi depuis la 3.1.0 : la cacher laissait une video noire
+     sans explication (2026-11-29). */
   const visible = (el) => {
     if (!el || !el.isConnected) return false;
     const st = getComputedStyle(el);
@@ -198,8 +200,7 @@
       return;
     }
     const fenetres = document.querySelectorAll("tp-yt-paper-dialog, tp-yt-iron-dropdown, ytd-popup-container [role='dialog']");
-    // Une fenetre d'avertissement de bloqueur ne compte pas : on ne veut pas la voir.
-    const uneVraie = [...fenetres].some((f) => visible(f) && !f.querySelector("ytd-enforcement-message-view-model"));
+    const uneVraie = [...fenetres].some(visible);
     if (uneVraie) {
       orphelinVu = false;
       return;
@@ -213,11 +214,6 @@
       try { if (typeof v.close === "function") v.close(); } catch (e) {}
       v.style.setProperty("display", "none", "important");
       v.removeAttribute("opened");
-    }
-    // La boite d'avertissement elle-meme, si elle est la : refermee, pas seulement cachee.
-    for (const f of fenetres) {
-      if (!f.querySelector("ytd-enforcement-message-view-model") && visible(f)) continue;
-      try { if (typeof f.close === "function") f.close(); } catch (e) {}
     }
     // Le voile bloque aussi le defilement de la page.
     if (document.body && document.body.style.overflow === "hidden") document.body.style.overflow = "";

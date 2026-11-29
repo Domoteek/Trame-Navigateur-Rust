@@ -414,6 +414,10 @@ pub struct Reglages {
     /// (`Reglages::migrer_pistage`) : un « stricte » choisi ensuite est garde.
     #[serde(default)]
     pub pistage_revu: bool,
+    /// Le passage unique de la 0.4.105 est fait (`Reglages::migrer_pub_youtube` + regles de pub
+    /// du zappeur coupees) : ce qui est rallume ensuite le reste.
+    #[serde(default)]
+    pub pub_youtube_revue: bool,
     /// Portier « tunnel obligatoire » : quand il est allume et qu'aucun tunnel (VPN) n'est monte,
     /// Trame refuse d'ouvrir un site et affiche une page qui explique. Choix de Clement (2026-11-27)
     /// pour ne jamais laisser passer du trafic en clair a son insu.
@@ -655,6 +659,21 @@ impl Reglages {
         }
         Some(change)
     }
+
+    /// Passage unique de la 0.4.105 : le saute-pub est coupe (YouTube repere les pubs
+    /// accelerees et bloque la lecture). `None` : deja fait ; `Some(etait_allume)` : le drapeau
+    /// vient d'etre pose (reglages a ecrire). Les regles de pub du zappeur sont coupees a cote,
+    /// par `couper_regles_pub`, au meme moment.
+    pub fn migrer_pub_youtube(&mut self) -> Option<bool> {
+        if self.pub_youtube_revue {
+            return None;
+        }
+        self.pub_youtube_revue = true;
+        // Sans choix enregistre, le saute-pub etait allume (defaut du manifeste jusqu'a la 3.0).
+        let etait_allume = self.extension_active("saute-pub", true);
+        self.memoriser_extension("saute-pub", false);
+        Some(etait_allume)
+    }
 }
 
 impl Default for Reglages {
@@ -680,6 +699,8 @@ impl Default for Reglages {
             anti_pistage: pistage_defaut(),
             // Un profil neuf part deja de l'equilibree : rien a revoir.
             pistage_revu: true,
+            // Ni regle de pub ni saute-pub allume dans un profil neuf.
+            pub_youtube_revue: true,
         tunnel_oblige: false,
             pause_onglets: true,
             memoire_lecture: true,
@@ -1024,27 +1045,50 @@ impl RegleZap {
 ///
 /// Selecteurs YouTube publics et stables (cales sur les composants de la page) ; ils peuvent
 /// changer un jour — c'est justement pour cela que le panneau permet de les corriger a la main
-/// plutot que de les cacher dans un binaire.
+/// plutot que de les cacher dans un binaire. Plus aucune regle de pub depuis la 0.4.105 : voir
+/// [`REGLES_PUB_RETIREES`].
 pub fn regles_par_defaut() -> Vec<RegleZap> {
     let mut out = Vec::new();
     let mut ajouter = |domaine: &str, selecteur: &str, libelle: &str| {
         out.push(RegleZap::nouvelle(domaine, selecteur, libelle));
     };
-    // YouTube
     ajouter("youtube.com", "ytd-rich-shelf-renderer[is-shorts]", "Rayon Shorts (accueil)");
     ajouter("youtube.com", "ytd-reel-shelf-renderer", "Etageres de Shorts");
     ajouter("youtube.com", "ytd-rich-item-renderer:has(a[href^=\"/shorts\"])", "Vignettes de Shorts");
-    ajouter("youtube.com", "#masthead-ad", "Banniere publicitaire en tete");
-    ajouter("youtube.com", "ytd-ad-slot-renderer", "Emplacement publicitaire");
-    ajouter("youtube.com", "ytd-display-ad-renderer", "Annonce dans le fil");
-    ajouter("youtube.com", "ytd-promoted-sparkles-web-renderer", "Annonce sponsorisee");
-    ajouter("youtube.com", "ytd-in-feed-ad-layout-renderer", "Annonce dans le fil (2)");
-    ajouter("youtube.com", "ytd-companion-slot-renderer", "Encart a cote du lecteur");
-    // Generique
-    ajouter("", "ins.adsbygoogle", "Emplacement Google Ads");
-    ajouter("", "[id^=\"div-gpt-ad\"]", "Emplacement Google Publisher");
-    ajouter("", "[class*=\"-ad-slot\"]", "Emplacement publicitaire generique");
     out
+}
+
+/// Regles de pub livrees par defaut jusqu'a la 0.4.104 : `(domaine, selecteur)`.
+///
+/// YouTube verifie que ses emplacements de pub sont affiches (banniere de tete, encart a cote
+/// du lecteur pendant une pub, annonces du fil — que `[class*="-ad-slot"]` attrape aussi par
+/// leurs `style-scope ytd-ad-slot-renderer`) ; caches, il bloque la lecture : « La lecture des
+/// videos est bloquee si le bloqueur de publicite est active » (fils de Clement, 2026-11-29 ;
+/// tout couper a remis toutes les videos). Choix de Clement : rien dans Trame ne bloque plus la
+/// pub sur YouTube. Coupees une fois dans les profils existants (`couper_regles_pub`).
+pub const REGLES_PUB_RETIREES: [(&str, &str); 9] = [
+    ("youtube.com", "#masthead-ad"),
+    ("youtube.com", "ytd-ad-slot-renderer"),
+    ("youtube.com", "ytd-display-ad-renderer"),
+    ("youtube.com", "ytd-promoted-sparkles-web-renderer"),
+    ("youtube.com", "ytd-in-feed-ad-layout-renderer"),
+    ("youtube.com", "ytd-companion-slot-renderer"),
+    ("", "ins.adsbygoogle"),
+    ("", "[id^=\"div-gpt-ad\"]"),
+    ("", "[class*=\"-ad-slot\"]"),
+];
+
+/// Coupe (sans les supprimer : on peut les rallumer) les regles de [`REGLES_PUB_RETIREES`]
+/// encore allumees. Rend le nombre de regles coupees.
+pub fn couper_regles_pub(regles: &mut [RegleZap]) -> usize {
+    let mut coupees = 0;
+    for r in regles.iter_mut().filter(|r| r.actif) {
+        if REGLES_PUB_RETIREES.iter().any(|(d, s)| r.domaine == *d && r.selecteur == *s) {
+            r.actif = false;
+            coupees += 1;
+        }
+    }
+    coupees
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1632,15 +1676,52 @@ mod tests {
     #[test]
     fn les_regles_de_masquage_par_defaut_sont_utilisables() {
         let regles = regles_par_defaut();
-        assert!(regles.len() >= 12, "9 YouTube + 3 generiques");
+        assert!(regles.len() >= 3, "les Shorts de YouTube");
         for r in &regles {
             assert!(!r.selecteur.trim().is_empty(), "regle sans selecteur");
             assert!(r.actif, "une regle livree coupee ne servirait a rien");
             assert!(!r.libelle.trim().is_empty(), "une regle sans libelle est indechiffrable");
             assert!(r.css().ends_with("display: none !important; }"));
+            // 0.4.105 : YouTube bloque la lecture quand ses emplacements de pub sont caches.
+            assert!(
+                !REGLES_PUB_RETIREES.iter().any(|(d, s)| r.domaine == *d && r.selecteur == *s),
+                "regle de pub livree : {}",
+                r.selecteur
+            );
+            assert!(!r.selecteur.contains("ad-") && !r.selecteur.contains("-ad"), "pub masquee : {}", r.selecteur);
         }
-        assert!(regles.iter().any(|r| r.domaine.is_empty()), "il y a des regles globales");
         assert!(regles.iter().any(|r| r.domaine == "youtube.com"));
+    }
+
+    #[test]
+    fn la_pub_youtube_n_est_plus_bloquee_apres_le_passage_unique() {
+        // Profil d'avant la 0.4.105 : les 9 regles de pub livrees allumees, une regle a soi,
+        // saute-pub sans choix enregistre (donc allume).
+        let mut regles = regles_par_defaut();
+        for (d, s) in REGLES_PUB_RETIREES {
+            regles.push(RegleZap::nouvelle(d, s, "pub"));
+        }
+        regles.push(RegleZap::nouvelle("exemple.fr", ".bandeau", "a moi"));
+        let mut r: Reglages = serde_json::from_str("{}").unwrap();
+        assert!(r.extension_active("saute-pub", true));
+
+        assert_eq!(r.migrer_pub_youtube(), Some(true), "le saute-pub etait allume");
+        assert!(!r.extension_active("saute-pub", true), "coupe, choix enregistre");
+        assert_eq!(couper_regles_pub(&mut regles), 9);
+        assert_eq!(regles.iter().filter(|g| g.actif).count(), regles_par_defaut().len() + 1, "Shorts et regle a soi gardees");
+        assert_eq!(regles.len(), regles_par_defaut().len() + 10, "rien n'est supprime");
+
+        // Une seule fois : ce qui est rallume ensuite le reste, meme apres relecture.
+        r.memoriser_extension("saute-pub", true);
+        let mut relu: Reglages = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(relu.migrer_pub_youtube(), None);
+        assert!(relu.extension_active("saute-pub", false));
+
+        // Profil neuf : rien a faire.
+        assert_eq!(Reglages::default().migrer_pub_youtube(), None);
+        // Saute-pub deja coupe par choix : dit tel quel.
+        let mut coupe: Reglages = serde_json::from_str(r#"{"extensions_etat":{"saute-pub":false}}"#).unwrap();
+        assert_eq!(coupe.migrer_pub_youtube(), Some(false));
     }
 
     #[test]
