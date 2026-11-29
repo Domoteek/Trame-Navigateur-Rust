@@ -8,9 +8,14 @@
  * AdGuard (DNS de la maison) répond 0.0.0.0 pour ce domaine, donc YouTube croit à un bloqueur.
  * Trame sert désormais ce fichier lui-même (`moteur_ext::reponse_locale`).
  *
- * Vérifie : le témoin se charge depuis une page locale ET depuis www.youtube.com (même chemin que
- * le lecteur : un <script>), Trame le note au journal, et un autre fichier du même domaine n'est
- * pas servi par Trame. Comparer avec l'ancienne version :
+ * L'anti-pistage « stricte » le refuse aussi, avant toute interception (ERR_BLOCKED_BY_CLIENT,
+ * même depuis youtube.com) : depuis la 0.4.104, l'équilibrée est le défaut et un profil en
+ * « stricte » y passe une fois (`Reglages::migrer_pistage`).
+ *
+ * Part d'un profil d'avant la 0.4.104 en « stricte ». Vérifie : le passage unique en équilibrée
+ * (fichier réécrit, journal), le témoin chargé par un <script> depuis une page locale et lu depuis
+ * www.youtube.com, le journal, un autre fichier du même domaine pas servi par Trame. Puis Trame est
+ * relancé avec « stricte » rechoisi : il doit le garder. Comparer avec l'ancienne version :
  *   TRAME_BINAIRE="%LOCALAPPDATA%\Programs\Trame\trame.exe" node outils/eprouver-temoin-youtube.mjs
  *
  * Usage : node outils/eprouver-temoin-youtube.mjs   (TRAME_BINAIRE, TRAME_PORT_ESSAI)
@@ -51,23 +56,32 @@ const serveur = createServer((req, res) => {
 });
 await new Promise((r) => serveur.listen(PORT_HTTP, "127.0.0.1", r));
 
+// Profil d'avant la 0.4.104 : « stricte » (l'ancien défaut), sans le drapeau `pistage_revu`.
 // Saute-pub coupé, comme chez Clément et ses fils : rien d'autre ne touche à YouTube.
-// Anti-pistage « équilibrée » : en « stricte », WebView2 refuse ces domaines de Google
-// (ERR_BLOCKED_BY_CLIENT) AVANT l'interception de Trame, même depuis youtube.com (mesuré le
-// 2026-11-29). `TRAME_ANTI_PISTAGE=stricte` pour le constater : le banc échoue alors.
-const NIVEAU = process.env.TRAME_ANTI_PISTAGE || "equilibree";
-writeFileSync(join(profil, "reglages.json"), JSON.stringify({ anti_pistage: NIVEAU, extensions_etat: { "saute-pub": false } }));
+const fichierReglages = join(profil, "reglages.json");
+writeFileSync(fichierReglages, JSON.stringify({ anti_pistage: "stricte", extensions_etat: { "saute-pub": false } }));
+const lireReglages = () => JSON.parse(readFileSync(fichierReglages, "utf8").replace(/^﻿/, ""));
+const lancer = () =>
+  spawn(BINAIRE, [], {
+    env: {
+      ...process.env,
+      TRAME_PROFIL: profil,
+      TRAME_CACHEE: "1",
+      TRAME_NAV: PAGE,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT_CDP} --remote-debugging-address=127.0.0.1`,
+    },
+    stdio: "ignore",
+  });
+const arreter = async (e) => {
+  try {
+    execFileSync("taskkill", ["/PID", String(e.pid), "/T", "/F"], { stdio: "ignore" });
+  } catch {
+    /* deja parti */
+  }
+  await pause(2500);
+};
 
-const enfant = spawn(BINAIRE, [], {
-  env: {
-    ...process.env,
-    TRAME_PROFIL: profil,
-    TRAME_CACHEE: "1",
-    TRAME_NAV: PAGE,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT_CDP} --remote-debugging-address=127.0.0.1`,
-  },
-  stdio: "ignore",
-});
+const enfant = lancer();
 
 // Charge une adresse par un <script>, comme le lecteur ; rend l'issue et google_ad_status.
 const charger = (adresse) => `new Promise((fini) => {
@@ -77,13 +91,17 @@ const charger = (adresse) => `new Promise((fini) => {
   s.onload = () => fini({ issue: "lu", statut: window.google_ad_status ?? null });
   s.onerror = () => fini({ issue: "echec", statut: window.google_ad_status ?? null });
   setTimeout(() => fini({ issue: "delai", statut: null }), 8000);
-  document.head.appendChild(s);
+  (document.head || document.documentElement).appendChild(s);
 })`;
 
 try {
   const cible = await attendreCible(PORT_CDP, `127.0.0.1:${PORT_HTTP}`);
   const page = await connecter(cible.webSocketDebuggerUrl);
-  await page.attendre(`document.readyState === "complete"`, { delai: 15000 });
+  // Le premier onglet peut encore changer de document juste après son chargement : on attend
+  // qu'il soit stable (même document, <head> présent) avant d'y poser des <script>.
+  await page.attendre(`document.readyState === "complete" && !!document.head`, { delai: 15000 });
+  await pause(2000);
+  await page.attendre(`document.readyState === "complete" && !!document.head`, { delai: 15000 });
 
   const local = await page.evaluer(charger(TEMOIN));
   console.log(`      page locale : ${JSON.stringify(local)}`);
@@ -106,19 +124,36 @@ try {
   ok(false, e.message);
 }
 
-const journal = existsSync(join(profil, "trame.log")) ? readFileSync(join(profil, "trame.log"), "utf8") : "";
-const lignes = journal.split("\n").filter((l) => /temoin publicitaire/.test(l));
+const journal = () => (existsSync(join(profil, "trame.log")) ? readFileSync(join(profil, "trame.log"), "utf8") : "");
+const lignes = journal().split("\n").filter((l) => /temoin publicitaire/.test(l));
 ok(lignes.length >= 2, `Trame note le témoin servi au journal (${lignes.length} fois)`);
-for (const l of lignes.slice(-3)) console.log(`      ${l.trim()}`);
+for (const l of lignes.slice(-2)) console.log(`      ${l.trim()}`);
+await arreter(enfant);
+
+// Passage unique : « stricte » -> « équilibrée », écrit, dit au journal.
+const apres = lireReglages();
+console.log(`      reglages.json : anti_pistage=${apres.anti_pistage}, pistage_revu=${apres.pistage_revu}`);
+ok(apres.anti_pistage === "equilibree" && apres.pistage_revu === true, "profil « stricte » passé une fois en équilibrée, fichier réécrit");
+ok(/anti-pistage : stricte -> equilibree/.test(journal()), "le passage est noté au journal");
+ok(/toast : .*Protection anti-pistage passée en « Équilibrée »/.test(journal()), "et dit à l'utilisateur (message au démarrage)");
+
+// « Stricte » rechoisi ensuite : gardé au redémarrage suivant.
+writeFileSync(fichierReglages, JSON.stringify({ ...apres, anti_pistage: "stricte" }));
+const second = lancer();
 try {
-  execFileSync("taskkill", ["/PID", String(enfant.pid), "/T", "/F"], { stdio: "ignore" });
-} catch {
-  /* deja parti */
+  await attendreCible(PORT_CDP, `127.0.0.1:${PORT_HTTP}`);
+  await pause(2000);
+} catch (e) {
+  ok(false, `second démarrage : ${e.message}`);
 }
+await arreter(second);
+ok(lireReglages().anti_pistage === "stricte", "« stricte » rechoisi après coup est gardé au redémarrage");
+ok(/protection anti-pistage : stricte/.test(journal().split("Trame demarre").pop()), "le second démarrage applique bien « stricte »");
+
 serveur.close();
-await pause(1500);
 try {
-  if (!process.env.GARDER_PROFIL) rmSync(profil, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 }); else console.log(`      profil : ${profil}`);
+  if (!process.env.GARDER_PROFIL) rmSync(profil, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
+  else console.log(`      profil : ${profil}`);
 } catch {
   console.log(`      (profil gardé : ${profil})`);
 }

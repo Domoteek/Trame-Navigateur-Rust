@@ -1165,6 +1165,19 @@ impl App {
         );
         self.profil.amorcer_extensions(&self.racine_extensions_livrees());
         self.verifier_apres_mise_a_jour();
+        // 0.4.104 : « stricte » -> « equilibree », une seule fois (YouTube croyait a un bloqueur).
+        if let Some(change) = self.reglages.migrer_pistage() {
+            self.profil.sauver_reglages(&self.reglages);
+            if change {
+                info!("anti-pistage : stricte -> equilibree (passage unique de la 0.4.104)");
+                let mot = "Protection anti-pistage passée en « Équilibrée » : en « Stricte », YouTube \
+                           croyait à un bloqueur de pub. Réglages → Confidentialité pour la changer.";
+                self.message_demarrage = Some(match self.message_demarrage.take() {
+                    Some(avant) => format!("{avant} {mot}"),
+                    None => mot.to_string(),
+                });
+            }
+        }
         self.extensions = extensions::charger(&self.profil.dossier_extensions());
         self.appliquer_etat_extensions();
         self.rail_replie = self.session.rail_replie;
