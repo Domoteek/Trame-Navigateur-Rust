@@ -125,7 +125,28 @@ impl Blocage {
     }
 }
 
+/// Filtre WebView2 du fichier temoin de YouTube (voir [`reponse_locale`]).
+pub const FILTRE_AD_STATUS: &str = "https://static.doubleclick.net/instream/ad_status.js*";
+
+/// Fichiers que Trame sert lui-meme, a l'identique du serveur : `(type, contenu)`.
+///
+/// Le lecteur de YouTube charge `static.doubleclick.net/instream/ad_status.js` (une seule ligne :
+/// `window.google_ad_status = 1;`) et transmet a YouTube s'il a pu le lire (`DCLKSTAT` : 1 lu,
+/// 3 echec au bout de 5 s). Un DNS qui filtre la pub (AdGuard de la maison, DNS du VPN, fichier
+/// `hosts`) le fait echouer : YouTube conclut a un bloqueur et affiche « De quelles extensions
+/// disposez-vous ? », alors que les pubs passent. Servi ici, il ne depend plus du DNS ; les pubs,
+/// elles, sont toujours chargees normalement. Releve du 2026-11-29 (lecteur b485e332).
+pub fn reponse_locale(uri: &str) -> Option<(&'static str, &'static str)> {
+    let sans_requete = uri.split(['?', '#']).next().unwrap_or(uri);
+    let chemin = sans_requete
+        .strip_prefix("https://")
+        .or_else(|| sans_requete.strip_prefix("http://"))?;
+    (chemin == "static.doubleclick.net/instream/ad_status.js")
+        .then_some(("text/javascript; charset=utf-8", "window.google_ad_status = 1;\n"))
+}
+
 /// Intercepte les requetes reseau d'un onglet AVANT leur envoi :
+/// - fichiers servis par Trame lui-meme ([`reponse_locale`]) : reponse 200 locale ;
 /// - adresses `bloquer` des extensions allumees (toutes ressources) : reponse 204 vide ;
 /// - documents a parametres de pistage : redirection 307 vers l'adresse propre.
 pub fn intercepter_pistage(
@@ -154,6 +175,22 @@ pub fn intercepter_pistage(
                 Err(_) => return Ok(()),
             }
         };
+        if let Some((genre, corps)) = reponse_locale(&uri) {
+            unsafe {
+                let flux = windows::Win32::UI::Shell::SHCreateMemStream(Some(corps.as_bytes()));
+                let reponse = environnement.CreateWebResourceResponse(
+                    flux.as_ref(),
+                    200,
+                    &HSTRING::from("OK"),
+                    &HSTRING::from(format!(
+                        "Content-Type: {genre}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *"
+                    )),
+                )?;
+                args.SetResponse(&reponse)?;
+            }
+            crate::info!("onglet {onglet} : temoin publicitaire de YouTube servi par Trame (ad_status.js)");
+            return Ok(());
+        }
         let bloquee = motifs
             .read()
             .map(|m| !m.is_empty() && crate::extensions::est_bloquee(&m, &uri))
@@ -206,6 +243,9 @@ pub fn intercepter_pistage(
             .map_err(|e| e.message().to_string())?;
         // Filtres etroits (une adresse publicitaire), pas `*` sur toutes les ressources : chaque
         // requete filtree traverse le fil principal.
+        coeur
+            .AddWebResourceRequestedFilter(&HSTRING::from(FILTRE_AD_STATUS), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+            .map_err(|e| e.message().to_string())?;
         for f in &filtres {
             if let Err(e) = coeur.AddWebResourceRequestedFilter(&HSTRING::from(f.as_str()), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL) {
                 crate::alerte!("onglet {onglet} : filtre de blocage {f} refuse ({})", e.message());
@@ -927,6 +967,33 @@ pub fn retirer(webview: &WebView, proxy: EventLoopProxy<UserEvent>, id: &str, no
     ));
     if let Err(e) = unsafe { profil.GetBrowserExtensions(&gestionnaire) } {
         echec(&proxy, Action::Retrait, id, e.message().to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests_reponse_locale {
+    use super::reponse_locale;
+
+    #[test]
+    fn le_temoin_de_youtube_est_servi_a_l_identique() {
+        let (genre, corps) = reponse_locale("https://static.doubleclick.net/instream/ad_status.js").unwrap();
+        assert!(genre.starts_with("text/javascript"));
+        assert_eq!(corps.trim(), "window.google_ad_status = 1;");
+        assert!(reponse_locale("https://static.doubleclick.net/instream/ad_status.js?v=2#x").is_some());
+        assert!(reponse_locale("http://static.doubleclick.net/instream/ad_status.js").is_some());
+    }
+
+    #[test]
+    fn rien_d_autre_n_est_servi() {
+        for uri in [
+            "https://static.doubleclick.net/instream/ad_status.jsx",
+            "https://static.doubleclick.net/instream/autre.js",
+            "https://evil.example/static.doubleclick.net/instream/ad_status.js",
+            "https://static.doubleclick.net.evil.example/instream/ad_status.js",
+            "https://www.youtube.com/watch?v=x&u=https://static.doubleclick.net/instream/ad_status.js",
+        ] {
+            assert!(reponse_locale(uri).is_none(), "{uri}");
+        }
     }
 }
 

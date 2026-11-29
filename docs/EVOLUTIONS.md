@@ -1735,6 +1735,38 @@ une règle s'enregistre » de `tester-ui` (échoue sur l'ancien fichier, passe s
 `outils/eprouver-rangement-edition.mjs` (vraies Réglages, vrais clics et frappes, `reglages.json`
 relu, Trame relancé) — vert.
 
+## 10 quatervicies. 2026-11-29 — le témoin publicitaire de YouTube (0.4.104)
+
+Capture d'un fils : fenêtre YouTube « De quelles extensions disposez-vous ? » (AdBlock, Adblock
+Plus, uBlock Origin…), saute-pub **coupé**. Lu dans le lecteur (`base.js` b485e332) : quand le
+consentement aux cookies est donné, il charge `https://static.doubleclick.net/instream/ad_status.js`
+(une ligne : `window.google_ad_status = 1;`) et transmet le résultat (`DCLKSTAT` : 1 lu, 3 échec au
+bout de 5 s) avec ses relevés d'attestation. Un DNS qui filtre la pub fait échouer ce témoin :
+AdGuard de la maison (0.0.0.0 pour `static.doubleclick.net`, `googleads.g.doubleclick.net`,
+`tpc.googlesyndication.com`), le DNS des tunnels Mullvad de Trame (`100.64.0.63` bloque la pub), un
+fichier `hosts`. YouTube croit alors à une extension, alors que les pubs passent. Avant le 25/11,
+le CSS du saute-pub cachait la fenêtre.
+
+Correctif : **Trame sert ce fichier lui-même**, à l'identique (`moteur_ext::reponse_locale`, filtre
+`FILTRE_AD_STATUS` posé sur chaque onglet par `intercepter_pistage`, réponse 200 locale, ligne
+« témoin publicitaire de YouTube servi par Trame » au journal). Rien d'autre n'est servi ni bloqué :
+les pubs se chargent comme avant.
+
+**L'anti-pistage « stricte » (défaut de Trame) bloque lui aussi le témoin**, même depuis youtube.com :
+WebView2 répond `ERR_BLOCKED_BY_CLIENT` pour `static.doubleclick.net/instream/ad_status.js`,
+`googleads.g.doubleclick.net/pagead/id` et `tpc.googlesyndication.com/sodar/…`, et ce refus passe
+AVANT `WebResourceRequested` : le correctif ci-dessus n'y peut rien. En « équilibrée » (défaut
+d'Edge, Google sur un site de Google = même organisation), le témoin passe. Chez le fils,
+`static.doubleclick.net` résout normalement (142.x) : c'est donc la « stricte » qui l'accuse. Le
+lecteur ne compte le témoin que s'il se **charge** (rappel `onload` de `g.Ht`) : définir
+`google_ad_status` à l'avance laisse `DCLKSTAT` à 0, ce n'est pas une parade.
+
+Preuves : `cargo test` 286/286 (2 nouveaux : témoin servi à l'identique, rien d'autre), banc
+`outils/eprouver-temoin-youtube.mjs` (vrai binaire caché, équilibrée, DNS AdGuard qui répond
+0.0.0.0) : vert sur la nouvelle version (page locale `google_ad_status = 1`, lu depuis youtube.com,
+journal), **rouge sur la 0.4.103 installée**. **Pas éprouvé** : la fenêtre elle-même, qu'un profil
+neuf avec « Tout refuser » ne déclenche jamais (le témoin n'y est pas chargé).
+
 ## 11. L'état aujourd'hui
 
 ```
