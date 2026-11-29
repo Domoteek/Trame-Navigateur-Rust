@@ -1170,12 +1170,25 @@ impl App {
             self.profil.sauver_reglages(&self.reglages);
             if change {
                 info!("anti-pistage : stricte -> equilibree (passage unique de la 0.4.104)");
-                let mot = "Protection anti-pistage passée en « Équilibrée » : en « Stricte », YouTube \
-                           croyait à un bloqueur de pub. Réglages → Confidentialité pour la changer.";
-                self.message_demarrage = Some(match self.message_demarrage.take() {
-                    Some(avant) => format!("{avant} {mot}"),
-                    None => mot.to_string(),
-                });
+                self.ajouter_message_demarrage(
+                    "Protection anti-pistage passée en « Équilibrée » : en « Stricte », YouTube \
+                     croyait à un bloqueur de pub. Réglages → Confidentialité pour la changer.",
+                );
+            }
+        }
+        // 0.4.105 : plus rien ne bloque la pub sur YouTube (il bloquait la lecture), une fois.
+        if let Some(saute_pub) = self.reglages.migrer_pub_youtube() {
+            self.profil.sauver_reglages(&self.reglages);
+            let regles = crate::model::couper_regles_pub(&mut self.zap_regles);
+            if regles > 0 {
+                self.profil.sauver_zap(&self.zap_regles);
+            }
+            if saute_pub || regles > 0 {
+                info!("pub YouTube : saute-pub coupe (il etait {}), {regles} regle(s) de pub du zappeur coupee(s)", if saute_pub { "allume" } else { "deja coupe" });
+                self.ajouter_message_demarrage(
+                    "Saute-pub et règles de pub du zappeur coupés : YouTube bloquait la lecture \
+                     (vidéo noire). On peut les rallumer, à ses risques.",
+                );
             }
         }
         self.extensions = extensions::charger(&self.profil.dossier_extensions());

@@ -181,8 +181,8 @@ window.NOTICE = {
       "chapeau": "Faire disparaître ce qui gêne dans une page, et passer les pubs de YouTube.",
       "etapes": [
         { "titre": "Le zappeur", "texte": "L'icône œil barré ouvre un panneau à droite : clique sur un élément de la page et il disparaît, sur ce site seulement." },
-        { "titre": "Les règles", "texte": "Chaque règle se relit, se coupe ou se supprime dans le même panneau. Trame en livre pour YouTube (Shorts, annonces)." },
-        { "titre": "Le saute-pub", "texte": "Extension livrée : rend les pubs de YouTube muettes, les passe en accéléré et clique « Passer » (YouTube ne voit pas de bloqueur), et saute les passages sponsorisés." }
+        { "titre": "Les règles", "texte": "Chaque règle se relit, se coupe ou se supprime dans le même panneau. Trame en livre pour YouTube (Shorts). Ne masque pas les pubs de YouTube : il le repère et bloque la lecture (vidéo noire)." },
+        { "titre": "Le saute-pub", "texte": "Extension livrée, coupée par défaut : rend les pubs de YouTube muettes, les passe en accéléré et clique « Passer », et saute les passages sponsorisés. YouTube peut le repérer et bloquer la lecture." }
       ],
       "conseils": [],
       "actions": [

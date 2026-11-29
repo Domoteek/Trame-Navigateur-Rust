@@ -67,6 +67,14 @@ impl App {
         }
     }
 
+    /// Ajoute une phrase au message dit une fois l'interface prête (`depannage_tick`).
+    pub(super) fn ajouter_message_demarrage(&mut self, mot: &str) {
+        self.message_demarrage = Some(match self.message_demarrage.take() {
+            Some(avant) => format!("{avant} {mot}"),
+            None => mot.to_string(),
+        });
+    }
+
     /// Au battement : dit, une fois l'interface prête, ce que la vérification a réparé.
     pub(super) fn depannage_tick(&mut self, now: u64) {
         if now.saturating_sub(self.demarrage_ms) < 4_000 {

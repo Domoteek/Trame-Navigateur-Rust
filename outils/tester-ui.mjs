@@ -3963,12 +3963,21 @@ async function suite() {
   };
   const sousLaVideo = (p) => p.evaluate(() => document.elementFromPoint(420, 260)?.tagName.toLowerCase());
 
-  await cas("saute-pub : le voile gris de la fenêtre « bloqueurs » est retiré, la vidéo redevient cliquable", async () => {
-    const p = await ouvrirVoile(PAGE_VOILE(DIALOGUE("<ytd-enforcement-message-view-model>Les bloqueurs de publicités ne sont pas autorisés</ytd-enforcement-message-view-model>")));
+  await cas("saute-pub : un voile gris sans aucune fenêtre est retiré, la vidéo redevient cliquable", async () => {
+    const p = await ouvrirVoile(PAGE_VOILE(""));
     egal(await sousLaVideo(p), "tp-yt-iron-overlay-backdrop", "au départ, le voile prend les clics");
     await p.waitForTimeout(2000);
     egal(await sousLaVideo(p), "div", "le voile ne recouvre plus la vidéo");
     egal(await p.evaluate(() => window.__trameSautePub.etat().voilesFermes), 1, "un voile fermé, compté");
+    await p.close();
+  });
+
+  // 3.1.0 (2026-11-29) : cacher l'avertissement laissait une vidéo noire sans explication.
+  await cas("saute-pub : la fenêtre « bloqueurs » de YouTube reste visible, avec son voile", async () => {
+    const p = await ouvrirVoile(PAGE_VOILE(DIALOGUE("<ytd-enforcement-message-view-model>Les bloqueurs de publicités ne sont pas autorisés</ytd-enforcement-message-view-model>")));
+    await p.waitForTimeout(2200);
+    egal(await p.evaluate(() => getComputedStyle(document.querySelector("tp-yt-paper-dialog")).display), "block", "l'avertissement n'est pas caché");
+    egal(await sousLaVideo(p), "tp-yt-iron-overlay-backdrop", "son voile reste");
     await p.close();
   });
 

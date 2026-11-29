@@ -1779,6 +1779,38 @@ désactivée gardée ; profil neuf), `tester-ui` 123/123, banc `eprouver-temoin-
 d'un profil d'avant en « stricte » : passage écrit dans `reglages.json`, journal et message, témoin
 servi (page locale et youtube.com), puis « stricte » rechoisi gardé et appliqué au redémarrage.
 
+## 10 quinvicies. 2026-11-29 — plus rien ne bloque la pub sur YouTube (0.4.105)
+
+Après la 0.4.104, chez le fils : vidéos toujours noires. Texte relevé par la mémoire de lecture :
+« La lecture des vidéos est bloquée si le bloqueur de publicité est activé ». Son profil : saute-pub
+rallumé, et les **9 règles de pub que Trame livrait d'office** au zappeur (`regles_par_defaut`) :
+`#masthead-ad`, `ytd-ad-slot-renderer`, `ytd-display-ad-renderer`,
+`ytd-promoted-sparkles-web-renderer`, `ytd-in-feed-ad-layout-renderer`,
+`ytd-companion-slot-renderer`, et pour tous les sites `ins.adsbygoogle`, `[id^="div-gpt-ad"]`,
+`[class*="-ad-slot"]` (qui attrape aussi les annonces du fil de YouTube par leurs
+`style-scope ytd-ad-slot-renderer`). Clément a tout coupé à la main : **toutes les vidéos
+remarchent**. Mesuré dans Trame caché : `#masthead-ad` cache la bannière de l'accueil,
+`ytd-companion-slot-renderer` l'encart à côté du lecteur pendant la pub ; YouTube vérifie qu'ils
+sont affichés. Le CSS du saute-pub cachait les mêmes encarts, et la fenêtre d'avertissement.
+
+Choix de Clément (son tout premier message : « retirer tout ce qui tente de bloquer la pub sur
+YouTube dans le navigateur ») :
+- **zappeur** : plus aucune règle de pub livrée ; dans les profils existants, les 9 sont
+  **coupées une fois** (`model::couper_regles_pub`, liste `REGLES_PUB_RETIREES`), pas supprimées ;
+- **saute-pub 3.1.0** : coupé par défaut (`enabled_by_default: false`) et coupé une fois chez tous
+  (`Reglages::migrer_pub_youtube`, drapeau `pub_youtube_revue`) ; son CSS ne masque plus rien ; la
+  fenêtre « bloqueurs » de YouTube reste visible avec son voile (la cacher laissait une vidéo
+  noire sans explication) — seul un voile sans aucune fenêtre est encore retiré ;
+- un message au démarrage le dit ; tout se rallume à la main et reste rallumé.
+
+Preuves : `cargo test` 288/288 (passage unique, rien supprimé, règles à soi et Shorts gardées),
+`tester-ui` 124/124 (avertissement gardé visible, voile orphelin retiré), banc nouveau
+`outils/eprouver-youtube-sans-blocage.mjs` (vrai YouTube, profil d'avant : bannière et encart
+affichés, 9 règles coupées, saute-pub coupé, journal, message, rallumages gardés) — **vert sur la
+0.4.105, 7 échecs sur la 0.4.103** (bannière et encart à `display: none`). `eprouver-temoin-youtube`
+toujours vert. **Pas éprouvé** : un compte connecté (la vidéo du fils remarche, mais par ses
+coupures à la main).
+
 ## 11. L'état aujourd'hui
 
 ```
