@@ -90,13 +90,43 @@
     ["--accent", "accent"], ["--accent-2", "accent2"],
   ];
 
+  /** Luminance relative (WCAG) de « r, g, b ». */
+  function luminance(v) {
+    const [r, g, b] = v.map((c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  /** La couleur d'un site rendue lisible sur les surfaces sombres de Trame : éclaircie (mêlée de
+   *  blanc) jusqu'à un contraste de 3:1 sur le fond. GitHub annonce un gris presque noir : pris
+   *  tel quel, la sélection de l'adresse et les accents disparaissaient (2026-12-01). Même règle
+   *  que `teinte::lisible` côté Rust. Un gris (écart entre composantes < 24) n'a pas de teinte à
+   *  prêter : null, l'accent d'origine reste (un gris éclairci donnait une sélection terne). */
+  function lisible(couleur) {
+    const r = rgb(couleur);
+    if (!r) return null;
+    const v = r.split(", ").map(Number);
+    if (Math.max(...v) - Math.min(...v) < 24) return null;
+    const fond = luminance([8, 11, 17]) + 0.05;
+    for (let pas = 0; pas <= 20; pas++) {
+      const t = pas / 20;
+      const m = v.map((c) => Math.round(c + (255 - c) * t));
+      if ((luminance(m) + 0.05) / fond >= 3.0) {
+        return pas === 0 ? couleur : "#" + m.map((c) => c.toString(16).padStart(2, "0")).join("");
+      }
+    }
+    return "#ffffff";
+  }
+
   /** Pose la teinte `id` sur la page (variables CSS de :root). `site` sert au mode dynamique. */
   function appliquer(id, site) {
     const racine = document.documentElement.style;
     let t = null;
     if (id === "dynamique") {
-      const r = rgb(site);
-      t = r ? { accent: site, accent2: site } : null;
+      const a = lisible(site);
+      t = a ? { accent: a, accent2: a } : null;
     } else if (id && id !== "defaut" && TEINTES[id]) {
       t = TEINTES[id];
     }
