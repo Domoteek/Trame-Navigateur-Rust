@@ -37,11 +37,42 @@ pub fn palette(id: &str, site: Option<&str>) -> Palette {
         accent: base("accent"),
     };
     if id == "dynamique" {
-        if let Some(c) = site.filter(|c| rgb(c).is_some()) {
-            p.accent = c.to_string();
+        if let Some(a) = site.and_then(lisible) {
+            p.accent = a;
         }
     }
     p
+}
+
+/// Luminance relative (WCAG) d'une couleur.
+fn luminance((r, g, b): (u8, u8, u8)) -> f64 {
+    let l = |c: u8| {
+        let s = c as f64 / 255.0;
+        if s <= 0.03928 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b)
+}
+
+/// La couleur d'un site rendue lisible sur les surfaces sombres : eclaircie (melee de blanc)
+/// jusqu'a un contraste de 3:1 sur le fond. GitHub annonce un gris presque noir : pris tel
+/// quel, la selection de l'adresse disparaissait (2026-12-01). Meme regle que `lisible` de
+/// `ui/teintes.js`. Un gris (ecart entre composantes < 24) n'a pas de teinte a preter : None,
+/// l'accent d'origine reste (un gris eclairci donnait une selection terne).
+pub fn lisible(couleur: &str) -> Option<String> {
+    let (r, g, b) = rgb(couleur)?;
+    if r.max(g).max(b) - r.min(g).min(b) < 24 {
+        return None;
+    }
+    let fond = luminance((8, 11, 17)) + 0.05;
+    for pas in 0..=20u32 {
+        let t = pas as f64 / 20.0;
+        let m = |c: u8| (c as f64 + (255.0 - c as f64) * t).round() as u8;
+        let v = (m(r), m(g), m(b));
+        if (luminance(v) + 0.05) / fond >= 3.0 {
+            return Some(if pas == 0 { couleur.to_string() } else { format!("#{:02x}{:02x}{:02x}", v.0, v.1, v.2) });
+        }
+    }
+    Some("#ffffff".into())
 }
 
 /// `#abc` ou `#aabbcc` en (r, g, b).
@@ -101,6 +132,19 @@ mod tests {
         assert_eq!(p.fond, palette("defaut", None).fond);
         assert_eq!(palette("dynamique", Some("rgb(1,2,3)")).accent, "#60a5fa", "non hexadecimal : accent d'origine");
         assert_eq!(palette("inconnue", None), palette("defaut", None));
+    }
+
+    #[test]
+    fn un_site_trop_sombre_est_eclairci() {
+        // theme-color de GitHub : un gris presque noir, la selection etait invisible -> accent d'origine.
+        assert_eq!(palette("dynamique", Some("#1e2327")).accent, palette("defaut", None).accent);
+        // Un bleu nuit garde sa teinte, eclairci jusqu'a 3:1.
+        let a = palette("dynamique", Some("#0a1a40")).accent;
+        assert_ne!(a, "#0a1a40");
+        assert!((luminance(rgb(&a).unwrap()) + 0.05) / (luminance((8, 11, 17)) + 0.05) >= 3.0, "{a}");
+        // Une couleur deja lisible ne bouge pas.
+        assert_eq!(lisible("#60a5fa").as_deref(), Some("#60a5fa"));
+        assert_eq!(lisible("#e11d48").as_deref(), Some("#e11d48"));
     }
 
     #[test]
