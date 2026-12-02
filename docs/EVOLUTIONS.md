@@ -1811,6 +1811,23 @@ affichés, 9 règles coupées, saute-pub coupé, journal, message, rallumages ga
 toujours vert. **Pas éprouvé** : un compte connecté (la vidéo du fils remarche, mais par ses
 coupures à la main).
 
+## 10 sexvicies. 2026-12-01 — la sélection de l'adresse se voit sur GitHub (0.4.106)
+
+Clément, sur GitHub : « je ne peux pas sélectionner l'adresse », puis « il est possible que je ne
+voie pas la sélection ». C'était ça : en teinte **Dynamique** (la sienne), l'accent prend le
+`theme-color` du site, et GitHub annonce `#1e2327`, un gris presque noir. La sélection
+(`::selection` = accent à 35 %) et le cadre de la Couture devenaient invisibles sur la barre sombre.
+YouTube annonce aussi un gris (`rgba(33, 33, 33, 0.98)`).
+
+Règle (`lisible`, la même dans `ui/teintes.js` et `src/teinte.rs`) : un gris (écart entre
+composantes < 24) garde l'accent d'origine ; une couleur sombre mais colorée est éclaircie (mêlée de
+blanc) jusqu'à un contraste de 3:1 sur le fond ; une couleur déjà lisible ne bouge pas.
+
+Preuves : `cargo test` (teinte : GitHub → accent d'origine, bleu nuit éclairci à 3:1, `#e11d48` et
+`#60a5fa` intacts), `tester-ui` 124/124, sonde nouvelle `outils/sonder-adresse-selection.mjs [url]`
+(Trame caché, teinte Dynamique, clic et glisser par CDP Input, `TRAME_CAPTURE=png`) : accent
+`#1e2327` avant, `#60a5fa` après, capture de la barre où la sélection se voit.
+
 ## 11. L'état aujourd'hui
 
 ```
