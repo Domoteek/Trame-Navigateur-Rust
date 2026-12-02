@@ -1828,6 +1828,49 @@ Preuves : `cargo test` (teinte : GitHub → accent d'origine, bleu nuit éclairc
 (Trame caché, teinte Dynamique, clic et glisser par CDP Input, `TRAME_CAPTURE=png`) : accent
 `#1e2327` avant, `#60a5fa` après, capture de la barre où la sélection se voit.
 
+## 10 septvicies. 2026-12-02 — un formulaire POST ne devient plus un GET de l'onglet (0.4.107)
+
+Clément, le 2 décembre au soir : « dans Trame j'ai voulu effectuer un paiement en 4 fois Cofidis »,
+et la page de paiement a fini sur l'erreur JSON de la banque, `…/methodUrl/threedsmethod/30006` —
+le « 3-D Secure Method ».
+
+**Ce qui se passait.** La banque poste en cachette un formulaire (`method="post"`, cible nommée)
+vers ce service, puis la page de paiement continue seule. Quand la cible nommée n'existe pas,
+le moteur demande une fenêtre ; Trame l'ouvrait dans l'onglet d'origine — donc en **GET, sans les
+données**. Le serveur de la banque répondait une erreur JSON, et l'onglet du paiement était perdu.
+Reproduit sur la 0.4.106 : le banc `outils/eprouver-3ds-method.mjs` y fait **12 échecs**, tous
+« la banque reçoit un GET sans données » et « la page de paiement a quitté son onglet ».
+
+**Le correctif, en deux morceaux.**
+
+| Pièce | Ce qu'elle fait |
+|---|---|
+| `ui/fenetres-post.js` (injecté dans **tous les cadres** : le champ de carte est le cadre d'un autre site) | avant l'envoi d'un formulaire `method="post"` vers une cible nommée ou `_blank`, pose un **fragment-témoin** sur l'adresse (`#trame-fenetre-post`, `-geste` après un clic). Le serveur ne voit jamais le fragment ; la forme est rétablie juste après l'envoi |
+| `app.rs`, `fenetre_post()` + gestionnaire de nouvelle fenêtre | reconnaît le témoin et **accorde toujours la fenêtre** : elle part avec ses données, l'onglet d'origine ne bouge plus jamais |
+
+**Une croyance corrigée par la mesure.** La première version refusait la fenêtre sans geste, au nom
+du bloqueur de fenêtres de Chrome. C'est faux : mesuré le 2026-12-02 sur **Chrome 158** avec le
+nouveau banc `outils/mesurer-chrome-3ds.mjs` (Chrome piloté en CDP, fenêtre **visible** et
+`--headless=new`) — Chrome envoie le POST **dans les deux cas**. Son bloqueur de fenêtres ne vise
+pas les formulaires. Le geste n'est donc qu'une indication de journal.
+
+**Ce que la mesure a révélé en plus.** Quand un cadre d'un **autre site** poste vers une cible
+nommée de la page du marchand, **Chromium ne résout pas la cible** — ni Chrome, ni WebView2 (mesuré
+des deux côtés : `outils/sonder-parent-3ds.mjs` pour Trame, `mesurer-chrome-3ds.mjs` pour Chrome ;
+même origine : le POST passe, sites distincts : rien). Chrome n'envoie alors **rien** ; Trame, qui
+accorde la fenêtre, **sauve le POST**. Sonde gardée pour ne pas re-diagnostiquer.
+
+**Preuves.** `cargo test` **290/290**. `outils/eprouver-3ds-method.mjs` : 12 échecs sur la 0.4.106,
+**tout est bon** sur la 0.4.107 (cinq cas : cadre caché, cadre d'un autre site, fenêtre sans geste,
+fenêtre demandée depuis un cadre, fenêtre après un **vrai** clic CDP — ce dernier cas a été ajouté,
+il n'était pas couvert).
+
+**Reste ouvert, dit franchement.** (1) Une fenêtre peut apparaître le temps que la page de la
+banque se referme (`window.close()`) : c'est ce que fait Chrome aussi. (2) Le témoin reste dans
+l'adresse d'un cadre dont la cible existe (inoffensif pour le serveur, mais une page qui lit son
+propre `location.hash` le verrait). (3) Non mesuré : un paiement **réel** de bout en bout — le banc
+reproduit la chaîne, pas la banque.
+
 ## 11. L'état aujourd'hui
 
 ```
