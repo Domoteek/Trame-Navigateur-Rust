@@ -1730,6 +1730,8 @@ impl App {
             // Aussi dans les cadres : un lecteur YouTube integre a un autre site doit avoir sa
             // pastille (`with_initialization_script` ne vise que la page principale).
             .with_initialization_script_for_main_only(&crate::teinte::injecter(INCRUSTATION, &palette_onglet), false)
+            // Aussi dans les cadres : le champ de carte d'un paiement est le cadre d'un autre site.
+            .with_initialization_script_for_main_only(FENETRES_POST, false)
         };
         let builder = if std::env::var("TRAME_SANS_PROTOCOLE").is_ok() {
             builder
@@ -1761,6 +1763,14 @@ impl App {
                     if fenetre {
                         return NewWindowResponse::Allow;
                     }
+                }
+                if let Some(geste) = fenetre_post(&url) {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "onglet {id} : fenetre demandee par un formulaire POST {} -> accordee : {}",
+                        if geste { "apres un geste" } else { "sans geste" },
+                        urls::domaine_enregistrable(&url)
+                    )));
+                    return NewWindowResponse::Allow;
                 }
                 let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: id, url });
                 NewWindowResponse::Deny
@@ -8210,6 +8220,33 @@ fn fenetre_extension(url: &str, taille_demandee: bool) -> bool {
     u.starts_with("chrome-extension://") && (taille_demandee || u.contains("uilocation=popout"))
 }
 
+/// Formulaires POST qui demandent une fenetre : temoin pose par `ui/fenetres-post.js`.
+const FENETRES_POST: &str = include_str!("../ui/fenetres-post.js");
+
+/// Une fenetre demandee par un formulaire POST ? `Some(geste)` si oui (`geste` : envoye juste
+/// apres un clic ou une touche), `None` pour toute autre demande. Le temoin est un fragment
+/// (`#trame-fenetre-post[-geste]`), jamais envoye au serveur.
+///
+/// Une telle fenetre ne doit JAMAIS devenir une navigation de l'onglet d'origine : ce serait un
+/// GET sans les donnees. Paiement Cofidis du 2026-12-02 : le « 3-D Secure Method » de la banque
+/// a remplace la page de paiement par une erreur JSON. On accorde donc TOUJOURS la fenetre, avec
+/// ou sans geste : mesure du 2026-12-02 sur Chrome 158 (fenetre visible ET `--headless=new`,
+/// banc `outils/mesurer-chrome-3ds.mjs`), Chrome envoie le POST dans les deux cas — son bloqueur
+/// de fenetres ne s'applique pas aux formulaires. Le geste n'est donc qu'une indication de
+/// journal, pas une condition.
+///
+/// Cas connu, commun a Chrome et a Trame (mesure du 2026-12-02) : quand un cadre d'un AUTRE site
+/// poste vers une cible nommee de la page du marchand, Chromium ne resout pas la cible et demande
+/// une fenetre. Comme on l'accorde, le POST n'est plus perdu — Chrome, lui, n'envoie rien dans
+/// cette configuration de banc (adresses de bouclage).
+fn fenetre_post(url: &str) -> Option<bool> {
+    match url.rsplit_once('#')?.1 {
+        "trame-fenetre-post" => Some(false),
+        "trame-fenetre-post-geste" => Some(true),
+        _ => None,
+    }
+}
+
 /// La petite barre du coup d'oeil, injectee dans l'apercu.
 const APERCU: &str = include_str!("../ui/apercu.js");
 
@@ -8361,6 +8398,17 @@ mod tests {
         assert!(!fenetre_extension("chrome-extension://abc/options.html", false));
         // une page web qui ouvre une popup reste un onglet
         assert!(!fenetre_extension("https://accounts.google.com/x", true));
+    }
+
+    #[test]
+    fn fenetre_post_lit_le_temoin_du_formulaire() {
+        let acs = "https://acs.exemple.com/methodUrl/threedsmethod/30006";
+        assert_eq!(fenetre_post(&format!("{acs}#trame-fenetre-post")), Some(false));
+        assert_eq!(fenetre_post(&format!("{acs}#trame-fenetre-post-geste")), Some(true));
+        // window.open ordinaire, ou fragment d'un site : comportement d'avant
+        assert_eq!(fenetre_post(acs), None);
+        assert_eq!(fenetre_post("https://exemple.fr/#trame-fenetre-postal"), None);
+        assert!(!FENETRES_POST.trim().is_empty());
     }
 
     #[test]
