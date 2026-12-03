@@ -6118,7 +6118,9 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         }
     }
 
-    fn creer_vue_zap(&mut self, profil: Option<String>) -> Option<WebView> {
+    /// Cree le panneau de droite. `ouvrir_sur` : la page a charger d'emblee (la popup d'une
+    /// extension) ; sans elle, le panneau des regles du zappeur.
+    fn creer_vue_zap(&mut self, profil: Option<String>, ouvrir_sur: Option<&str>) -> Option<WebView> {
         let racine_handler = self.racine_ui();
         let geo = self.geometrie_courante();
         let proxy = self.proxy.clone();
@@ -6134,7 +6136,10 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             None => builder,
         };
         let resultat = builder
-            .with_url("trame://localhost/zap.html")
+            .with_url(ouvrir_sur.unwrap_or("trame://localhost/zap.html"))
+            // Le panneau n'est pas une fenetre de navigateur : une page qui s'y ferme
+            // elle-meme ne doit pas emporter la webview (voir SANS_FERMETURE).
+            .with_initialization_script(SANS_FERMETURE)
             .with_bounds(geo.zap)
             .with_background_color(self.couleur_fond())
             .with_visible(false)
@@ -6947,7 +6952,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             self.zap_montre_extension = false;
         }
         if self.zap_ouvert && self.zap.is_none() {
-            let panneau = self.creer_vue_zap(None);
+            let panneau = self.creer_vue_zap(None, None);
             self.zap = panneau;
         }
         if self.zap_ouvert {
@@ -7813,7 +7818,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             self.zap = None;
         }
         if self.zap.is_none() {
-            let panneau = self.creer_vue_zap(profil.clone());
+            let panneau = self.creer_vue_zap(profil.clone(), None);
             self.zap = panneau;
             self.zap_profil = profil.clone();
             // Un panneau neuf dans une cloison : on y aligne les extensions avant d'ouvrir.
@@ -7844,12 +7849,10 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             return;
         };
         let url = format!("chrome-extension://{id}/{page}");
-        if let Some(w) = &self.zap {
-            if let Err(e) = charger(w, &url) {
-                alerte!("popup d'extension : {e}");
-                self.signaler("Impossible d'ouvrir l'interface de l'extension.");
-                return;
-            }
+        if let Err(e) = self.naviguer_panneau(&url, profil.as_deref()) {
+            alerte!("popup d'extension : {e}");
+            self.signaler("Impossible d'ouvrir l'interface de l'extension.");
+            return;
         }
         self.panneau_extension = Some(id.to_string());
         self.zap_montre_extension = true;
@@ -7862,6 +7865,41 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         }
         info!("panneau droit : popup de l'extension {id}");
         self.pousser_etat();
+    }
+
+    /// Navigue le panneau de droite, **en se mefiant de son etat**.
+    ///
+    /// Un panneau peut etre devenu inutilisable sans que Trame l'ait voulu. Cause mesuree le
+    /// 2026-12-03 : wry branche `WindowCloseRequested` sur `DestroyWindow(hwnd)` (wry 0.57,
+    /// `webview2/mod.rs`, `attach_handlers`), donc une page d'extension qui appelle
+    /// `window.close()` — Bitwarden le fait, `popup/main.js` — detruit la fenetre conteneur de la
+    /// webview ; le controleur WebView2 est mort et **tout `Navigate` ulterieur est refuse avec
+    /// `ERROR_INVALID_STATE (0x8007139F)`**, jusqu'au redemarrage de Trame. C'est exactement le
+    /// symptome signale (« Impossible d'ouvrir l'interface de l'extension », par intermittence).
+    /// `SANS_FERMETURE` ferme cette porte ; ce refus-ci est le filet pour tout autre etat perdu :
+    /// on jette le panneau et on en refait un, ouvert d'emblee sur la page demandee.
+    fn naviguer_panneau(&mut self, url: &str, profil: Option<&str>) -> Result<(), String> {
+        if let Some(w) = self.zap.as_ref() {
+            match charger(w, url) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    let etat = w.url().unwrap_or_default();
+                    alerte!(
+                        "panneau droit : navigation refusee ({e}) ; le panneau affichait {etat} — panneau recree"
+                    );
+                }
+            }
+        }
+        // Le panneau est jete, quel que soit son etat : c'est ce qui rend le neuf utilisable.
+        self.zap = None;
+        self.panneau_extension = None;
+        let Some(w) = self.creer_vue_zap(profil.map(str::to_string), Some(url)) else {
+            return Err("le panneau n'a pas pu etre recree".into());
+        };
+        self.zap = Some(w);
+        self.zap_profil = profil.map(str::to_string);
+        info!("panneau droit : panneau recree sur {url}");
+        Ok(())
     }
 
     /// Clic sur l'icone d'une extension sans fenetre d'action (Joko) : comme Chrome, on remet le
@@ -8081,6 +8119,28 @@ const AMORCE_UI: &str = r#"(() => {
   window.addEventListener('unhandledrejection', (e) => {
     envoi({ m: 'erreurUi', message: 'promesse rejetee : ' + String((e && e.reason) || ''), source: '', ligne: 0 });
   });
+})();"#;
+
+/// Neutralise `window.close()` dans le panneau de droite.
+///
+/// wry branche `WindowCloseRequested` sur `DestroyWindow(hwnd)` (wry 0.57, `webview2/mod.rs`,
+/// `attach_handlers`, commentaire « Close container HWND when `window.close` is called in JS »).
+/// Une page qui appelle `window.close()` detruit donc la fenetre conteneur de sa webview : le
+/// controleur WebView2 est mort, et **tout `Navigate` ulterieur est refuse avec
+/// `ERROR_INVALID_STATE (0x8007139F)`** — sans retour possible, la webview n'existant plus.
+///
+/// Mesure du 2026-12-03 sur le vrai binaire (`outils/eprouver-panneau-extension.mjs`) : la popup
+/// de Bitwarden appelle `window.close()` (present 3 fois dans `popup/main.js`), et le panneau
+/// devient alors muet jusqu'au redemarrage de Trame. C'est le « Impossible d'ouvrir l'interface de
+/// l'extension » signale par Clement, par intermittence, selon ce qu'il fait dans le panneau.
+///
+/// Le panneau de Trame n'est pas une fenetre de navigateur : fermer la page n'y a pas de sens,
+/// et garder la page ouverte ne prive de rien (les flux qui ferment la popup ouvrent leur propre
+/// fenetre, que `fenetre_extension` accepte deja).
+const SANS_FERMETURE: &str = r#"(() => {
+  try {
+    window.close = function () {};
+  } catch (e) {}
 })();"#;
 
 /// Selecteur intelligent du zappeur (molette = bloc parent, semblables, menu de choix).
