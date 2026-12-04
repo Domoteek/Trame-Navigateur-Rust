@@ -1883,6 +1883,30 @@ garde sa fenêtre (une page que le site veut montrer) ; la fenêtre accordée pa
 secours. Banc : nouvelle vérification « aucune fenêtre à part » — **4 échecs** sur la 0.4.109
 installée, **tout est bon** après (5 cas) ; `cargo test` 292/292, `tester-ui` 135/135.
 
+## 10 octovicies. 2026-12-04 — Gmail à moitié chargé après la mise à jour : un relevé, pas encore la cause
+
+Juste après l'installation automatique de la 0.4.110, Gmail est resté à moitié affiché chez Clément
+(icônes, logo, image du thème absents), sur ses **deux PC**. F5 n'y faisait rien ; fermer et rouvrir
+Trame réparait (confirmé sur les deux postes). Journal de cette session seulement : les deux onglets
+Gmail en « premier chargement sans fin après 30 s ». Dans son vrai onglet (accès de débogage, après
+relance), les 99 images arrivaient et rien n'était bloqué : le défaut ne vit que dans la session
+lancée par la mise à jour.
+
+**Non reproduit.** `outils/eprouver-relance-maj.mjs` imite la mise à jour (instance tuée par
+`taskkill /F` sur trame.exe seul, relance aussitôt par `cmd /C start` sur le même profil, page de
+80 images mises en cache, puis la même page contrôlée par un **service worker**) : cinq passages,
+tout charge. Piste la plus probable, **non prouvée** : le service worker de Gmail figé dans le
+moteur (il intercepte toutes les requêtes de la page, images comprises ; F5 ne le relance pas, une
+relance de Trame si).
+
+**Ce qui est ajouté : un relevé.** Avant le rechargement de secours, `secours_chargement` écrit au
+journal ce que voit la page : état du document, service worker qui la contrôle, ressources finies,
+images en attente et cassées **par site** (jamais d'adresse complète : le journal part dans le
+« Rapport pour Claude »). Pas de réponse = moteur figé, ce qui est déjà une réponse. Banc :
+`outils/eprouver-releve-blocage.mjs` (onglet réveillé depuis une session écrite d'avance, trois
+images qui ne répondent jamais) → `"document":"interactive"`, `"imagesEnAttente":"3 : localhost×3"`.
+`cargo test` 292/292, `tester-ui` 135/135.
+
 ## 11. L'état aujourd'hui
 
 ```
