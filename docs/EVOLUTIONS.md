@@ -1914,6 +1914,70 @@ node outils/eprouver-entrees.mjs entrees d'interface : tout repond (les clics, d
 - Les **dossiers de favoris** n'ont qu'un niveau à l'écran : les sous-dossiers importés deviennent
   un nom « Parent › Enfant ». Pas encore de page de gestion des favoris (recherche, tri, glisser).
 
+## 13. 2026-12-04 — le rail redevient lisible : la tuile du site, et le fil d'un seul onglet
+
+Clément : « un nombre incommensurable d'onglets », « j'ai du mal à voir et à reconnaître les
+icônes des sites et leur nom, du coup je me situe mal ». Relevé dans sa session
+(`%LOCALAPPDATA%\Trame\session.json`, 4 décembre) : **76 onglets, 32 fils**, dont **18 fils à un
+seul onglet** ; **27 noms sur 32** venaient du tissage automatique et la plupart ne disaient rien
+(« Sda Choisir », « Folderfresh Bin », « Kudu Download », « Agentime Domoteek ») ; **18 onglets
+sans favicon** affichaient la première lettre de leur titre, donc deux « Login » de sites
+différents se ressemblaient trait pour trait ; **7 adresses étaient ouvertes plusieurs fois**
+(17 onglets sur 76, 19 si l'on retire les paramètres de pistage). Le rail faisait **4,9 écrans**
+de haut pour 900 px visibles.
+
+| Évolution | Détail |
+|---|---|
+| **La tuile du site** | 20 px au lieu de 12 : la règle `.pastille` des boutons de fenêtre, plus bas dans la feuille **et de même spécificité**, écrasait celle des onglets — les icônes faisaient 12 px, pas 16. Sans favicon, deux lettres du **domaine** (OV pour ovhcloud.com) sur une teinte stable tirée du domaine ; le titre ne sert plus qu'à défaut d'adresse utilisable (une IP) |
+| **Le fil d'un seul onglet n'est plus une section** | ni carte, ni bandeau, ni compteur : la ligne de l'onglet, à sa place, avec sa courte chaîne. Un fil **renommé à la main** garde sa tête — ce nom est une décision, pas un calcul |
+| **Le nom par le site** | un fil dont tous les onglets sont du même site prend le nom de ce site (`weave::nommer`) ; plusieurs sites gardent l'heuristique par mots ; une IP ne nomme pas un fil |
+| **La ligne de domaine s'efface quand le nom la redit** | sous « aliexpress.com », chaque ligne répétait « aliexpress.com » |
+| **Un pli automatique pour ce qui ne vit plus** | un fil d'au moins 3 onglets dont **aucun n'a été ouvert depuis un jour** se replie ; un clic le déplie pour la session, sans rien enregistrer (le mécanisme de pli existait, personne ne s'en servait : 0 fil replié sur 32) |
+| **Les adresses ouvertes en double se voient** | marque « ×N » sur les onglets qui partagent une adresse. Rien n'est fermé, rien n'est proposé : le concept est de suggérer |
+| **La revue des onglets oubliés** | un bouton au pied du rail (« Revue », avec son compte) liste les onglets **non ouverts depuis trois jours** — 24 sur 76 chez Clément — groupés par fil, du plus oublié au plus récent : « garder » et « fermer » par onglet, « sceller le fil » et « fermer les N » par paquet. Les gestes par paquet ne sont proposés que si **tout** le fil est dans la liste : sceller ou fermer emporte le fil entier, une demi-surprise serait pire que pas de geste. « Garder » ne change rien : l'onglet quitte la liste jusqu'au prochain démarrage, aucun réglage n'est écrit |
+| **L'onglet affiché se voit** | un trait turquoise au bord du rail (comme dans le rail replié, où il existait déjà), un titre blanc, et le rail **s'amène à la ligne** quand l'onglet affiché change et qu'elle est hors de vue. Le fil qui contient la page affichée ne se replie jamais tout seul, et la revue marque l'onglet en cours d'un « affiché maintenant ». Demande : « je voudrais le focus sur l'onglet ouvert aussi » |
+
+La revue répond à son geste de tous les jours : « de temps en temps faut que j'aille faire un tour
+et je ferme plein de fenêtres, plein d'onglets ». Trente croix à la main deviennent une liste
+courte. Elle **montre** et laisse trancher — principe 3 du concept : aucun onglet ne se ferme sans
+un clic sur « fermer ».
+
+**Deux écarts entre la maquette et le binaire**, trouvés en lançant le binaire sur une copie de la
+vraie session (`TRAME_PROFIL=.profil-demo`, session copiée) :
+
+1. La règle « tout froid » fondée sur la **vitalité** repliait « Home LAB » à chaque démarrage :
+   une session restaurée a tous ses onglets dormants (demi-vie de 8 min), et Clément y avait
+   travaillé la veille au soir. La règle porte désormais sur la **date de dernière visite**
+   (`derniereVisite`, nouveau champ de l'instantané), comme la maquette qu'il a validée.
+2. L'indice « N sites » de la maquette ne tenait pas dans le bandeau réel : 97 px pour le nom, à
+   côté de quatre boutons (mesure du 2026-12-04). Il est passé dans l'infobulle.
+
+La maquette de comparaison (`docs/maquettes/rail-fils.html`, trois traitements des mêmes données)
+est produite par `outils/faire-maquette-rail.mjs` à partir de la session réelle : elle **n'est pas
+versionnée**, parce qu'elle porte les titres, les adresses internes et les sites visités — et le
+dépôt est public. Le générateur, lui, l'est.
+
+Preuve : `cargo test --release` 292/292 · `tester-ui.mjs` **135/135**, dont **11 cas neufs** : fil
+d'un seul onglet sans bandeau et fil renommé qui le garde, pli automatique et son exception (« hier
+soir » reste ouvert), tuile de 20 px à deux lettres du domaine, ligne de domaine effacée, compte
+des doubles qui ne ferme rien, trois cas de revue (liste groupée du plus oublié au plus récent,
+« garder » qui n'envoie rien et « fermer » qui ferme, gestes par paquet réservés au fil entier), et
+trois sur le focus (trait du CSS réellement dessiné, rail amené sur l'onglet affiché, fil de
+l'onglet affiché jamais replié, marque dans la revue).
+Captures : rail réel avant/après sur une copie de la session, et le volet de la revue rendu avec
+les 76 onglets réels (`_tools\rapports\captures\2026-12-04-revue-rendu.png`).
+
+Vérification à moitié faite, et il faut le dire : **le clic synthétique sur les boutons du pied du
+rail n'arrive pas** dans la vraie fenêtre — les infobulles de Trame, dessinées sous le curseur,
+avalent le clic. Le même essai sur « Veille », bouton qui existe depuis des mois, échoue pareil :
+c'est le pilotage, pas le bouton. Le volet est donc prouvé par `tester-ui.mjs` (le même DOM, le
+même `chrome.js`) et rendu avec les vraies données, pas par un clic réel sur la fenêtre. La revue
+n'a pas encore été **vue vivante** par Clément.
+
+Reste ouvert : la règle de tissage n'a pas changé (un fil peut encore mélanger quatre sites, cf.
+`CONCEPT.md` § 7 « le seuil de 0.42 est-il juste ») — le rail le dit maintenant, il ne le corrige
+pas.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

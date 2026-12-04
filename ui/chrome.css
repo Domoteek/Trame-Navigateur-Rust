@@ -202,6 +202,22 @@ input {
 }
 .fil.survol-tissage { border-color: rgba(94, 234, 212, 0.55); background: rgba(94, 234, 212, 0.07); }
 
+/* Fil d'un seul onglet : ni carte, ni bandeau, ni compteur — juste la ligne de son onglet
+   (18 des 32 fils de Clement le 2026-12-04, qui faisaient une section pour une ligne). La chaine
+   reste, courte, pour que la ligne se lise comme un fil d'un onglet et non comme la fin du fil
+   precedent. Le depot d'un onglet dessus reste possible : c'est ainsi qu'on le rejoint. */
+.fil.seul {
+  margin: 0 9px 6px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+}
+.fil.seul .fil-onglets { padding: 0 4px 0 28px; }
+.fil.seul .fil-onglets::before { top: 6px; bottom: 6px; }
+.fil.seul.survol-tissage { background: rgba(94, 234, 212, 0.07); }
+/* Fil replie d'office parce que tout y est froid : le nom s'efface un peu, il n'appelle pas. */
+.fil.froid-auto .fil-nom { color: #93a0b8; }
+
 /* Ranger un groupe : on glisse sa tete (voir « ranger les groupes » dans chrome.js). La carte
    suivie s'efface, et un trait dit exactement ou elle tombera — au-dessus ou au-dessous d'une
    autre carte, jamais confondu avec le survol de tissage d'un onglet, qui teinte la carte.
@@ -347,8 +363,28 @@ input {
 }
 .onglet:hover { background: rgba(255, 255, 255, 0.055); }
 .onglet.actif {
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.20), rgba(var(--accent-rgb), 0.05));
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.06));
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.38);
+}
+/* L'onglet affiché porte un trait turquoise au bord du rail, comme dans le rail replié. Dans une
+   liste de soixante-seize lignes, un dégradé ne suffit pas à dire « tu es ici » (demande de
+   Clément, 2026-12-04 : « je voudrais le focus sur l'onglet ouvert aussi »). Le trait tombe au
+   bord : la ligne commence à 38 px du bord (9 de marge + 1 de filet + 28 de chaîne), d'où -34. */
+.onglet.actif::before {
+  content: "";
+  position: absolute;
+  left: -34px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--vif);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.55);
+}
+.onglet.actif .titre { color: #ffffff; }
+/* Rail replié « cartes » : la tuile porte déjà le fond, le trait serait de trop. */
+@media (max-width: 130px) {
+  body[data-rail-onglets="cartes"] .onglet.actif::before { display: none; }
 }
 /* le noeud sur la chaine : sa couleur dit la vitalite */
 .onglet .noeud {
@@ -371,19 +407,30 @@ input {
 
 .pastille {
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #0a1018;
   background: var(--surface-4);
   overflow: hidden;
 }
-.pastille img { width: 16px; height: 16px; border-radius: 5px; object-fit: contain; }
+.pastille img { width: 20px; height: 20px; border-radius: 6px; object-fit: contain; }
 .pastille.lettre { background: linear-gradient(135deg, var(--surface-4), var(--surface-2)); color: #9fb0c9; }
+/* Sans favicon, la tuile prend la couleur de son site (ui/chrome.js, `teinteSite`) : deux
+   « Login » de sites differents ne se ressemblent plus. Le texte passe en sombre sur la teinte. */
+.pastille.lettre.teinte { color: #08111a; font-weight: 800; letter-spacing: 0.01em; }
+/* La meme adresse ouverte ailleurs : un compte, pas une alarme. */
+.marque-mini.double { color: var(--tiede); background: rgba(251, 191, 36, 0.12); font-variant-numeric: tabular-nums; }
+/* La taille de la tuile d'un onglet, dite explicitement. Sans cela, la regle `.pastille` des
+   boutons de fenetre (plus bas dans ce fichier, meme specificite, donc gagnante) ramenait les
+   tuiles du rail deplie a 12 px — les icones faisaient 12 px au lieu de 16, et c'est ce qui
+   rendait les sites meconnaissables (mesure du 2026-12-04). */
+.onglet .pastille { width: 20px; height: 20px; border-radius: 6px; font-size: 9.5px; }
+.onglet .pastille img { width: 20px; height: 20px; border-radius: 6px; }
 .onglet .texte {
   flex: 1;
   min-width: 0;
@@ -626,6 +673,60 @@ input {
 .capsule-item .nom { font-size: 12px; }
 .capsule-item .chemin { font-size: 10px; color: var(--texte-3); word-break: break-all; }
 .vide { color: var(--texte-3); font-size: 11.5px; line-height: 1.5; }
+
+/* ---- la revue : les onglets laisses de cote depuis trois jours ---- */
+/* Le corps du volet defile : la revue peut lister trente lignes, les capsules aussi. */
+#volet-corps { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+#volet-corps::-webkit-scrollbar { width: 8px; }
+#volet-corps::-webkit-scrollbar-thumb { background: var(--surface-4); border-radius: 8px; }
+.revue-aide { color: var(--texte-3); font-size: 10.5px; line-height: 1.45; }
+.revue-groupe {
+  border: 1px solid var(--bord);
+  border-radius: var(--r-s);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.revue-tete { display: flex; align-items: center; gap: 6px; padding: 2px 3px 4px; }
+.revue-nom {
+  flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: #cfd9ea;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.revue-info { font-size: 10px; color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.revue-ligne { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 6px; }
+.revue-ligne:hover { background: rgba(255, 255, 255, 0.04); }
+/* L'onglet affiché en ce moment : il se voit, pour ne pas le fermer par inadvertance. */
+.revue-ligne.affiche { box-shadow: inset 3px 0 0 var(--vif); }
+.revue-ligne.affiche .revue-titre { color: #ffffff; }
+.revue-txt { flex: 1; min-width: 0; cursor: pointer; }
+.revue-titre {
+  font-size: 11.5px; color: #d7e0f0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.revue-age {
+  font-size: 10px; color: var(--texte-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.revue-bouton {
+  flex: 0 0 auto; font-size: 10px; padding: 3px 7px; border-radius: 6px;
+  border: 1px solid var(--bord); color: var(--texte-2); background: rgba(255, 255, 255, 0.03);
+}
+.revue-bouton:hover {
+  background: rgba(var(--accent-rgb), 0.16); color: var(--texte);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+.revue-bouton.rouge:hover {
+  background: rgba(248, 113, 113, 0.18); border-color: rgba(248, 113, 113, 0.45); color: #ffb4b4;
+}
+.revue-actions { display: flex; gap: 5px; padding-top: 3px; }
+.revue-actions .revue-bouton { flex: 1; }
+/* Le compte sur le bouton du pied du rail : il ne s'allume que s'il y a quelque chose a voir. */
+.pied-actions #btn-revue { flex: 0 0 auto; padding: 5px 7px; }
+#revue-compte {
+  font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 20px;
+  background: rgba(94, 234, 212, 0.18); color: var(--vif); font-variant-numeric: tabular-nums;
+}
 
 /* ------------------------------------------------------------------ barre */
 
@@ -1130,7 +1231,7 @@ input {
 /* -------------------------------------------------- rail replie (fenetre etroite) */
 
 @media (max-width: 130px) {
-  .nom-marque, .fil-compte, .fil-outils, .pied-actions span, #btn-capsules, .budget .txt-budget,
+  .nom-marque, .fil-compte, .fil-outils, .pied-actions span, #btn-capsules, #btn-revue, #revue-compte, .budget .txt-budget,
   .onglet .texte, .fil-nom, .suggestion, .depot, .astuce { display: none !important; }
   /* La marque est retiree : dans 64 px, marque + deux boutons deborderaient et
      pousseraient le « + » hors du rail. */
@@ -1422,6 +1523,10 @@ body[data-fenetre="rail"] .pastilles { display: flex; }
     border: 0; border-radius: 0; background: none;
   }
   .fil + .fil { border-top: 1px solid var(--bord); }
+  /* Un fil d'un seul onglet, rail replie : sa tuile reste centree, la chaine disparait. */
+  .fil.seul { margin: 0 10px; }
+  .fil.seul .fil-onglets { padding: 0; }
+  .fil.seul .fil-onglets::before { display: none; }
   .fil.survol-tissage { background: rgba(94, 234, 212, 0.07); border-radius: 10px; }
 
   /* Tete du fil : pastille et nom dans la couleur du fil ; un clic replie ou deplie. */
