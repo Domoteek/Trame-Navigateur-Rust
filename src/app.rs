@@ -2625,6 +2625,18 @@ impl App {
         self.secours_faits.insert(actif);
         self.premier_chargement.insert(actif, now);
         if let Some(w) = self.webviews.get(&actif) {
+            // Releve AVANT le rechargement : ce qui coince, par site, et le service worker.
+            // Pourquoi : juste apres la mise a jour 0.4.110 (2026-12-04), Gmail est reste a
+            // moitie charge sur les deux PC de Clement (icones, logo, theme absents), F5 n'y
+            // faisait rien, une relance de Trame reparait. Le banc `eprouver-relance-maj.mjs`
+            // ne le reproduit pas : ce releve dira la prochaine fois ce qui bloquait. Aucune
+            // reponse = page figee (le moteur n'execute plus rien), ce qui est deja une reponse.
+            let proxy = self.proxy.clone();
+            let _ = w.evaluate_script_with_callback(RELEVE_BLOCAGE, move |v| {
+                // Le moteur rend la valeur encodee en JSON : une chaine dans une chaine.
+                let v = serde_json::from_str::<String>(&v).unwrap_or(v);
+                let _ = proxy.send_event(UserEvent::Log(format!("onglet {actif} : releve du chargement bloque : {v}")));
+            });
             let _ = w.set_visible(true);
             let _ = w.reload();
         }
@@ -8267,6 +8279,31 @@ fn couleur_valide(valeur: &str) -> bool {
         || (valeur.starts_with("hsl(") && valeur.ends_with(')'));
     forme && valeur.chars().all(|c| c.is_ascii_hexdigit() || " #(),.%rgbahsl".contains(c))
 }
+
+/// Releve d'une page dont le premier chargement ne finit pas (`secours_chargement`) : etat du
+/// document, service worker qui la controle, images et ressources par SITE seulement (le journal
+/// peut partir dans un « Rapport pour Claude » : jamais d'adresse complete).
+const RELEVE_BLOCAGE: &str = r#"(() => {
+  const site = (u) => { try { return new URL(u, location.href).hostname; } catch (e) { return "?"; } };
+  const compter = (liste) => { const n = {}; for (const s of liste) n[s] = (n[s] || 0) + 1;
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, k]) => s + "×" + k).join(" "); };
+  const imgs = [...document.images];
+  const attente = imgs.filter((i) => !i.complete).map((i) => site(i.currentSrc || i.src));
+  const cassees = imgs.filter((i) => i.complete && i.naturalWidth === 0 && (i.currentSrc || i.src)).map((i) => site(i.currentSrc || i.src));
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  const nav = performance.getEntriesByType("navigation")[0];
+  return JSON.stringify({
+    site: location.hostname,
+    document: document.readyState,
+    serviceWorker: sw ? site(sw.scriptURL) + " (" + sw.state + ")" : "aucun",
+    reponseMs: nav ? Math.round(nav.responseEnd) : null,
+    ressourcesFinies: performance.getEntriesByType("resource").length,
+    images: imgs.length,
+    imagesEnAttente: attente.length + (attente.length ? " : " + compter(attente) : ""),
+    imagesCassees: cassees.length + (cassees.length ? " : " + compter(cassees) : ""),
+    cadres: document.querySelectorAll("iframe").length
+  });
+})()"#;
 
 /// Video flottante : pastille au survol d'une video, et Alt+P (`ui/incrustation.js`).
 const INCRUSTATION: &str = include_str!("../ui/incrustation.js");
