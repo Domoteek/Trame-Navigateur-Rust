@@ -1871,6 +1871,18 @@ l'adresse d'un cadre dont la cible existe (inoffensif pour le serveur, mais une 
 propre `location.hash` le verrait). (3) Non mesuré : un paiement **réel** de bout en bout — le banc
 reproduit la chaîne, pas la banque.
 
+**Suite, 2026-12-04 : la fenêtre « null ».** Le paiement réel est passé (page « merci » d'Amazon le
+02/12 à 22 h 04), mais Clément a vu pendant le paiement une fenêtre avec écrit « null » : la
+fenêtre accordée, qui montrait la réponse brute de la banque et restait ouverte (point (1) ci-dessus,
+qui n'était donc pas « comme Chrome » : dans le cas réel, cadre d'un autre site, Chrome n'ouvre
+rien). Désormais `ui/fenetres-post.js` envoie un POST vers une cible **nommée introuvable** dans un
+**cadre invisible** du même nom, créé dans le document du formulaire : la banque reçoit ses données,
+rien ne s'affiche. « Introuvable » = aucun cadre de ce nom dans les documents lisibles depuis ce
+cadre (le sien, ses parents du même site et leurs enfants), là où Chromium la résout aussi. `_blank`
+garde sa fenêtre (une page que le site veut montrer) ; la fenêtre accordée par l'hôte reste en
+secours. Banc : nouvelle vérification « aucune fenêtre à part » — **4 échecs** sur la 0.4.109
+installée, **tout est bon** après (5 cas) ; `cargo test` 292/292, `tester-ui` 135/135.
+
 ## 11. L'état aujourd'hui
 
 ```

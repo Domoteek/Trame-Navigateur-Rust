@@ -175,6 +175,9 @@ try {
     // la fenêtre accordée par Trame porte le POST.
     ok(recus.length === 1, cas === "parent" ? "cross-site : le POST est sauvé (Chrome, lui, n'envoie rien)" : "la banque reçoit le POST");
     ok(p.some((u) => u.endsWith(`/${cas}`)), "la page de paiement reste dans son onglet");
+    // 2026-12-04 : la fenêtre accordée par la 0.4.107 montrait la réponse brute de la banque
+    // (« null ») et restait ouverte. Une cible nommée introuvable part dans un cadre invisible.
+    ok(!p.some((u) => u.includes("/methode")), "aucune fenêtre à part (réponse de la banque invisible)");
   }
 
   // Cas à geste : un VRAI clic (évènement souris CDP) sur le bouton de la page de paiement.
@@ -202,6 +205,7 @@ try {
   ok(gesteVu, "la page voit le geste (activation utilisateur)");
   ok(recusGeste.length === 1 && recusGeste[0].methode === "POST" && recusGeste[0].donnees, "fenêtre accordée après un geste : la banque reçoit le POST");
   ok(pGeste.some((u) => u.endsWith("/fenetreGeste")), "la page de paiement reste dans son onglet");
+  ok(!pGeste.some((u) => u.includes("/methode")), "aucune fenêtre à part après le geste non plus");
 } finally {
   tuer();
   serveur.close();
