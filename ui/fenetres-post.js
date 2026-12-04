@@ -55,9 +55,59 @@
     }
   };
 
+  // Cible NOMMEE (pas `_blank`) introuvable : un cadre invisible du meme nom la recoit.
+  //
+  // Le « 3-D Secure Method » des banques poste vers une cible nommee qui, depuis le cadre du champ
+  // de carte (autre site), n'est pas trouvee. La 0.4.107 accordait alors une vraie fenetre : le
+  // POST partait bien, mais la fenetre affichait la reponse brute de la banque (« null ») et
+  // restait ouverte (paiement Cofidis de Clement, 2026-12-02). Chrome n'envoie rien dans ce cas ;
+  // un cadre invisible envoie les donnees sans rien montrer. `_blank` garde sa fenetre : c'est une
+  // page que le site veut montrer.
+  //
+  // Cible « trouvable » = un cadre de ce nom dans un document que ce cadre-ci peut lire (le sien,
+  // ses parents du meme site et leurs enfants) : c'est la que Chromium la resout aussi.
+  const cibleExiste = (nom) => {
+    const vus = new Set();
+    const fouiller = (w) => {
+      let doc;
+      try {
+        doc = w.document;
+        if (!doc || vus.has(doc)) return false;
+      } catch (err) {
+        return false; // autre site : illisible
+      }
+      vus.add(doc);
+      for (const c of doc.querySelectorAll("iframe, frame")) {
+        if (c.name === nom) return true;
+        if (c.contentWindow && fouiller(c.contentWindow)) return true;
+      }
+      return false;
+    };
+    for (let w = window; ; w = w.parent) {
+      if (fouiller(w)) return true;
+      if (w === w.parent) return false;
+    }
+  };
+  const puits = (form, bouton) => {
+    try {
+      const e = envoi(form, bouton);
+      const nom = String((bouton && bouton.getAttribute && bouton.getAttribute("formtarget")) || form.getAttribute("target") || "").trim();
+      if (e.methode !== "post" || SPECIALES.includes(e.cible) || e.cible === "_blank" || cibleExiste(nom)) return;
+      const f = document.createElement("iframe");
+      f.name = nom;
+      f.setAttribute("aria-hidden", "true");
+      f.tabIndex = -1;
+      f.style.cssText = "display:none!important";
+      (document.body || document.documentElement).appendChild(f);
+    } catch (err) {
+      /* au pire, la fenetre accordee par l'hote */
+    }
+  };
+
   // `form.submit()` : pas d'evenement `submit`, l'adresse est lue tout de suite.
   const submitOrigine = HTMLFormElement.prototype.submit;
   HTMLFormElement.prototype.submit = function () {
+    puits(this, null);
     const remettre = marquer(this, null);
     try {
       return submitOrigine.call(this);
@@ -70,6 +120,7 @@
   window.addEventListener(
     "submit",
     (ev) => {
+      puits(ev.target, ev.submitter || null);
       const remettre = marquer(ev.target, ev.submitter || null);
       if (remettre) setTimeout(remettre, 0);
     },
