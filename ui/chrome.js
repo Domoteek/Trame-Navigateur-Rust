@@ -295,29 +295,92 @@ function couleurFil(f) {
   return COULEURS_FIL[h % COULEURS_FIL.length];
 }
 
+/* Couleur d'un site : stable, tiree du domaine. Elle ne sert qu'**a defaut de favicon** — une
+   vraie icone dit toujours mieux qu'une teinte, mais deux onglets sans favicon se ressemblaient
+   exactement (« Login » de Nginx et « Login » de Vaultwarden donnaient le meme L gris, releve du
+   2026-12-04). La tuile garde donc la couleur de son site d'une session a l'autre. */
+const COULEURS_SITE = [
+  "#60a5fa", "#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#22d3ee",
+  "#fb923c", "#e879f9", "#4ade80", "#f87171", "#38bdf8", "#c084fc",
+];
+function teinteSite(cle) {
+  let h = 0;
+  for (const c of String(cle || "?")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COULEURS_SITE[h % COULEURS_SITE.length];
+}
+
+/* Deux lettres du site : « ovhcloud.com » donne OV, « github.com » GI. Une adresse IP n'a pas de
+   lettres utiles (« 192.168.1.5 » ne dirait rien) : on retombe alors sur le titre. */
+function lettresSite(o) {
+  const bouts = String(o.domaine || "").replace(/^www\./, "").split(".");
+  let base = bouts.length > 1 ? bouts[bouts.length - 2] : bouts[0] || "";
+  if (!/[a-z\u00c0-\u00ff]/i.test(base)) base = String(o.titre || "?").replace(/[^A-Za-z\u00c0-\u00ff]/g, "");
+  return (base.slice(0, 2) || "?").toUpperCase();
+}
+
+/* La tuile d'un onglet : le favicon du site, ou deux lettres de son domaine sur sa teinte. */
+function pastilleOnglet(o) {
+  const p = elem("span", "pastille");
+  const lettre = () => {
+    p.classList.add("lettre", "teinte");
+    p.style.background = teinteSite(o.domaine || o.titre);
+    p.textContent = lettresSite(o);
+  };
+  if (o.favicon && /^https?:|^data:/.test(o.favicon)) {
+    const img = document.createElement("img");
+    img.src = o.favicon;
+    img.alt = "";
+    img.onerror = () => {
+      img.remove();
+      lettre();
+    };
+    p.appendChild(img);
+  } else {
+    lettre();
+  }
+  return p;
+}
+
+/* Le domaine redit-il deja le nom du fil ? Sous « aliexpress.com », la ligne « aliexpress.com »
+   n'apprend rien : elle est retiree, et le titre gagne la hauteur qu'elle prenait. */
+function reditNom(nom, domaine) {
+  if (!nom || !domaine) return false;
+  const bouts = domaine.replace(/^www\./, "").toLowerCase().split(".");
+  const base = (bouts.length > 1 ? bouts[bouts.length - 2] : bouts[0] || "").toLowerCase();
+  const n = nom.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return base.length >= 3 && n.includes(base.slice(0, Math.min(base.length, 6)));
+}
+
+/* Combien de fois chaque adresse est ouverte : 7 adresses en double chez Clement le 2026-12-04,
+   17 onglets sur 76. Rempli par `rendreRail`, lu par `ligneOnglet`. */
+let occurrences = new Map();
+
 /* Fil ferme, rail replie : ses icones empilees sur une ligne (3 au plus, la 3e devient « +N »). */
 function pileFil(f, onglets) {
   const pile = elem("button", "fil-pile");
   pile.title = `${f.nom} : ${onglets.length} onglet(s) — cliquer pour déplier`;
   const montres = onglets.length > 3 ? onglets.slice(0, 2) : onglets;
-  for (const o of montres) {
-    const p = elem("span", "pastille lettre", initiale(o.titre || o.domaine));
-    if (o.favicon && /^https?:|^data:/.test(o.favicon)) {
-      const img = document.createElement("img");
-      img.src = o.favicon;
-      img.alt = "";
-      img.onerror = () => img.remove();
-      p.textContent = "";
-      p.appendChild(img);
-    }
-    pile.appendChild(p);
-  }
+  for (const o of montres) pile.appendChild(pastilleOnglet(o));
   if (onglets.length > 3) pile.appendChild(elem("span", "pastille lettre plus", `+${onglets.length - 2}`));
   pile.onclick = (e) => {
     e.stopPropagation();
     ipc({ m: "filReplier", id: f.id, replie: false });
   };
   return pile;
+}
+
+/* Replier ou deplier un fil. Un fil replie *d'office* (tous ses onglets froids) se deplie pour la
+   session, sans toucher a la session enregistree : le pli automatique se referme au redemarrage,
+   il ne devient pas un reglage. Les autres fils gardent le reglage d'avant. */
+function basculerFil(f, autoReplie) {
+  if (autoReplie || ouvertsDeForce.has(f.id)) {
+    if (ouvertsDeForce.has(f.id)) ouvertsDeForce.delete(f.id);
+    else ouvertsDeForce.add(f.id);
+    signatureRail = null; // force le redessin, la signature ne connait pas ce pli
+    rendreRail(etat);
+    return;
+  }
+  ipc({ m: "filReplier", id: f.id, replie: !f.replie });
 }
 
 function rendreSuggestion(s) {
@@ -354,21 +417,14 @@ function ligneOnglet(o) {
   d.title = `${o.titre || o.urlCourte}\n${o.domaine || "page interne"}\n${o.eveille ? "éveillé" : "en veille — un clic le réveille"}\nvitalité ${arrondi(o.vitalite)} (${o.palier})`;
 
   d.appendChild(elem("span", "noeud"));
+  d.appendChild(pastilleOnglet(o));
 
-  const pastille = elem("span", "pastille lettre", initiale(o.titre || o.domaine));
-  if (o.favicon && /^https?:|^data:/.test(o.favicon)) {
-    const img = document.createElement("img");
-    img.src = o.favicon;
-    img.alt = "";
-    img.onerror = () => img.remove();
-    pastille.textContent = "";
-    pastille.appendChild(img);
-  }
-  d.appendChild(pastille);
-
+  const nomDuFil = (etat && (etat.fils || []).find((f) => f.id === o.fil)) || {};
   const texte = elem("span", "texte");
   texte.appendChild(elem("span", "titre", o.titre || o.urlCourte || "Nouvel onglet"));
-  texte.appendChild(elem("span", "domaine", o.domaine || (o.interne ? "page interne" : "")));
+  if (!reditNom(nomDuFil.nom, o.domaine)) {
+    texte.appendChild(elem("span", "domaine", o.domaine || (o.interne ? "page interne" : "")));
+  }
   d.appendChild(texte);
 
   const marques = elem("span", "marques");
@@ -376,6 +432,14 @@ function ligneOnglet(o) {
   if (o.alire) marques.appendChild(elem("span", "marque-mini alire", "à lire"));
   if (o.revenu) marques.appendChild(elem("span", "marque-mini revenu", "revenu"));
   if (o.fermeture) marques.appendChild(elem("span", "marque-mini fermeture", "ferme " + heure(o.fermeture)));
+  // La meme adresse ouverte ailleurs : un compte, pas une alarme. Rien n'est ferme, rien n'est
+  // propose — le principe du concept est de suggerer, jamais de reorganiser d'office.
+  const copies = occurrences.get(o.url) || 1;
+  if (copies > 1) {
+    const dbl = elem("span", "marque-mini double", `×${copies}`);
+    dbl.title = `La même adresse est ouverte ${copies} fois — rien n'est fermé`;
+    marques.appendChild(dbl);
+  }
   const cote = etat && etat.carnet && etat.carnet.cote;
   // Les marques ne disent que ce qui est A L'ECRAN : une paire en attente (l'onglet affiche
   // n'est plus l'un des deux) laissait deux etiquettes « gauche » / « droite » trompeuses.
@@ -801,6 +865,9 @@ function annulerRangement() {
 function rendreRail(s) {
   rendreSuggestion(s);
   rendreBandeAcces(s);
+  // Le compte de la revue vit sur le bouton du pied, en dehors des fils : il se rafraichit meme
+  // quand la signature du rail n'a pas bouge.
+  majCompteRevue(s);
   // Le rail replie fait 64 px : c'est la largeur, pas le reglage, qui dit ce que l'on voit
   // (une fenetre etroite replie aussi le rail).
   const btnRail = document.getElementById("btn-rail");
@@ -830,11 +897,42 @@ function rendreRail(s) {
   conteneur.textContent = "";
 
   const enAttente = s.onglets.filter((o) => o.rdv);
+  // Les adresses ouvertes plusieurs fois : lu par `ligneOnglet` pour la marque « ×N ».
+  occurrences = new Map();
+  for (const o of s.onglets) occurrences.set(o.url, (occurrences.get(o.url) || 0) + 1);
+
   for (const f of s.fils) {
     const onglets = s.onglets.filter((o) => o.fil === f.id && !o.rdv);
     if (!onglets.length) continue;
 
-    const bloc = elem("div", "fil" + (f.replie ? " replie" : "") + (f.cloison ? " cloisonne" : ""));
+    // Un fil d'un seul onglet n'est pas une section : ni carte, ni bandeau, ni compteur — juste
+    // la ligne de son onglet, a sa place (18 des 32 fils de Clement le 2026-12-04). Un fil
+    // RENOMME A LA MAIN garde sa tete : ce nom est une decision, on ne l'efface pas.
+    const seul = f.auto && onglets.length === 1;
+    // Fil froid : **aucun de ses onglets n'a été ouvert depuis un jour**. Il se replie alors de
+    // lui-même — le mecanisme existait deja, personne ne s'en servait (0 fil replie sur 32) —
+    // ce qui donne la vue « ce qui vit » du rail.
+    //
+    // Pourquoi la date de visite et pas le palier de vitalite : la vitalite a une demi-vie de
+    // 8 minutes, donc **tout** onglet non touche depuis une heure est « dormant ». Mesure du
+    // 2026-12-04 sur le binaire : « Home LAB » (13 onglets, dernier affichage la veille au soir)
+    // se repliait alors que Clement venait d'y travailler. Le seuil d'un jour est celui de la
+    // maquette qu'il a validee (`docs/maquettes/rail-fils.html`).
+    const vu = (o) => (o.derniereVisite == null ? Infinity : o.derniereVisite);
+    // L'onglet AFFICHE ne se replie jamais sous les pieds : on ne cache pas la page qu'on regarde.
+    const froid =
+      onglets.length > 2 && !onglets.some((o) => o.actif) && Math.min(...onglets.map(vu)) > 24 * 3600;
+    const autoReplie = froid && !f.replie && !ouvertsDeForce.has(f.id);
+    const replie = f.replie || autoReplie;
+
+    const bloc = elem(
+      "div",
+      "fil" +
+        (seul ? " seul" : "") +
+        (replie ? " replie" : "") +
+        (f.cloison ? " cloisonne" : "") +
+        (autoReplie ? " froid-auto" : ""),
+    );
     bloc.dataset.fil = f.id;
     bloc.style.setProperty("--c", couleurFil(f));
 
@@ -843,17 +941,25 @@ function rendreRail(s) {
     tete.onclick = () => {
       // Apres un glissement, un clic sur la tete ne doit pas replier le groupe par surprise.
       if (vientDeRanger) return;
-      if (window.innerWidth < 130) ipc({ m: "filReplier", id: f.id, replie: !f.replie });
+      if (window.innerWidth < 130) basculerFil(f, autoReplie);
     };
     // Le nom d'abord : rail replie en style « trait », la bulle est le seul endroit ou il se lit.
-    tete.title = `${f.nom}\nGlisser pour ranger ce groupe`;
+    // Le nombre de sites y figure aussi : le bandeau est trop etroit pour une troisieme
+    // information a cote de quatre boutons (mesure du 2026-12-04 : 107 px pour le nom, une
+    // quinzaine de caracteres).
+    const sites = new Set(onglets.map((o) => o.domaine).filter(Boolean)).size;
+    tete.title =
+      `${f.nom}` +
+      (sites > 1 ? `\n${sites} sites différents` : "") +
+      (autoReplie ? "\nTout froid — un clic le déplie" : "") +
+      "\nGlisser pour ranger ce groupe";
     tete.addEventListener("pointerdown", (e) => saisirRangement(e, f));
     const chev = elem("button", "chev");
-    chev.title = f.replie ? "Déplier" : "Replier";
+    chev.title = replie ? "Déplier" : "Replier";
     chev.appendChild(icone("chevron", "petit"));
     chev.onclick = (e) => {
       e.stopPropagation();
-      ipc({ m: "filReplier", id: f.id, replie: !f.replie });
+      basculerFil(f, autoReplie);
     };
     tete.appendChild(chev);
 
@@ -913,9 +1019,10 @@ function rendreRail(s) {
     outils.appendChild(fermerFil);
     tete.appendChild(outils);
 
-    bloc.appendChild(tete);
+    // Un fil d'un seul onglet n'est pas une section : sa tete n'est pas posee du tout.
+    if (!seul) bloc.appendChild(tete);
 
-    if (!f.replie) {
+    if (!replie) {
       const liste = elem("div", "fil-onglets");
       for (const o of onglets) liste.appendChild(ligneOnglet(o));
       bloc.appendChild(liste);
@@ -954,6 +1061,19 @@ function rendreRail(s) {
   }
 
   conteneur.scrollTop = defilement;
+  // L'onglet affiché vient-il de changer ? Si sa ligne est hors de vue, le rail l'amène à
+  // l'écran. Sans cela, on sait qu'un onglet est ouvert mais pas où il est dans quatre écrans de
+  // rail — et c'est exactement « je me situe mal » (2026-12-04).
+  const ligneActive = conteneur.querySelector(".onglet.actif");
+  const idActif = ligneActive ? ligneActive.dataset.onglet : null;
+  if (ligneActive && idActif !== dernierActifVu) {
+    const cadre = conteneur.getBoundingClientRect();
+    const ligne = ligneActive.getBoundingClientRect();
+    if (ligne.top < cadre.top || ligne.bottom > cadre.bottom) {
+      conteneur.scrollTop += ligne.top - cadre.top - (cadre.height - ligne.height) / 2;
+    }
+  }
+  dernierActifVu = idActif;
   rendreBudget();
   if (!document.getElementById("volet").hidden) rendreVolet(s);
 }
@@ -1011,7 +1131,12 @@ function heure(ms) {
 function rendreVolet(s) {
   const corps = document.getElementById("volet-corps");
   corps.textContent = "";
-  document.getElementById("volet-titre").textContent = voletMode === "rdv" ? "Rendez-vous" : "Capsules";
+  const titres = { rdv: "Rendez-vous", capsules: "Capsules", revue: "Revue" };
+  document.getElementById("volet-titre").textContent = titres[voletMode] || "Capsules";
+  if (voletMode === "revue") {
+    rendreRevue(corps, s);
+    return;
+  }
   if (voletMode === "rdv") {
     const liste = s.onglets.filter((o) => o.rdv).sort((a, b) => a.rdv - b.rdv);
     if (!liste.length) {
@@ -1053,6 +1178,149 @@ function rendreVolet(s) {
   }
 }
 
+/* =================================================================== REVUE
+   « Fais le ménage » : la liste des onglets qu'on n'a pas ouverts depuis trois jours, groupés
+   par fil, du plus oublié au plus récent — et trois gestes par onglet.
+
+   Le principe du concept (jamais réorganiser d'autorité) est tenu : la revue **montre**, c'est
+   Clément qui tranche. Rien ne se ferme sans un clic sur Fermer.
+   Demande du 2026-12-04 : « de temps en temps faut que j'aille faire un tour et je ferme plein
+   de fenêtres, plein d'onglets » — trente croix à la main, remplacées par une liste courte. */
+const REVUE_SEUIL = 3 * 86400; // trois jours, en secondes
+/* « Je garde » : l'onglet quitte la liste pour la session, sans que rien ne soit touche. Ce n'est
+   PAS un reglage — un reglage demanderait de rouvrir les réglages pour revenir dessus. */
+let revueGardes = new Set();
+/* Au-dela, la date de visite ne veut plus rien dire (onglet jamais affiche, champ a zero). */
+const REVUE_INFINI = 10 * 365 * 86400;
+
+function ongletsDeLaRevue(s) {
+  return (s.onglets || [])
+    .filter((o) => !o.rdv && !revueGardes.has(o.id))
+    .filter((o) => (o.derniereVisite == null ? REVUE_INFINI : o.derniereVisite) >= REVUE_SEUIL);
+}
+
+/** « il y a 4 jours », « il y a 3 semaines », « jamais ouvert ». */
+function ageLisible(secondes) {
+  if (secondes >= REVUE_INFINI) return "jamais ouvert";
+  const j = Math.floor(secondes / 86400);
+  if (j < 1) return "aujourd'hui";
+  if (j === 1) return "il y a 1 jour";
+  if (j < 14) return `il y a ${j} jours`;
+  if (j < 60) return `il y a ${Math.floor(j / 7)} semaines`;
+  return `il y a ${Math.floor(j / 30)} mois`;
+}
+
+/** Le compte de la revue, sur le bouton du pied : il ne s'affiche que s'il y a quelque chose. */
+function majCompteRevue(s) {
+  const b = document.getElementById("revue-compte");
+  if (!b || !s) return;
+  const n = ongletsDeLaRevue(s).length;
+  b.textContent = String(n);
+  b.hidden = n === 0;
+  const btn = document.getElementById("btn-revue");
+  if (btn) {
+    btn.title =
+      n === 0
+        ? "Revue : aucun onglet laissé de côté depuis 3 jours"
+        : `Revue : ${n} onglet(s) que tu n'as pas ouverts depuis 3 jours — à garder ou à fermer, d'un clic`;
+  }
+}
+
+function rendreRevue(corps, s) {
+  const vieux = ongletsDeLaRevue(s);
+  if (!vieux.length) {
+    corps.appendChild(
+      elem("div", "vide", "Rien à ranger : aucun onglet n'est resté fermé trois jours. C'est la revue qui te le dit, pas une impression.")
+    );
+    return;
+  }
+  const parFil = new Map();
+  for (const o of vieux) {
+    if (!parFil.has(o.fil)) parFil.set(o.fil, []);
+    parFil.get(o.fil).push(o);
+  }
+  // Du plus oublié au plus récent : la premiere ligne est la decision qui rapporte le plus.
+  const groupes = [...parFil.entries()]
+    .map(([id, liste]) => {
+      const f = (s.fils || []).find((x) => x.id === id) || { id, nom: "Sans fil" };
+      const tous = (s.onglets || []).filter((o) => o.fil === id && !o.rdv);
+      return { fil: f, liste, complet: liste.length === tous.length, total: tous.length };
+    })
+    .sort((a, b) => Math.max(...b.liste.map((o) => o.derniereVisite)) - Math.max(...a.liste.map((o) => o.derniereVisite)));
+
+  corps.appendChild(
+    elem(
+      "div",
+      "revue-aide",
+      `${vieux.length === 1 ? "1 onglet" : vieux.length + " onglets"} sur ${(s.onglets || []).length} n'${vieux.length === 1 ? "a" : "ont"} pas été ouverts depuis 3 jours. « Garder » les sort de cette liste ; rien d'autre n'est touché.`
+    )
+  );
+
+  for (const g of groupes) {
+    const bloc = elem("div", "revue-groupe");
+    const tete = elem("div", "revue-tete");
+    tete.appendChild(elem("span", "revue-nom", g.fil.nom));
+    tete.appendChild(
+      elem("span", "revue-info", g.complet ? `${g.liste.length}` : `${g.liste.length} sur ${g.total}`)
+    );
+    bloc.appendChild(tete);
+
+    for (const o of g.liste.sort((a, b) => b.derniereVisite - a.derniereVisite)) {
+      const ligne = elem("div", "revue-ligne" + (o.actif ? " affiche" : ""));
+      const txt = elem("div", "revue-txt");
+      txt.appendChild(elem("div", "revue-titre", o.titre || o.urlCourte || "Sans titre"));
+      // Celui qu'on regarde en ce moment le dit : la revue ne doit pas faire fermer la page
+      // ouverte par inadvertance.
+      txt.appendChild(
+        elem(
+          "div",
+          "revue-age",
+          (o.actif ? "affiché maintenant · " : "") + ageLisible(o.derniereVisite) + (o.domaine ? " · " + o.domaine : "")
+        )
+      );
+      ligne.appendChild(txt);
+      const garder = elem("button", "revue-bouton", "garder");
+      garder.title = "Laisser cet onglet où il est ; il sort de la revue jusqu'au prochain démarrage";
+      garder.onclick = (e) => {
+        e.stopPropagation();
+        revueGardes.add(o.id);
+        majCompteRevue(etat);
+        rendreVolet(etat);
+      };
+      ligne.appendChild(garder);
+      const fermer = elem("button", "revue-bouton rouge", "fermer");
+      fermer.title = "Fermer cet onglet";
+      fermer.onclick = (e) => {
+        e.stopPropagation();
+        ipc({ m: "fermer", id: o.id });
+      };
+      ligne.appendChild(fermer);
+      ligne.title = "Cliquer la ligne pour ouvrir l'onglet et juger sur pièce";
+      txt.onclick = () => ipc({ m: "activer", id: o.id });
+      bloc.appendChild(ligne);
+    }
+
+    // Le geste par paquet n'est propose que si TOUT le fil est dans la liste : sceller un fil
+    // emporte tous ses onglets, et fermer un fil aussi. Sur un fil a moitie vivant, ce serait
+    // une surprise.
+    if (g.complet) {
+      const actions = elem("div", "revue-actions");
+      const sceller = elem("button", "revue-bouton", "sceller le fil");
+      sceller.title = `Sceller « ${g.fil.nom} » en capsule : les ${g.total} onglets partent dans un fichier, et reviennent d'un clic`;
+      sceller.onclick = () => ipc({ m: "sceller", fil: g.fil.id });
+      actions.appendChild(sceller);
+      const tout = elem("button", "revue-bouton rouge", g.total === 1 ? "fermer l'onglet" : `fermer les ${g.total}`);
+      tout.title = `Fermer les ${g.total} onglets de « ${g.fil.nom} »`;
+      tout.onclick = () => ipc({ m: "filFermer", id: g.fil.id });
+      actions.appendChild(tout);
+      bloc.appendChild(actions);
+    }
+    corps.appendChild(bloc);
+  }
+}
+
+
+
 /* =================================================================== BARRE */
 
 let rid = 0;
@@ -1073,6 +1341,12 @@ let panneauOuvert = false;
 // rail — dizaines de noeuds, favicons recharges — et le CPU du moteur suivait.
 let signatureRail = "";
 let signaturePuces = "";
+/* Fils replies d'office (tous leurs onglets froids) que Clement a deplies a la main : le pli
+   automatique doit se refermer au redemarrage, pas devenir un reglage. */
+let ouvertsDeForce = new Set();
+/* Dernier onglet affiche dont le rail a tenu compte : sert a ne recentrer le rail que quand
+   l'onglet affiche CHANGE, jamais a chaque poussee d'etat. */
+let dernierActifVu = null;
 
 function champ() {
   return document.getElementById("couture");
@@ -2724,6 +2998,9 @@ function brancherRail() {
   // raccourci pour qui le connait. L'entree existe pour qui ne le connait pas.
   document.getElementById("btn-prive").onclick = () => ipc({ m: "prive" });
   document.getElementById("btn-capsules").onclick = () => basculerVolet("capsules");
+  // La revue : les onglets laisses de cote depuis trois jours, a garder ou a fermer d'un clic.
+  const btnRevue = document.getElementById("btn-revue");
+  if (btnRevue) btnRevue.onclick = () => basculerVolet("revue");
   document.getElementById("volet-fermer").onclick = () => {
     document.getElementById("volet").hidden = true;
   };

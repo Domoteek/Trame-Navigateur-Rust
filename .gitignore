@@ -15,3 +15,9 @@
 
 # Etat local de Ruflo
 /.claude-flow
+
+# Maquette du rail tiree d'une VRAIE session : elle porte les titres des onglets, les adresses
+# internes (« 192.168.1.x:8006 ») et les sites visites. Regenerable a tout moment :
+#   node outils/faire-maquette-rail.mjs
+# Le generateur est versionne, sa sortie ne l'est pas : le depot est public.
+/docs/maquettes/rail-fils.html

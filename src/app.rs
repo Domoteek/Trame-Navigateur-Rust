@@ -3384,6 +3384,10 @@ impl App {
                     "favicon": o.favicon,
                     "interne": o.interne(),
                     "age": now.saturating_sub(o.cree_le) / 1000,
+                    // Secondes depuis le dernier affichage de cet onglet. Sert au pli automatique
+                    // des fils froids (ui/chrome.js) : la vitalite d'une session restauree est
+                    // basse pour TOUS les onglets, donc elle seule replierait tout au demarrage.
+                    "derniereVisite": now.saturating_sub(o.dernier_focus) / 1000,
                     "parent": o.parent,
                     "declencheur": o.declencheur.libelle(),
                     "rdv": o.rendez_vous,

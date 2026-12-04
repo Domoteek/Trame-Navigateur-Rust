@@ -180,6 +180,7 @@ function onglet(id, fil, titre, url, extra = {}) {
     alire: false,
     vitalite: 0.8,
     palier: "vif",
+    derniereVisite: 0,
     ...extra,
   };
 }
@@ -373,6 +374,264 @@ async function suite() {
       recus.some((m) => m.m === "filReplier" && m.id === 1 && m.replie === false),
       "le chevron doit demander le depliage"
     );
+    await p.close();
+  });
+
+  await cas("rail : un fil d'un seul onglet n'a pas de bandeau, un fil renomme en garde un", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    const etat = etatDeBase();
+    // `auto` a vrai : le nom vient du tissage, personne ne l'a choisi. `auto` a faux : Clement
+    // a renomme ce fil, son nom est une decision — il garde son bandeau meme avec un onglet.
+    etat.fils = [
+      { id: 1, nom: "aliexpress.com", replie: false, auto: true },
+      { id: 2, nom: "Home LAB", replie: false, auto: false },
+    ];
+    etat.onglets = [
+      onglet(10, 1, "AliExpress", "https://fr.aliexpress.com/"),
+      onglet(11, 2, "Proxmox", "https://192.0.2.5:8006/"),
+    ];
+    await pousser(p, etat);
+    const teteDuSeul = await p.$$eval('.fil[data-fil="1"] .fil-tete', (n) => n.length);
+    egal(teteDuSeul, 0, "aucun bandeau pour un fil d'un seul onglet");
+    egal(await p.$eval('.fil[data-fil="1"]', (n) => n.classList.contains("seul")), true, "classe seul");
+    const teteNomme = await p.$$eval('.fil[data-fil="2"] .fil-tete', (n) => n.length);
+    egal(teteNomme, 1, "un fil renomme a la main garde son bandeau");
+    egal(await p.$eval('.fil[data-fil="2"] .fil-nom', (n) => n.textContent), "Home LAB", "son nom reste");
+    await p.close();
+  });
+
+  await cas("rail : un fil sans visite depuis un jour se replie, celui d'hier reste ouvert", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    const etat = etatDeBase();
+    const froid = (n) => ({ eveille: false, palier: "dormant", derniereVisite: n });
+    etat.fils = [
+      { id: 1, nom: "youtube.com", replie: false, auto: true },
+      // Meme chose, mais Clement y a travaille hier soir : ce fil doit rester ouvert.
+      { id: 2, nom: "home-lab", replie: false, auto: false },
+    ];
+    etat.onglets = [
+      onglet(1, 1, "Video 1", "https://www.youtube.com/watch?v=1", froid(30 * 3600)),
+      onglet(2, 1, "Video 2", "https://www.youtube.com/watch?v=2", froid(30 * 3600)),
+      onglet(3, 1, "Video 3", "https://www.youtube.com/watch?v=3", froid(30 * 3600)),
+      onglet(4, 2, "Proxmox", "https://192.0.2.5:8006/", froid(11 * 3600)),
+      onglet(5, 2, "OPNsense", "https://192.0.2.1:4443/", froid(30 * 3600)),
+      onglet(6, 2, "Jeedom", "https://192.0.2.27/", froid(30 * 3600)),
+    ];
+    await pousser(p, etat);
+    egal(await p.$$eval(".onglet", (n) => n.length), 3, "seul le fil sans visite depuis un jour se replie");
+    egal(await p.$eval('.fil[data-fil="1"]', (n) => n.classList.contains("froid-auto")), true, "le pli est automatique");
+    egal(await p.$eval('.fil[data-fil="1"] .fil-compte', (n) => n.textContent), "3", "le compte reste lisible");
+    await p.click('.fil[data-fil="1"] .chev');
+    egal(await p.$$eval(".onglet", (n) => n.length), 6, "le clic deplie les trois lignes cachees");
+    const recus = await messages(p);
+    verifier(
+      !recus.some((m) => m.m === "filReplier"),
+      `le pli automatique ne doit pas s'enregistrer, recu ${JSON.stringify(recus)}`
+    );
+    await p.close();
+  });
+
+  await cas("rail : la tuile fait 20 px et, sans favicon, prend deux lettres du site", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "viainvest.com", replie: false, auto: true }];
+    etat.onglets = [
+      onglet(1, 1, "Login", "https://dashboard.viainvest.com/en/login"),
+      onglet(2, 1, "Portefeuille", "https://dashboard.viainvest.com/en/portfolio"),
+    ];
+    await pousser(p, etat);
+    const cote = await p.$eval(".onglet .pastille", (n) => Math.round(n.getBoundingClientRect().width));
+    egal(cote, 20, "la tuile mesure 20 px (la regle des boutons de fenetre l'ecrasait a 12)");
+    const lettres = await p.$$eval(".pastille.lettre.teinte", (n) => n.map((x) => x.textContent));
+    egal(lettres, ["VI", "VI"], "deux lettres du domaine, pas du titre");
+    const fonds = await p.$$eval(".pastille.lettre.teinte", (n) => n.map((x) => x.style.background));
+    egal(fonds[0], fonds[1], "la meme teinte pour le meme site");
+    verifier(fonds[0].length > 0, "la tuile porte une couleur de site");
+    await p.close();
+  });
+
+  await cas("rail : la ligne de domaine disparait quand le nom du fil la redit", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    const etat = etatDeBase();
+    etat.fils = [
+      { id: 1, nom: "aliexpress.com", replie: false, auto: true },
+      { id: 2, nom: "Courses", replie: false, auto: false },
+    ];
+    etat.onglets = [
+      onglet(1, 1, "AliExpress", "https://fr.aliexpress.com/"),
+      onglet(2, 2, "AliExpress", "https://fr.aliexpress.com/"),
+    ];
+    await pousser(p, etat);
+    egal(
+      await p.$$eval('.fil[data-fil="1"] .onglet .domaine', (n) => n.length),
+      0,
+      "sous aliexpress.com, la ligne aliexpress.com ne s'affiche pas"
+    );
+    egal(
+      await p.$$eval('.fil[data-fil="2"] .onglet .domaine', (n) => n.length),
+      1,
+      "sous un autre nom, le domaine reste utile"
+    );
+    await p.close();
+  });
+
+  await cas("rail : une adresse ouverte deux fois le dit, et rien n'est ferme", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "Fil", replie: false }];
+    etat.onglets = [
+      onglet(1, 1, "AliExpress", "https://fr.aliexpress.com/"),
+      onglet(2, 1, "AliExpress bis", "https://fr.aliexpress.com/"),
+      onglet(3, 1, "Ailleurs", "https://exemple.fr/"),
+    ];
+    await pousser(p, etat);
+    const doubles = await p.$$eval(".marque-mini.double", (n) => n.map((x) => x.textContent));
+    egal(doubles, ["×2", "×2"], "le compte est sur les deux copies, pas sur l'autre page");
+    const recus = await messages(p);
+    egal(recus.length, 0, "rien n'est ferme ni demande a l'hote");
+    await p.close();
+  });
+
+  await cas("revue : le pied compte les onglets laissés depuis trois jours, groupés par fil", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 900 });
+    const etat = etatDeBase();
+    etat.fils = [
+      { id: 1, nom: "youtube.com", replie: false, auto: true },
+      { id: 2, nom: "Fil vivant", replie: false, auto: false },
+    ];
+    const vieux = (n) => ({ eveille: false, palier: "dormant", derniereVisite: n });
+    etat.onglets = [
+      // tout le fil 1 est oublie : il pourra etre scelle ou ferme d'un geste
+      onglet(1, 1, "Video 1", "https://www.youtube.com/watch?v=1", vieux(40 * 86400)),
+      onglet(2, 1, "Video 2", "https://www.youtube.com/watch?v=2", vieux(10 * 86400)),
+      // le fil 2 est a moitie vivant : pas de geste par paquet propose
+      onglet(3, 2, "Vieux", "https://exemple.fr/vieux", vieux(5 * 86400)),
+      onglet(4, 2, "Neuf", "https://exemple.fr/neuf", { derniereVisite: 60 }),
+    ];
+    await pousser(p, etat);
+    egal(await p.$eval("#revue-compte", (n) => n.textContent), "3", "trois onglets oublies");
+    egal(await p.$eval("#revue-compte", (n) => n.hidden), false, "le compte s'affiche");
+    await p.click("#btn-revue");
+    egal(await p.$eval("#volet", (n) => n.hidden), false, "la revue s'ouvre");
+    egal(await p.$$eval(".revue-ligne", (n) => n.length), 3, "trois lignes");
+    const noms = await p.$$eval(".revue-groupe .revue-nom", (n) => n.map((x) => x.textContent));
+    egal(noms, ["youtube.com", "Fil vivant"], "du plus oublie au plus recent");
+    egal(await p.$$eval(".revue-actions", (n) => n.length), 1, "un seul fil est entierement oublie");
+    const ages = await p.$$eval(".revue-age", (n) => n.map((x) => x.textContent.split(" · ")[0]));
+    verifier(ages[0] === "il y a 5 semaines", `40 jours doivent se lire en semaines : ${ages[0]}`);
+    await p.close();
+  });
+
+  await cas("revue : garder ne change rien et sort l'onglet de la liste ; fermer le ferme", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 900 });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "Vieux fil", replie: false, auto: true }];
+    etat.onglets = [
+      onglet(1, 1, "Video 1", "https://www.youtube.com/watch?v=1", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400 }),
+      onglet(2, 1, "Video 2", "https://www.youtube.com/watch?v=2", { eveille: false, palier: "dormant", derniereVisite: 20 * 86400 }),
+    ];
+    await pousser(p, etat);
+    await p.click("#btn-revue");
+    await vider(p);
+    await p.click(".revue-ligne .revue-bouton:not(.rouge)");
+    egal(await p.$$eval(".revue-ligne", (n) => n.length), 1, "la ligne gardee quitte la liste");
+    egal((await messages(p)).length, 0, "garder n'envoie rien a l'hote");
+    egal(await p.$eval("#revue-compte", (n) => n.textContent), "1", "le compte du pied suit");
+    await vider(p);
+    await p.click(".revue-ligne .revue-bouton.rouge");
+    const recus = await messages(p);
+    verifier(
+      recus.some((m) => m.m === "fermer" && m.id === 2),
+      `fermer doit viser l'onglet 2, recu ${JSON.stringify(recus)}`
+    );
+    await p.close();
+  });
+
+  await cas("revue : sceller le fil d'un geste, et fermer tout un fil", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 900 });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 7, nom: "Oublie", replie: false, auto: true }];
+    etat.onglets = [
+      onglet(1, 7, "A", "https://a.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400 }),
+      onglet(2, 7, "B", "https://b.fr/", { eveille: false, palier: "dormant", derniereVisite: 30 * 86400 }),
+    ];
+    await pousser(p, etat);
+    await p.click("#btn-revue");
+    await vider(p);
+    await p.click(".revue-actions .revue-bouton:not(.rouge)");
+    verifier(
+      (await messages(p)).some((m) => m.m === "sceller" && m.fil === 7),
+      "sceller le fil envoie sceller avec son identifiant"
+    );
+    await vider(p);
+    await p.click(".revue-actions .revue-bouton.rouge");
+    verifier(
+      (await messages(p)).some((m) => m.m === "filFermer" && m.id === 7),
+      "fermer les deux envoie filFermer"
+    );
+    await p.close();
+  });
+
+  await cas("rail : l'onglet affiche porte un trait au bord du rail, et le rail l'amene a l'ecran", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 360 });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "Long fil", replie: false, auto: true }];
+    etat.onglets = [];
+    for (let i = 1; i <= 25; i++) {
+      etat.onglets.push(onglet(i, 1, `Onglet ${i}`, `https://exemple.fr/${i}`, { actif: i === 24 }));
+    }
+    await pousser(p, etat);
+    // Le trait turquoise de l'onglet affiche : il est dessine au bord du rail.
+    const trait = await p.$eval(".onglet.actif", (n) => {
+      const style = getComputedStyle(n, "::before");
+      return { contenu: style.content, largeur: style.width, fond: style.backgroundColor };
+    });
+    verifier(trait.contenu !== "none" && trait.largeur === "3px", `trait de l'onglet affiche : ${JSON.stringify(trait)}`);
+    // L'onglet 24 est hors de vue dans 360 px : le rail a defile jusqu'a lui.
+    const vu = await p.$eval(".onglet.actif", (n) => {
+      const cadre = document.getElementById("fils").getBoundingClientRect();
+      const r = n.getBoundingClientRect();
+      return r.top >= cadre.top - 1 && r.bottom <= cadre.bottom + 1;
+    });
+    verifier(vu, "l'onglet affiche doit etre amene dans la zone visible du rail");
+    await p.close();
+  });
+
+  await cas("rail : le fil de l'onglet affiche ne se replie jamais tout seul", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 900 });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "Vieux fil", replie: false, auto: true }];
+    // Tout est oublie depuis 40 jours — mais l'un d'eux est la page affichee.
+    etat.onglets = [
+      onglet(1, 1, "A", "https://a.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400 }),
+      onglet(2, 1, "B", "https://b.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400 }),
+      onglet(3, 1, "C", "https://c.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400, actif: true }),
+    ];
+    await pousser(p, etat);
+    egal(await p.$eval(".fil", (n) => n.classList.contains("froid-auto")), false, "pas de pli : la page affichee y est");
+    egal(await p.$$eval(".onglet", (n) => n.length), 3, "les trois lignes sont visibles");
+    await p.close();
+  });
+
+  await cas("revue : l'onglet affiche en ce moment le dit dans la liste", async () => {
+    const p = await page("chrome.html", { query: "?surface=rail" });
+    await p.setViewportSize({ width: 292, height: 900 });
+    const etat = etatDeBase();
+    etat.fils = [{ id: 1, nom: "Vieux fil", replie: false, auto: true }];
+    etat.onglets = [
+      onglet(1, 1, "Vieux mais regarde", "https://a.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400, actif: true }),
+      onglet(2, 1, "Vieux", "https://b.fr/", { eveille: false, palier: "dormant", derniereVisite: 40 * 86400 }),
+    ];
+    await pousser(p, etat);
+    await p.click("#btn-revue");
+    egal(await p.$$eval(".revue-ligne.affiche", (n) => n.length), 1, "une seule ligne porte la marque");
+    const txt = await p.$eval(".revue-ligne.affiche .revue-age", (n) => n.textContent);
+    verifier(txt.startsWith("affiché maintenant"), `marque de l'onglet affiche : ${txt}`);
     await p.close();
   });
 
@@ -2458,14 +2717,14 @@ async function suite() {
     verifier(p.visible && p.droite <= 64, `pastilles dans le rail replié : ${JSON.stringify(p)}`);
   });
 
-  await cas("pied du rail : Veille, Privé et Capsules ; replié, la jauge, Veille et Privé", async () => {
+  await cas("pied du rail : Revue, Veille, Privé et Capsules ; replié, la jauge, Veille et Privé", async () => {
     const r = await page("chrome.html", { query: "?surface=rail" });
     await r.setViewportSize({ width: 292, height: 700 });
     await pousser(r, etatDeBase());
     verifier(!(await r.$("#btn-reveiller")), "plus de bouton Réveiller");
     const visibles = () =>
       r.$$eval(".pied-actions button", (l) => l.filter((n) => n.offsetParent !== null).map((n) => n.id));
-    egal(await visibles(), ["btn-veille", "btn-prive", "btn-capsules"], "déplié : Veille, Privé et Capsules");
+    egal(await visibles(), ["btn-revue", "btn-veille", "btn-prive", "btn-capsules"], "déplié : Revue, Veille, Privé et Capsules");
     await vider(r);
     await r.click("#btn-veille");
     verifier((await messages(r)).some((m) => m.m === "endormirFroids"), "Veille endort les onglets froids");

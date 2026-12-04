@@ -183,9 +183,30 @@ fn mots_cases(texte: &str) -> Vec<(String, bool)> {
 
 /// Nom automatique d'un fil a partir de ses onglets.
 ///
+/// **Un fil d'un seul site prend le nom de ce site** : « github.com » se reconnait d'un coup
+/// d'oeil, la ou deux mots tires des titres donnaient « Folderfresh Bin », « Sda Choisir » ou
+/// « Kudu Download » (releve du 2026-12-04 : 27 noms automatiques sur 32 fils, la plupart
+/// illisibles). Trois exceptions :
+///   - une **adresse IP** ne nomme pas un fil (« 192.0.2.10 » ne dit rien de plus que le titre) ;
+///   - un fil de **plusieurs sites** garde l'heuristique par mots — c'est justement ce qu'elle
+///     sait faire : nommer une tache commune a plusieurs domaines ;
+///   - un fil **renomme a la main** n'est jamais retouche (`auto_nom` a faux, voir
+///     `renommer_fils_auto`).
+///
 /// Les pages internes (`trame:`) sont ignorees : leur « domaine » est `localhost` et elles
 /// nommeraient le fil « Localhost » alors que le contenu reel est ailleurs.
 pub fn nommer(onglets_du_fil: &[&Onglet], onglets: &[Onglet]) -> String {
+    let mut domaines: Vec<String> = Vec::new();
+    for o in onglets_du_fil.iter().filter(|o| !o.interne()) {
+        let d = o.domaine();
+        if d.is_empty() || domaines.contains(&d) {
+            continue;
+        }
+        domaines.push(d);
+    }
+    if domaines.len() == 1 && domaines[0].chars().any(|c| c.is_ascii_alphabetic()) {
+        return domaines.remove(0);
+    }
     // mot -> (occurrences, occurrences capitalisees)
     let mut compte: HashMap<String, (usize, usize)> = HashMap::new();
     for o in onglets_du_fil.iter().filter(|o| !o.interne()) {
@@ -319,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn un_nom_propre_passe_devant_un_mot_commun() {
+    fn un_fil_d_un_seul_site_prend_le_nom_du_site() {
         let now = 1_000_000;
         let a = onglet(
             1,
@@ -329,11 +350,25 @@ mod tests {
             now,
         );
         let nom = nommer(&[&a], &[a.clone()]);
-        assert!(
-            nom.starts_with("Aliexpress") || nom.starts_with("AliExpress"),
-            "nom = {nom}"
-        );
-        assert!(!nom.to_lowercase().starts_with("achat"), "nom = {nom}");
+        assert_eq!(nom, "aliexpress.com");
+    }
+
+    #[test]
+    fn une_adresse_ip_ne_nomme_pas_le_fil() {
+        let now = 1_000_000;
+        let a = onglet(1, "proxmox - Proxmox Virtual Environment", "https://192.168.1.5:8006/#v1", 1, now);
+        let b = onglet(2, "Proxmox resume", "https://192.168.1.5:8006/#v1:2", 1, now);
+        let nom = nommer(&[&a, &b], &[a.clone(), b.clone()]);
+        assert!(!nom.contains("192.168"), "nom = {nom}");
+    }
+
+    #[test]
+    fn un_fil_de_plusieurs_sites_garde_les_mots() {
+        let now = 1_000_000;
+        let a = onglet(1, "Batteries lithium anode", "https://a.fr/x", 1, now);
+        let b = onglet(2, "Batteries lithium cathode", "https://b.org/y", 1, now);
+        let nom = nommer(&[&a, &b], &[a.clone(), b.clone()]);
+        assert!(nom.to_lowercase().contains("batteries"), "nom = {nom}");
     }
 
     #[test]
