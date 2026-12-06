@@ -1783,6 +1783,14 @@ impl App {
                     )));
                     return NewWindowResponse::Allow;
                 }
+                if fenetre_de_page(&url, f.size.is_some()) {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "onglet {id} : fenetre surgissante demandee avec une taille {:?} -> accordee : {}",
+                        f.size,
+                        if url.is_empty() { "(sans adresse)".to_string() } else { urls::domaine_enregistrable(&url) }
+                    )));
+                    return NewWindowResponse::Allow;
+                }
                 let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: id, url });
                 NewWindowResponse::Deny
             })
@@ -2695,7 +2703,7 @@ impl App {
                 let _ = p_charge.send_event(UserEvent::ApercuAdresse(url));
             })
             .with_new_window_req_handler(move |url, f| {
-                if fenetre_extension(&url, f.size.is_some()) {
+                if fenetre_extension(&url, f.size.is_some()) || fenetre_de_page(&url, f.size.is_some()) {
                     return NewWindowResponse::Allow;
                 }
                 let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: 0, url });
@@ -6171,7 +6179,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             // gestionnaire, WebView2 laisse la demande filer et la webview finit sur une page
             // interne morte. On la refuse, et on ouvre l'adresse dans un onglet.
             .with_new_window_req_handler(move |url, f| {
-                if fenetre_extension(&url, f.size.is_some()) {
+                if fenetre_extension(&url, f.size.is_some()) || fenetre_de_page(&url, f.size.is_some()) {
                     return NewWindowResponse::Allow;
                 }
                 let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre {
@@ -8268,12 +8276,35 @@ const INCRUSTATION: &str = include_str!("../ui/incrustation.js");
 /// extensions suivent la fenetre creee (identifiant, fermeture par `window.close()`) : rouverte
 /// en onglet, la session passkey de Bitwarden s'interrompait et la page restait blanche
 /// (2026-11-22). On laisse alors WebView2 ouvrir sa fenetre, dans le meme profil.
-/// Tout le reste (`window.open` d'une page, onglet demande par une extension) devient un onglet.
+/// Le reste (onglet demande par une extension) devient un onglet ; une page web qui demande une
+/// fenetre avec une taille releve de `fenetre_de_page`.
 /// WebView2 ne transmet pas toujours la taille demandee par `chrome.windows.create` (essai du
 /// 2026-11-22 : passkey Bitwarden recue sans taille) : la marque `uilocation=popout` suffit.
 fn fenetre_extension(url: &str, taille_demandee: bool) -> bool {
     let u = url.to_ascii_lowercase();
     u.starts_with("chrome-extension://") && (taille_demandee || u.contains("uilocation=popout"))
+}
+
+/// Une PAGE qui demande une fenetre avec une taille (`window.open(url, nom, "width=…,height=…")`)
+/// veut une vraie fenetre surgissante, liee a elle : fenetre de connexion OAuth (« Connect » d'une
+/// connexion LinkedIn dans n8n, « Se connecter avec Google »…), selecteur de fichiers d'un service.
+/// La page garde la fenetre rendue par `window.open` et attend que la fenetre de connexion lui
+/// reponde par `window.opener.postMessage(…)` puis se ferme. Transformee en onglet (ou en
+/// navigation de l'onglet d'origine, `NouvelleFenetre`), la demande etait refusee : `window.open`
+/// rendait `null`, n8n affichait « Sign-in window was blocked » (2026-12-06), et la page de
+/// connexion n'avait plus d'`opener` a qui renvoyer le resultat.
+///
+/// On laisse donc WebView2 ouvrir sa fenetre, dans le meme profil (cookies de session compris),
+/// comme pour un POST vers une fenetre (`fenetre_post`). Sans taille (`target=_blank`, `window.open`
+/// d'un simple lien) rien ne change : decision de la 0.4.97, prise au clic par `ui/raccourcis.js`.
+/// Une adresse vide (`window.open("", nom, "width=…")`, que la page remplit ensuite) est une
+/// fenetre de connexion aussi. Les autres schemas (`javascript:`, `data:`, `file:`…) restent refuses.
+fn fenetre_de_page(url: &str, taille_demandee: bool) -> bool {
+    if !taille_demandee {
+        return false;
+    }
+    let u = url.trim().to_ascii_lowercase();
+    u.is_empty() || u == "about:blank" || u.starts_with("https://") || u.starts_with("http://")
 }
 
 /// Formulaires POST qui demandent une fenetre : temoin pose par `ui/fenetres-post.js`.
@@ -8503,6 +8534,23 @@ mod tests {
         assert!(!fenetre_extension("chrome-extension://abc/options.html", false));
         // une page web qui ouvre une popup reste un onglet
         assert!(!fenetre_extension("https://accounts.google.com/x", true));
+    }
+
+    #[test]
+    fn fenetre_de_page_seulement_avec_une_taille() {
+        // « Connect » de n8n : window.open(url, "OAuth Authorization", "…width=500,height=700")
+        assert!(fenetre_de_page("https://www.linkedin.com/oauth/v2/authorization?x=1", true));
+        assert!(fenetre_de_page("http://127.0.0.1:5678/rest/oauth2-credential/auth", true));
+        // fenetre ouverte vide, que la page remplit ensuite
+        assert!(fenetre_de_page("", true));
+        assert!(fenetre_de_page("about:blank", true));
+        // lien ordinaire (target=_blank, sans taille) : decision de la 0.4.97, inchangee
+        assert!(!fenetre_de_page("https://exemple.fr/article", false));
+        assert!(!fenetre_de_page("", false));
+        // jamais un autre schema
+        assert!(!fenetre_de_page("javascript:alert(1)", true));
+        assert!(!fenetre_de_page("data:text/html,x", true));
+        assert!(!fenetre_de_page("file:///C:/x", true));
     }
 
     #[test]
