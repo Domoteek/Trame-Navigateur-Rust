@@ -228,17 +228,23 @@ pub fn injection(ext: &Extension) -> String {
     var css = {css};
     if (css && css.length) chrome.dom.style(css);
   }} catch (e) {{ console.error('[trame] css {id}', e); }}
-  try {{
-    (function (chrome) {{
+  // Corps asynchrone : `await` au premier niveau du script, comme le montrent la notice et
+  // FORMAT-EXTENSION.md. Avec une fonction ordinaire, ce `await` etait une erreur de syntaxe
+  // et l'extension ne s'executait jamais, sans un mot (constate le 2026-12-06).
+  (async function (chrome) {{
 {corps}
-    }})(chrome);
-  }} catch (e) {{ console.error('[trame] {id}', e); }}
+  }})(chrome).catch(function (e) {{ console.error('[trame] {id}', e); }});
 }})();"#
     )
 }
 
 /// Extensions actives qui doivent s'appliquer a cette URL.
 pub fn applicables<'a>(extensions: &'a [Extension], url: &str) -> Vec<&'a Extension> {
+    // Les pages internes de Trame ont tous les droits sur l'application : aucune extension n'y
+    // entre, quel que soit son motif (`trame://…`, ou sa forme reecrite par wry).
+    if url.starts_with("trame:") || url::Url::parse(url).is_ok_and(|u| u.host_str() == Some("trame.localhost")) {
+        return Vec::new();
+    }
     extensions
         .iter()
         .filter(|e| e.active && e.motifs.iter().any(|m| correspond(m, url)))
@@ -344,7 +350,15 @@ pub fn est_bloquee(motifs: &[Motif], url: &str) -> bool {
 
 /// Schema et hote du motif (`*.exemple.fr` couvre aussi `exemple.fr`).
 fn correspond_hote(motif: &Motif, u: &url::Url) -> bool {
-    if !motif.tout_schema && motif.schema != u.scheme() {
+    // `*` en schema = http ou https, comme dans Chrome : jamais `trame:` (les pages internes de
+    // Trame, qui commandent tout), ni `file:`. Avant le 2026-12-06, `*://*/*` s'injectait dans
+    // les Reglages et la Notice.
+    let schema_ok = if motif.tout_schema {
+        matches!(u.scheme(), "http" | "https")
+    } else {
+        motif.schema == u.scheme()
+    };
+    if !schema_ok {
         return false;
     }
     let Some(hote) = u.host_str() else { return false };
@@ -500,9 +514,132 @@ pub fn appel_stockage(
     }
 }
 
+// ---------------------------------------------------------------- gabarit « Créer une extension »
+
+/// Site visé par le gabarit : une page d'exemple, pour qu'une extension toute neuve ne touche à
+/// aucun des vrais sites de l'utilisateur tant qu'il n'a pas changé `matches`.
+pub const SITE_GABARIT: &str = "https://example.com/";
+
+const GABARIT_MANIFESTE: &str = r##"{
+  "name": "Mon extension",
+  "version": "0.1.0",
+  "description": "Ma première extension Trame : une bulle sur example.com.",
+  "author": "Moi",
+  "matches": ["*://example.com/*"],
+  "js": ["contenu.js"],
+  "css": ["style.css"],
+  "run_at": "document_end",
+  "accent": "#f59e0b"
+}
+"##;
+
+const GABARIT_SCRIPT: &str = r#"// contenu.js : exécuté dans chaque page qui correspond à "matches" (manifest.json),
+// une fois la page chargée. Il voit et modifie la page comme un script du site.
+//
+// À essayer : change le texte, change "matches" pour viser un autre site, puis
+// Réglages → Extensions → Trame → « Recharger les extensions » et recharge la page (F5).
+
+// Le stockage de l'extension (propre à chaque site) survit aux redémarrages.
+const { visites = 0 } = await chrome.storage.local.get({ visites: 0 });
+await chrome.storage.local.set({ visites: visites + 1 });
+
+const bulle = document.createElement("div");
+bulle.className = "mon-extension-bulle";
+bulle.textContent = `Mon extension marche ! Visite n° ${visites + 1} ici.`;
+bulle.title = "Cliquer pour fermer";
+bulle.addEventListener("click", () => bulle.remove());
+document.body.appendChild(bulle);
+"#;
+
+const GABARIT_STYLE: &str = r##"/* style.css : ajouté à la page avant contenu.js. Préfixe tes classes
+   (ici « mon-extension- ») pour ne pas toucher à celles du site. */
+.mon-extension-bulle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483647;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #1f2937;
+  color: #fde68a;
+  font: 600 14px/1.3 "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+"##;
+
+/// Pose une extension de départ dans `dossier` (le dossier des extensions du profil) :
+/// `mon-extension`, ou `mon-extension-2`, `-3`… si le nom est pris. Ne remplace jamais rien.
+/// Rend l'identifiant (le nom du dossier).
+pub fn creer_gabarit(dossier: &Path) -> std::io::Result<String> {
+    fs::create_dir_all(dossier)?;
+    let mut n = 1;
+    let (id, chemin) = loop {
+        let id = if n == 1 { "mon-extension".to_string() } else { format!("mon-extension-{n}") };
+        let chemin = dossier.join(&id);
+        if !chemin.exists() {
+            break (id, chemin);
+        }
+        n += 1;
+    };
+    fs::create_dir(&chemin)?;
+    let nom = if n == 1 { "Mon extension".to_string() } else { format!("Mon extension {n}") };
+    let manifeste = GABARIT_MANIFESTE.replace("\"Mon extension\"", &format!("\"{nom}\""));
+    let ecrit = (|| {
+        fs::write(chemin.join("manifest.json"), manifeste)?;
+        fs::write(chemin.join("contenu.js"), GABARIT_SCRIPT)?;
+        fs::write(chemin.join("style.css"), GABARIT_STYLE)
+    })();
+    if let Err(e) = ecrit {
+        let _ = fs::remove_dir_all(&chemin);
+        return Err(e);
+    }
+    info!("extension de depart creee : {id}");
+    Ok(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aucune_extension_dans_les_pages_internes() {
+        let dossier = std::env::temp_dir().join(format!("trame-internes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dossier);
+        creer_gabarit(&dossier).unwrap();
+        fs::write(
+            dossier.join("mon-extension").join("manifest.json"),
+            r#"{"name":"Partout","matches":["*://*/*","trame://*/*"],"js":["contenu.js"]}"#,
+        )
+        .unwrap();
+        let exts = charger(&dossier);
+        assert_eq!(applicables(&exts, "https://wikipedia.org/").len(), 1);
+        assert_eq!(applicables(&exts, "http://192.168.1.23:8720/").len(), 1);
+        for interne in ["trame://localhost/reglages.html", "http://trame.localhost/aide.html#x", "file:///C:/a.html"] {
+            assert!(applicables(&exts, interne).is_empty(), "{interne}");
+        }
+        let _ = fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn le_gabarit_se_charge_et_ne_remplace_rien() {
+        let dossier = std::env::temp_dir().join(format!("trame-gabarit-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dossier);
+        assert_eq!(creer_gabarit(&dossier).unwrap(), "mon-extension");
+        fs::write(dossier.join("mon-extension").join("contenu.js"), "// retouche").unwrap();
+        assert_eq!(creer_gabarit(&dossier).unwrap(), "mon-extension-2");
+        assert_eq!(fs::read_to_string(dossier.join("mon-extension").join("contenu.js")).unwrap(), "// retouche");
+        let exts = charger(&dossier);
+        assert_eq!(exts.len(), 2);
+        let deux = exts.iter().find(|e| e.id == "mon-extension-2").unwrap();
+        assert_eq!(deux.manifeste.name, "Mon extension 2");
+        assert!(deux.active, "une extension créée par l'utilisateur est allumée");
+        assert!(applicables(&exts, SITE_GABARIT).len() == 2);
+        assert!(applicables(&exts, "https://banque.fr/").is_empty(), "aucun vrai site touché");
+        // `await` au premier niveau : l'enveloppe doit etre asynchrone.
+        assert!(injection(deux).contains("(async function (chrome)"));
+        let _ = fs::remove_dir_all(&dossier);
+    }
 
     #[test]
     fn un_site_ne_lit_que_sa_partition() {

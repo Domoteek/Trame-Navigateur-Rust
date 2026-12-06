@@ -242,7 +242,40 @@ window.NOTICE = {
         { "libelle": "Ouvrir les réglages", "commande": "reglages" }
       ],
       "mots": ["extension", "extensions", "module", "plugin", "puzzle", "installer", "chrome web store", "magasin", "épingler"],
-      "voir": ["zappeur", "prive"]
+      "voir": ["creer-extension", "zappeur", "prive"]
+    },
+    {
+      "id": "creer-extension",
+      "titre": "Créer ton extension",
+      "chapeau": "Une extension Trame, c'est un dossier avec trois petits fichiers : elle ajoute du style ou du code aux sites que tu choisis. Le Bloc-notes suffit pour l'écrire.",
+      "resume": "Réglages → Extensions → Trame → « Créer une extension » : Trame pose un modèle qui marche déjà, il reste à le modifier.",
+      "etapes": [
+        { "titre": "1. Partir du modèle", "texte": "Bouton « Créer une extension » ci-dessous (ou Réglages → Extensions → Trame). Trame crée le dossier « mon-extension », l'ouvre, et affiche example.com : la bulle en bas à droite prouve qu'elle marche." },
+        { "titre": "2. Choisir les sites", "texte": "Dans manifest.json, « matches » dit où elle agit : *://example.com/* pour un site, *://*.wikipedia.org/* pour un site et ses sous-domaines, *://*/* pour tous les sites." },
+        { "titre": "3. Écrire le code", "texte": "contenu.js tourne dans la page une fois qu'elle est chargée : il lit et change la page comme un script du site. style.css est ajouté juste avant." },
+        { "titre": "4. Essayer", "texte": "Enregistre, puis Réglages → Extensions → Trame → « Recharger les extensions », et recharge la page avec F5." },
+        { "titre": "5. Retenir des choses", "texte": "chrome.storage.local.get et set gardent des valeurs d'une visite à l'autre, même après un redémarrage. Chaque site a son propre stockage." }
+      ],
+      "code": [
+        { "titre": "manifest.json : la carte d'identité", "texte": "{\n  \"name\": \"Mon extension\",\n  \"version\": \"0.1.0\",\n  \"description\": \"Ce qu'elle fait, en une phrase.\",\n  \"matches\": [\"*://example.com/*\"],\n  \"js\": [\"contenu.js\"],\n  \"css\": [\"style.css\"]\n}" },
+        { "titre": "contenu.js : ce qu'elle fait", "texte": "const { visites = 0 } = await chrome.storage.local.get({ visites: 0 });\nawait chrome.storage.local.set({ visites: visites + 1 });\n\nconst bulle = document.createElement(\"div\");\nbulle.className = \"mon-extension-bulle\";\nbulle.textContent = `Visite n° ${visites + 1} ici.`;\nbulle.addEventListener(\"click\", () => bulle.remove());\ndocument.body.appendChild(bulle);" },
+        { "titre": "style.css : son apparence", "texte": ".mon-extension-bulle {\n  position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;\n  padding: 10px 14px; border-radius: 10px;\n  background: #1f2937; color: #fde68a; cursor: pointer;\n}" },
+        { "titre": "Recettes", "texte": "// Agrandir le texte d'un site\nchrome.dom.style(\"body { font-size: 18px !important; }\");\n\n// Cacher un élément gênant\ndocument.querySelector(\"#bandeau\")?.remove();\n\n// Agir aussi sur ce que le site ajoute plus tard\nnew MutationObserver(() => {\n  document.querySelectorAll(\".pub\").forEach((n) => n.remove());\n}).observe(document.body, { childList: true, subtree: true });" }
+      ],
+      "conseils": [
+        "Préfixe tes classes CSS (« mon-extension-… ») pour ne pas toucher à celles du site.",
+        "Une extension qui change l'apparence des sites : ajoute \"enabled_by_default\": false au manifeste, elle arrivera éteinte chez ceux à qui tu la donnes.",
+        "Rien ne se passe ? trame.log, dans le dossier du profil (Réglages → Données), dit quel manifeste est illisible ou quel fichier manque ; les erreurs du script s'affichent dans la console de la page, précédées de [trame].",
+        "Pour la partager : envoie le dossier. L'autre le dépose dans son dossier d'extensions (« Ouvrir le dossier », au même endroit des réglages), puis « Recharger les extensions ».",
+        "Une extension peut lire toutes les pages qu'elle vise : n'installe que du code que tu as lu.",
+        "Ce qu'elle ne sait pas faire : pas d'icône dans la barre, pas de gestion des onglets ni des requêtes réseau. Pour ça, une extension Chrome (fiche Extensions)."
+      ],
+      "actions": [
+        { "libelle": "Créer une extension", "commande": "creer-extension" },
+        { "libelle": "Ouvrir les réglages", "commande": "reglages" }
+      ],
+      "mots": ["créer", "écrire", "programmer", "développer", "fabriquer", "plugin", "module", "extension", "manifest", "script", "javascript", "css", "personnaliser", "modèle", "gabarit"],
+      "voir": ["extensions", "zappeur"]
     },
     {
       "id": "sauvegarde",
