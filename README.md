@@ -695,7 +695,7 @@ deux sens. Une extension livrée éteinte qu'on allume reste donc allumée. Le j
 
 Trois exemples, volontairement différents :
 
-- **Nuit douce** (`nuit-douce`) — feuille de style seule : adoucit les pages claires.
+- **Nuit douce** (`nuit-douce`) — feuille de style et script : assombrit les pages claires, y compris les fonds que le site peint sur ses conteneurs, et se coupe sur une page déjà sombre.
 - **Temps de lecture** (`temps-lecture`) — lit le DOM, estime la durée, et retient votre choix de masquer la pastille.
 - **Compteur de visites** (`compteur-visites`) — tient un compte par site dans `chrome.storage.local`, persisté entre les sessions.
 

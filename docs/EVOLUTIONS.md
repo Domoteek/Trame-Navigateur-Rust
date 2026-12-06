@@ -2073,6 +2073,53 @@ la 0.4.112 installée : **13 échecs** (l'onglet de l'appli part chez le fournis
 connexion s'affiche une seconde pendant le banc (Trame, lui, reste caché) : vérifier le premier
 plan avant. Pas encore éprouvé sur le vrai n8n.
 
+## 16. 2026-12-06, soir — Nuit douce lisible sur les sites qui peignent leur fond eux-mêmes (1.2.0)
+
+Constat de Clément sur clem-informatique.com en mode clair : avec Nuit douce, le fond restait
+clair (`#F4F2EC`) mais le titre et le paragraphe devenaient presque blancs, « Je le construis. »
+restait noir, l'étiquette HydraNext était délavée ; « je crois que nuit douce ne fonctionne pas
+beaucoup ». Deux défauts mesurés :
+
+- **Le garde-fou se trompait presque partout.** Il lisait le fond de `body` après l'injection de
+  la feuille, qui le peint justement en sombre : Nuit douce se croyait sur une page sombre et se
+  retirait (vitrine imitée, vrai Wikipédia : feuille absente avec la 1.1.0).
+- **Un fond peint sur un conteneur n'était pas vu.** La vitrine peint son fond sur
+  `<div class="min-h-screen bg-paper">` et des cartes claires : quand la feuille restait, le
+  texte forcé en clair tombait sur un fond resté clair.
+
+Nuit douce 1.2.0 (`extensions/nuit-douce/`, livrée en remplacement de la 1.1.0 par le numéro
+de version) :
+
+- **Garde-fou sur le fond réellement vu** : feuille coupée le temps de la mesure, fond opaque
+  sous cinq points de l'écran (remontée jusqu'au premier fond opaque, puis le canevas, qui prend
+  le fond de body quand html est transparent), médiane. Page sombre : feuille **coupée** (pas
+  retirée) ; re-mesure quand html/body changent de classe, donc un site qui bascule lui-même
+  clair ↔ sombre rallume ou coupe Nuit douce.
+- **Fonds clairs peints par le site** : opaques, luminance > 0,8, presque sans teinte → assombris
+  (`page` s'ils couvrent l'écran, `carte` sinon) ; voiles clairs translucides (`bg-panel2/50`)
+  → voile sombre ; jamais un accent (le jaune `#FFC629` reste jaune), jamais un élément sans
+  fond (Wikipédia).
+- **Texte jugé sur le fond qui est derrière lui** : sombre sur fond devenu sombre → clair, ou
+  sa teinte éclaircie s'il est coloré (pastille « critical » rouge) ; clair sur un fond resté
+  clair → sombre. Les icônes SVG en `currentColor` suivent la même règle ; un élément marqué vaut
+  la couleur que la feuille lui donne (cartes en `transition-all`, lues en plein fondu).
+- **Décor** : la règle `body * { border-color }` de la 1.1.0 rendait visibles les bordures
+  transparentes (petits carrés autour des boutons discrets de Wikipédia) → seules les bordures
+  claires et visibles sont recolorées ; icônes dessinées en `mask-image` éclaircies ; fondus
+  blancs des `::before`/`::after` retirés.
+- **Applications** : un `MutationObserver` (nœuds ajoutés, attribut `class`) re-traite les
+  sous-arbres touchés, par lots de 200 ms ; chaque passage lit tout puis écrit tout.
+
+Banc : `outils/eprouver-nuit-douce.mjs` (Trame caché, `TRAME_EXT_ETAT=nuit-douce`, contraste
+WCAG ≥ 4,5 de chaque élément à texte sur son fond composé, couches translucides comprises) :
+vitrine imitée (conteneur, cartes, `span` du h1, bouton jaune, carte ajoutée après coup), page
+façon Wikipédia, deux pages déjà sombres (par body, par un conteneur), vrai Wikipédia (Marie
+Curie : 0 élément sous 4,5 sur 2 449), vraie vitrine en thème sombre (Nuit douce coupée) et en
+thème clair (346 éléments lisibles), bascule de thème par la page sans recharger. Avec la 1.1.0
+installée : 6 échecs (feuille retirée partout). Rendu vérifié à l'œil sur captures (vitrine,
+Wikipédia). Défaut du site lui-même, hors Nuit douce : en thème sombre, « Visiter la boutique »
+est jaune sur blanc (contraste 1,6, `bg-white text-brand`).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
