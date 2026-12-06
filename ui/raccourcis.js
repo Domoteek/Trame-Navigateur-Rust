@@ -21,6 +21,58 @@
     }
   };
 
+  // Messages qui AGISSENT sur Trame (raccourci, lien a cote, coup d'oeil) : ils portent le jeton
+  // de ce lancement (`src/jeton.rs`), que la page ne peut pas lire, et ne partent que d'un geste
+  // reel (`isTrusted`). Revue de securite du 2026-12-06 : un site ouvrait les reglages ou fermait
+  // l'onglet affiche en imitant ce script.
+  //
+  // Tout ce qui sert a les envoyer est capture MAINTENANT, avant les scripts de la page : une
+  // page qui remplacerait ensuite `JSON.stringify` ou `chrome.webview.postMessage` lirait sinon
+  // le jeton au passage. Le message est ecrit a la main (chaines seulement : `JSON.stringify`
+  // d'une chaine ne consulte aucun `toJSON` de la page).
+  const JETON = "__TRAME_JETON__";
+  const enChaine = JSON.stringify;
+  let posterNatif = null;
+  try {
+    const wv = window.chrome && window.chrome.webview;
+    if (wv && typeof wv.postMessage === "function") posterNatif = wv.postMessage.bind(wv);
+  } catch (e) {
+    posterNatif = null;
+  }
+  // `champs` : paires [nom, valeur] ; valeur chaine ou booleen.
+  const envoiSigne = (m, champs) => {
+    let texte = '{"m":' + enChaine("" + m);
+    // Boucle indexee, sans decomposition : l'iterateur des tableaux est remplacable par la page.
+    for (let i = 0; i < champs.length; i += 1) {
+      const nom = champs[i][0];
+      const valeur = champs[i][1];
+      texte +="," + enChaine("" + nom) + ":" + (valeur === true ? "true" : valeur === false ? "false" : enChaine("" + valeur));
+    }
+    texte += ',"jeton":' + enChaine(JETON) + "}";
+    try {
+      if (posterNatif) posterNatif(texte);
+      // Banc d'essai (outils/tester-ui.mjs) : pas de WebView2, un faux `window.ipc`.
+      else window.ipc.postMessage(texte);
+    } catch (e) {
+      /* page sans pont */
+    }
+  };
+  // Le popup de mise a jour et les astuces sont poses plus tard, quand la page a deja pu tout
+  // remplacer : ils passent par ce relais, fixe ici (ni remplacable ni supprimable), en donnant
+  // le jeton qu'ils portent. Sans le bon jeton, rien ne part.
+  try {
+    Object.defineProperty(window, "__trame_signe", {
+      value: (m, jeton) => {
+        if (jeton === JETON && typeof m === "string") envoiSigne(m, []);
+      },
+      writable: false,
+      configurable: false,
+      enumerable: false,
+    });
+  } catch (e) {
+    /* deja pose (second passage du script) */
+  }
+
   // Reprise de la lecture apres un rechargement (F5, Ctrl+R, menu « Recharger », secours).
   //
   // La position de la video principale est notee dans `sessionStorage` (qui survit au
@@ -222,6 +274,8 @@
   window.addEventListener(
     "keydown",
     (e) => {
+      // Une touche simulee par la page (`dispatchEvent`) n'est pas un raccourci.
+      if (!e.isTrusted) return;
       const k = (e.key || "").toLowerCase();
       const ctrl = e.ctrlKey || e.metaKey;
       let action = null;
@@ -259,7 +313,7 @@
         e.preventDefault();
         e.stopPropagation();
         if (action === "recharger") noterLecture();
-        envoi({ m: "raccourci", action: action });
+        envoiSigne("raccourci", [["action", action]]);
       }
     },
     true
@@ -291,14 +345,14 @@
   window.addEventListener(
     "click",
     (e) => {
-      if (!e.altKey || e.button !== 0) return;
+      if (!e.isTrusted || !e.altKey || e.button !== 0) return;
       const lien = e.target && e.target.closest ? e.target.closest("a[href]") : null;
       if (!lien) return;
       const url = lien.href;
       if (!/^https?:/i.test(url)) return;
       e.preventDefault();
       e.stopPropagation();
-      envoi({ m: "coupDoeil", url: url });
+      envoiSigne("coupDoeil", [["url", url]]);
     },
     true
   );
@@ -371,6 +425,8 @@
   };
   let dernierACote = 0;
   const ouvrirACote = (e, force) => {
+    // Un clic simule par la page n'ouvre pas d'onglet (sinon : fenetres sans geste, sans bloqueur).
+    if (!e.isTrusted) return;
     const lien = lienSous(e);
     if (!lien || lien.n.hasAttribute("download")) return;
     if (!/^https?:/i.test(lien.href)) return;
@@ -396,7 +452,7 @@
     const t = Date.now();
     if (t - dernierACote < 400) return;
     dernierACote = t;
-    envoi({ m: "lienACote", url: cible, arrierePlan: !!force });
+    envoiSigne("lienACote", [["url", cible], ["arrierePlan", !!force]]);
   };
   window.addEventListener(
     "click",

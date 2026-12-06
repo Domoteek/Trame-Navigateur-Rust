@@ -355,9 +355,219 @@ fn correspond_hote(motif: &Motif, u: &url::Url) -> bool {
     }
 }
 
+// ---------------------------------------------------------------- stockage cloisonne par site
+
+/// Version du format de `ext-storage.json`.
+///
+/// Format 1 (jusqu'a la 0.4.111) : `{ "<extension>": { cle: valeur } }`, un seul stockage par
+/// extension, quel que soit le site. Or le script d'une extension tourne dans le monde de la
+/// page, et partage avec elle `window.ipc` : n'importe quel site lisait tout le stockage de
+/// n'importe quelle extension (revue de securite du 2026-12-06 : la liste des sites visites
+/// tenue par le Compteur de visites, adresses du reseau de la maison comprises).
+///
+/// Format 2 : `{ "__format": 2, "<extension>": { "<site>": { cle: valeur } } }`. Une page ne
+/// voit et ne touche que le stockage de SON site, celui que WebView2 donne pour le document
+/// emetteur (jamais celui que la page annonce). Ce qu'elle y lit, une extension l'a ecrit sur
+/// ce site-la : rien qu'elle ne puisse deja savoir. La partition `"*"` garde, en lecture seule,
+/// l'ancien stockage commun d'une extension : valeurs par defaut de chaque site jusqu'a sa
+/// premiere ecriture.
+pub const FORMAT_STOCKAGE: u64 = 2;
+
+/// Partition commune heritee du format 1 (lecture seule).
+pub const COMMUN: &str = "*";
+
+/// Taille maximale du stockage d'une extension pour un site (JSON) : une page ne remplit pas le
+/// disque en ecrivant sans fin.
+pub const TAILLE_MAX_PARTITION: usize = 64 * 1024;
+
+/// Le site d'une adresse, cle de partition : l'hote en minuscules, sans `www.`.
+pub fn site_de(url: &str) -> String {
+    let Ok(u) = url::Url::parse(url) else { return String::new() };
+    let hote = u.host_str().unwrap_or("").to_ascii_lowercase();
+    hote.strip_prefix("www.").unwrap_or(hote.as_str()).to_string()
+}
+
+/// Passe un stockage au format 2 (sans effet s'il y est deja).
+///
+/// Le Compteur de visites est reparti site par site (chaque site garde son propre compte) ; les
+/// autres extensions gardent leur ancien stockage commun dans la partition `"*"`.
+pub fn migrer_stockage(ancien: serde_json::Value) -> serde_json::Value {
+    use serde_json::{json, Map, Value};
+    let Value::Object(racine) = ancien else {
+        return json!({ "__format": FORMAT_STOCKAGE });
+    };
+    if racine.get("__format").and_then(Value::as_u64) == Some(FORMAT_STOCKAGE) {
+        return Value::Object(racine);
+    }
+    let mut neuf = Map::new();
+    neuf.insert("__format".into(), json!(FORMAT_STOCKAGE));
+    for (ext, valeurs) in racine {
+        let Value::Object(valeurs) = valeurs else { continue };
+        let mut partitions = Map::new();
+        if ext == "compteur-visites" {
+            if let Some(Value::Object(visites)) = valeurs.get("visites") {
+                for (site, n) in visites {
+                    partitions.insert(site.clone(), json!({ "visites": { site.clone(): n.clone() } }));
+                }
+            }
+        } else if !valeurs.is_empty() {
+            partitions.insert(COMMUN.into(), Value::Object(valeurs));
+        }
+        neuf.insert(ext, Value::Object(partitions));
+    }
+    Value::Object(neuf)
+}
+
+/// Un appel `chrome.storage.local` d'une extension, sur la partition d'un site.
+///
+/// Rend la reponse a donner a la page et `true` si le stockage a change (a enregistrer).
+pub fn appel_stockage(
+    racine: &mut serde_json::Value,
+    ext: &str,
+    site: &str,
+    op: &str,
+    payload: &serde_json::Value,
+) -> (serde_json::Value, bool) {
+    use serde_json::{json, Map, Value};
+    if ext.is_empty() || site.is_empty() || site == COMMUN || ext == "__format" {
+        return (Value::Null, false);
+    }
+    if racine.get("__format").and_then(Value::as_u64) != Some(FORMAT_STOCKAGE) {
+        *racine = migrer_stockage(std::mem::take(racine));
+    }
+    let racine = racine.as_object_mut().expect("migrer_stockage rend un objet");
+    let partitions = racine.entry(ext.to_string()).or_insert_with(|| json!({}));
+    if !partitions.is_object() {
+        *partitions = json!({});
+    }
+    let partitions = partitions.as_object_mut().expect("objet");
+    // La partition du site, sinon les valeurs communes heritees (lecture).
+    let lue: Map<String, Value> = partitions
+        .get(site)
+        .or_else(|| partitions.get(COMMUN))
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+
+    let cles = |p: &Value| -> Vec<String> {
+        match p {
+            Value::String(c) => vec![c.clone()],
+            Value::Array(cs) => cs.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
+            _ => Vec::new(),
+        }
+    };
+    let ecrire = |partitions: &mut Map<String, Value>, nouvelle: Map<String, Value>| -> bool {
+        if serde_json::to_string(&nouvelle).map(|t| t.len()).unwrap_or(usize::MAX) > TAILLE_MAX_PARTITION {
+            alerte!("extension {ext} : stockage de {site} au-dela de {TAILLE_MAX_PARTITION} octets, ecriture refusee");
+            return false;
+        }
+        partitions.insert(site.to_string(), Value::Object(nouvelle));
+        true
+    };
+
+    match op {
+        "storage.get" => {
+            let sortie: Map<String, Value> = match payload {
+                Value::Null => lue,
+                Value::Object(defauts) => defauts
+                    .iter()
+                    .map(|(c, d)| (c.clone(), lue.get(c).cloned().unwrap_or_else(|| d.clone())))
+                    .collect(),
+                autre => cles(autre)
+                    .into_iter()
+                    .filter_map(|c| lue.get(&c).cloned().map(|v| (c, v)))
+                    .collect(),
+            };
+            (Value::Object(sortie), false)
+        }
+        "storage.set" => {
+            let Value::Object(paires) = payload else { return (Value::Null, false) };
+            let mut nouvelle = lue;
+            for (k, v) in paires {
+                nouvelle.insert(k.clone(), v.clone());
+            }
+            (Value::Null, ecrire(partitions, nouvelle))
+        }
+        "storage.remove" => {
+            let mut nouvelle = lue;
+            for c in cles(payload) {
+                nouvelle.remove(&c);
+            }
+            (Value::Null, ecrire(partitions, nouvelle))
+        }
+        "storage.clear" => (Value::Null, ecrire(partitions, Map::new())),
+        _ => (Value::Null, false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_site_ne_lit_que_sa_partition() {
+        use serde_json::json;
+        let mut s = migrer_stockage(json!({}));
+        let (_, change) = appel_stockage(&mut s, "compteur-visites", "banque.fr", "storage.set", &json!({"visites": {"banque.fr": 3}}));
+        assert!(change);
+        let (lu, _) = appel_stockage(&mut s, "compteur-visites", "pirate.fr", "storage.get", &json!(null));
+        assert_eq!(lu, json!({}), "un autre site ne voit rien de banque.fr");
+        let (lu, _) = appel_stockage(&mut s, "compteur-visites", "banque.fr", "storage.get", &json!(["visites"]));
+        assert_eq!(lu, json!({"visites": {"banque.fr": 3}}));
+        // Les noms reserves ne sont pas des partitions.
+        assert_eq!(appel_stockage(&mut s, "compteur-visites", COMMUN, "storage.set", &json!({"x": 1})).1, false);
+        assert_eq!(appel_stockage(&mut s, "__format", "a.fr", "storage.set", &json!({"x": 1})).1, false);
+        assert_eq!(appel_stockage(&mut s, "compteur-visites", "", "storage.get", &json!(null)).0, json!(null));
+    }
+
+    #[test]
+    fn l_ancien_stockage_est_reparti_sans_fuite() {
+        use serde_json::json;
+        let ancien = json!({
+            "compteur-visites": {"visites": {"banque.fr": 4, "192.168.1.23": 17}},
+            "temps-lecture": {"masque": true},
+            "saute-pub": {"sautees": 12},
+            "nuit-douce": {}
+        });
+        let mut s = migrer_stockage(ancien);
+        assert_eq!(s["__format"], json!(FORMAT_STOCKAGE));
+        assert_eq!(migrer_stockage(s.clone()), s, "une seconde migration ne change rien");
+        assert_eq!(s["compteur-visites"]["banque.fr"], json!({"visites": {"banque.fr": 4}}));
+        assert!(s["compteur-visites"].get(COMMUN).is_none(), "l'historique des visites n'est pas commun");
+        let (lu, _) = appel_stockage(&mut s, "compteur-visites", "pirate.fr", "storage.get", &json!(null));
+        assert_eq!(lu, json!({}));
+        let (lu, _) = appel_stockage(&mut s, "compteur-visites", "192.168.1.23", "storage.get", &json!(["visites"]));
+        assert_eq!(lu, json!({"visites": {"192.168.1.23": 17}}), "chaque site garde son compte");
+        // Les reglages communs restent des valeurs par defaut, jusqu'a la premiere ecriture.
+        let (lu, _) = appel_stockage(&mut s, "temps-lecture", "a.fr", "storage.get", &json!(["masque"]));
+        assert_eq!(lu, json!({"masque": true}));
+        appel_stockage(&mut s, "temps-lecture", "a.fr", "storage.remove", &json!("masque"));
+        assert_eq!(appel_stockage(&mut s, "temps-lecture", "a.fr", "storage.get", &json!(null)).0, json!({}));
+        assert_eq!(appel_stockage(&mut s, "temps-lecture", "b.fr", "storage.get", &json!(null)).0, json!({"masque": true}));
+        // Le compteur du saute-pub repart de l'ancien total.
+        let (lu, _) = appel_stockage(&mut s, "saute-pub", "youtube.com", "storage.get", &json!({"sautees": 0, "voiles": 0}));
+        assert_eq!(lu, json!({"sautees": 12, "voiles": 0}));
+        // Un fichier abime devient un stockage vide, au bon format.
+        assert_eq!(migrer_stockage(json!([1, 2])), json!({"__format": FORMAT_STOCKAGE}));
+    }
+
+    #[test]
+    fn une_page_ne_remplit_pas_le_disque() {
+        use serde_json::json;
+        let mut s = migrer_stockage(json!({}));
+        let gros = "x".repeat(TAILLE_MAX_PARTITION + 1);
+        let (_, change) = appel_stockage(&mut s, "saute-pub", "a.fr", "storage.set", &json!({ "k": gros }));
+        assert!(!change, "ecriture refusee");
+        assert_eq!(appel_stockage(&mut s, "saute-pub", "a.fr", "storage.get", &json!(null)).0, json!({}));
+    }
+
+    #[test]
+    fn le_site_vient_de_l_adresse() {
+        assert_eq!(site_de("https://www.Banque.fr/compte?x=1"), "banque.fr");
+        assert_eq!(site_de("http://192.168.1.23:8720/"), "192.168.1.23");
+        assert_eq!(site_de("http://trame.localhost/newtab.html"), "trame.localhost");
+        assert_eq!(site_de("pas une adresse"), "");
+    }
 
     #[test]
     fn les_motifs_comprennent_les_sous_domaines() {

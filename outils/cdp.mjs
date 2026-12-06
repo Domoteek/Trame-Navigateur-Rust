@@ -103,3 +103,27 @@ export function connecter(url) {
     ws.addEventListener("error", () => rejeter(new Error(`WebSocket refuse : ${url}`)));
   });
 }
+
+/**
+ * Joue un raccourci de Trame par une VRAIE touche (Input du moteur), dans la page `cdp`.
+ *
+ * Depuis la 0.4.112, une page ne peut plus envoyer elle-meme `{ m: "raccourci" }` : le message
+ * doit porter le jeton de Trame, que seul `ui/raccourcis.js` connait (revue de securite du
+ * 2026-12-06). Les bancs passent donc par le clavier, comme Clement.
+ */
+const TOUCHES = {
+  nouvelOnglet: ["t", "KeyT", 84],
+  fermerOnglet: ["w", "KeyW", 87],
+  reglages: [",", "Comma", 188],
+  telechargements: ["j", "KeyJ", 74],
+  rail: ["b", "KeyB", 66],
+  ongletSuivant: ["Tab", "Tab", 9],
+  aide: ["F1", "F1", 112, 0],
+};
+export async function raccourciClavier(cdp, action) {
+  const t = TOUCHES[action];
+  if (!t) throw new Error(`raccourci sans touche connue : ${action}`);
+  const [key, code, vk, modifiers = 2] = t;
+  await cdp.envoyer("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: vk, modifiers });
+  await cdp.envoyer("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers });
+}

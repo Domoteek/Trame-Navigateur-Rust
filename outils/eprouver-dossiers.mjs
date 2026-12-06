@@ -35,7 +35,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attendreCible, connecter, pause } from "./cdp.mjs";
+import { attendreCible, connecter, pause, raccourciClavier } from "./cdp.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, "..");
@@ -179,7 +179,7 @@ async function principale() {
     verifier(fs.existsSync(vieuxFichier), "l'ancien fichier est reste ou il etait");
 
     // 2. Les deux boutons de la page des telechargements.
-    await cdp.evaluer(`window.ipc.postMessage(JSON.stringify({ m: 'raccourci', action: 'telechargements' }))`);
+    await raccourciClavier(cdp, "telechargements");
     await pause(2500);
     cdp.fermer();
     cdp = await connecter((await attendreCible(PORT_CDP, "telechargements.html")).webSocketDebuggerUrl);

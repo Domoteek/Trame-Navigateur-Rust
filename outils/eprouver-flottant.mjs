@@ -25,7 +25,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attendreCible, connecter, pause } from "./cdp.mjs";
+import { attendreCible, connecter, pause, raccourciClavier } from "./cdp.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, "..");
@@ -114,7 +114,7 @@ async function principale() {
     if (apresClic.pip) {
       // Deuxieme onglet : l'onglet de la video passe au second plan. C'est la situation de
       // Clement quand il navigue pendant que la video est sortie.
-      await cdp.evaluer(`window.ipc.postMessage(JSON.stringify({ m: 'raccourci', action: 'nouvelOnglet' }))`);
+      await raccourciClavier(cdp, "nouvelOnglet");
       await pause(2500);
       const enArrierePlan = await cdp.evaluer(ETAT);
       dire(`autre onglet actif : ${JSON.stringify(enArrierePlan)}`);
