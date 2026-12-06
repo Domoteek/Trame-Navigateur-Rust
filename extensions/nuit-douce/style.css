@@ -1,10 +1,16 @@
 /* Nuit douce — feuille injectee par Trame.
-   PRINCIPE : on ne repeint QUE la racine (html, body) et les couleurs de texte. On ne pose
-   aucun fond sur les conteneurs du site (article, main, section, tableaux, champs) : c'est
-   exactement ce qui creait des aplats sombres sur les sites a mise en page riche, Wikipedia
-   en premier. Un site qui a sa propre mise en page doit garder ses boites.
+   PRINCIPE : on repeint la racine (html, body) et les couleurs de texte. On ne pose JAMAIS un
+   fond sur un conteneur qui n'en a pas : c'est ce qui creait des aplats sombres sur les sites a
+   mise en page riche, Wikipedia en premier. Un site qui a sa propre mise en page garde ses boites.
    `color-scheme: dark` demande au navigateur d'assombrir ce qu'il dessine lui-meme (barres de
-   defilement, champs natifs, menus) sans que nous imposions de couleurs. */
+   defilement, champs natifs, menus) sans que nous imposions de couleurs.
+
+   1.2.0 (2026-12-06) : beaucoup de sites peignent leur fond sur un CONTENEUR (`min-h-screen
+   bg-paper`) et sur des cartes claires, pas sur body. Le texte force en clair restait alors sur
+   un fond clair : illisible (clem-informatique.com). `contenu.js` marque donc les elements qui
+   peignent DEJA un fond opaque tres clair et gris (jamais un accent : le jaune reste jaune), et
+   corrige le texte selon le fond qui est vraiment derriere lui. Les regles ci-dessous s'appliquent
+   a ces marques. */
 
 :root {
   color-scheme: dark;
@@ -19,11 +25,6 @@ body {
   color: #c8d2e0 !important;
 }
 
-/* Le texte seulement : aucune dimension, aucun fond, aucune bordure. */
-body, body * {
-  border-color: #2a3342 !important;
-}
-
 p, li, dd, dt, blockquote, td, th, figcaption {
   color: #c3cddc !important;
 }
@@ -34,4 +35,51 @@ h1, h2, h3, h4, h5, h6, strong, b {
 
 a, a:visited {
   color: #7fb2ff !important;
+}
+
+/* Bordures claires visibles (contenu.js) : jamais une bordure transparente. Avant la 1.2.0,
+   `body * { border-color }` rendait visibles les bordures transparentes des boutons discrets
+   (carres sur Wikipedia, cadres sur les boutons « border-transparent »). */
+[data-nuit-douce-bord] {
+  border-color: #2a3342 !important;
+}
+
+/* Icones dessinees en masque (`mask-image`) : leur couleur est leur fond. */
+[data-nuit-douce-icone] {
+  background-color: #c8d2e0 !important;
+}
+
+/* Fondus blancs des pseudo-elements (bas d'un menu qui defile). */
+[data-nuit-douce-degrade~="avant"]::before,
+[data-nuit-douce-degrade~="apres"]::after {
+  background-image: none !important;
+}
+
+/* Fonds clairs peints par le site (marques posees par contenu.js). */
+[data-nuit-douce-fond="page"] {
+  background-color: #0f1319 !important;
+}
+
+[data-nuit-douce-fond="carte"] {
+  background-color: #18202b !important;
+}
+
+/* Voile clair translucide (`bg-panel2/50`) : un voile sombre, presque aussi transparent. */
+[data-nuit-douce-fond="voile"] {
+  background-color: rgba(24, 32, 43, 0.55) !important;
+}
+
+/* Texte sombre sur un fond devenu sombre : en clair. */
+[data-nuit-douce-texte="clair"] {
+  color: #d5dde9 !important;
+}
+
+/* Texte colore sombre sur un fond devenu sombre : sa teinte, eclaircie (calculee par contenu.js). */
+[data-nuit-douce-texte="teinte"] {
+  color: var(--nuit-douce-teinte) !important;
+}
+
+/* Texte rendu clair mais pose sur un fond reste clair (accent jaune, bandeau colore) : en sombre. */
+[data-nuit-douce-texte="sombre"] {
+  color: #1a1a18 !important;
 }

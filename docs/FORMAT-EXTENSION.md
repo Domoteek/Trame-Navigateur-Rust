@@ -53,6 +53,8 @@ dans `%LOCALAPPDATA%\Trame\extensions\<identifiant>\` — l'identifiant est le *
 > Le choix d'activer ou de désactiver une extension est **persisté** dans `reglages.json`
 > (`extensions_etat`, une carte `identifiant → allumée ?`) : un interrupteur coupé **ou allumé**
 > le reste au redémarrage. C'est ce choix qui prime, dans les deux sens — `enabled_by_default`
+> Depuis la 1.2.0, elle n'assombrit en plus que les éléments qui peignent **déjà** un fond
+> clair, et mesure le fond réellement visible, sa feuille coupée (EVOLUTIONS § 16).
 > ne donne que le défaut d'une extension jamais touchée.
 > Les données d'une extension se remettent à zéro depuis **Réglages → Extensions → Réinitialiser**
 > (efface `ext-storage.json` pour cette extension).
