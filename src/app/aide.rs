@@ -41,6 +41,8 @@ pub(super) struct EtatAide {
 /// ne cree aucune fenetre a part, et un panneau de la barre se manque.
 const ASTUCE_JS: &str = r#"(function () {
   var T = __TRAME_TEINTE__;
+  // Jeton de ce lancement (src/jeton.rs), garde dans cette fermeture : voir le popup de mise a jour.
+  var J = '__TRAME_JETON__';
   var id = 'trame-astuce';
   var ancien = document.getElementById(id);
   if (ancien) ancien.remove();
@@ -58,10 +60,11 @@ const ASTUCE_JS: &str = r#"(function () {
     var b = document.createElement('button');
     b.textContent = libelle;
     b.setAttribute('style', 'padding:7px 12px;border-radius:9px;font:600 12.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;' + (prim ? 'background:' + T.accent + ';color:#0b0f17;border:1px solid transparent' : 'background:transparent;color:#c9d3e6;border:1px solid rgba(255,255,255,.18)'));
-    b.onclick = function () {
+    b.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
       boite.remove();
-      try { window.ipc.postMessage(JSON.stringify({ m: message })); } catch (e) {}
-    };
+      try { window.__trame_signe(message, J); } catch (err) {}
+    });
     rangee.appendChild(b);
   }
   bouton(__FAIRE__, true, 'astuceFaire');
@@ -72,7 +75,7 @@ const ASTUCE_JS: &str = r#"(function () {
   boite.appendChild(rangee);
   (document.body || document.documentElement).appendChild(boite);
   // Partie seule au bout de 40 s : une astuce ne doit pas rester dans le chemin.
-  setTimeout(function () { if (boite.isConnected) { boite.remove(); try { window.ipc.postMessage(JSON.stringify({ m: 'astuceVue' })); } catch (e) {} } }, 40000);
+  setTimeout(function () { if (boite.isConnected) { boite.remove(); try { window.__trame_signe('astuceVue', J); } catch (e) {} } }, 40000);
 })();"#;
 
 fn chaine_js(texte: &str) -> String {
@@ -322,7 +325,7 @@ impl App {
             return;
         };
         let Some(w) = self.webviews.get(&actif) else { return };
-        let script = crate::teinte::injecter(ASTUCE_JS, &self.palette())
+        let script = crate::jeton::poser(&crate::teinte::injecter(ASTUCE_JS, &self.palette()))
             .replace("__TEXTE__", &chaine_js(&a.texte))
             .replace("__FAIRE__", &chaine_js(&a.faire.libelle));
         if w.evaluate_script(&script).is_err() {

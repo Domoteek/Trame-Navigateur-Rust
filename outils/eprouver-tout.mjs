@@ -30,7 +30,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attendreCible, connecter, pause } from "./cdp.mjs";
+import { attendreCible, connecter, pause, raccourciClavier } from "./cdp.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, "..");
@@ -164,9 +164,9 @@ async function cliquer(cdp, selecteur) {
   }
 }
 
-/** Envoie un raccourci a Trame par le pont de la page. */
+/** Joue un raccourci de Trame au clavier (une page ne peut plus l'envoyer elle-meme). */
 async function raccourci(cdp, action) {
-  await cdp.evaluer(`window.ipc.postMessage(JSON.stringify({ m: 'raccourci', action: '${action}' }))`);
+  await raccourciClavier(cdp, action);
 }
 
 async function principale() {

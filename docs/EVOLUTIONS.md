@@ -2014,6 +2014,33 @@ Reste ouvert : la règle de tissage n'a pas changé (un fil peut encore mélange
 `CONCEPT.md` § 7 « le seuil de 0.42 est-il juste ») — le rail le dit maintenant, il ne le corrige
 pas.
 
+## 14. 2026-12-06 — sécurité : une page ne parle plus au nom de Trame
+
+Revue demandée par Clément (`_tools\rapports\2026-12-06-trame-securite-utilisateurs.md`). Les
+scripts que Trame pose dans les pages partagent le monde JavaScript de la page, donc `window.ipc` :
+mesuré sur la 0.4.111, **n'importe quel site lisait la liste des sites visités** (Compteur de
+visites, réseau de la maison compris), écrivait dans le stockage des autres extensions, ouvrait
+les Réglages, fermait l'onglet affiché ou lançait la mise à jour, sans un clic.
+
+- **Stockage des extensions cloisonné par site** (`extensions::appel_stockage`, format 2 de
+  `ext-storage.json`, migré au démarrage). Le site est celui que WebView2 donne pour le document
+  émetteur (`req.uri()`, champ `origine` de `UserEvent::Ipc`), jamais celui que la page annonce ;
+  l'extension doit s'appliquer à cette adresse ; 64 Ko au plus par site. Le Compteur de visites
+  est réparti site par site ; l'ancien stockage commun des autres reste en lecture (`"*"`).
+- **Jeton de lancement** (`src/jeton.rs`) : `raccourci`, `lienACote`, `coupDoeil` et les boutons
+  du popup de mise à jour et des astuces ne passent, depuis une page, qu'avec lui. Il est écrit
+  dans le texte des scripts injectés ; `ui/raccourcis.js` capture avant la page les fonctions
+  natives d'envoi, n'agit que sur un geste réel (`isTrusted`), et fixe `window.__trame_signe`
+  (non remplaçable) pour les popups posés plus tard. Règle unique : `Droits::autorise`.
+- Page interne reconnue par l'adresse du document émetteur, plus par celle mémorisée de l'onglet.
+
+Conséquence pour les bancs : un `{ m: "raccourci" }` envoyé par la page est désormais refusé (c'est
+le but) ; ils passent par `raccourciClavier` de `outils/cdp.mjs` (vraie touche) ou par la barre.
+Banc : `outils/eprouver-isolement-pages.mjs` (fuite, imitation, vrais gestes, page interne).
+Vérifié : `cargo test` 298/298, `tester-ui` 135/135, `eprouver-tout` 20/20, aide 9/9 (vrai clic
+sur « Compris » à travers le jeton), liens à côté, dossiers, vidéo flottante. Le popup de mise à
+jour suit le même chemin que l'astuce mais n'a pas été cliqué en vrai.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

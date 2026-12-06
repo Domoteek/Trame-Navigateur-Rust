@@ -61,6 +61,12 @@ const noter = (nom, ok, detail = "") => {
   console.log(`${ok ? "  ok  " : "  ÉCHEC"} ${nom}${detail ? ` — ${detail}` : ""}`);
 };
 const envoyerDepuis = (cdp, message) => cdp.evaluer(`window.ipc.postMessage(${JSON.stringify(JSON.stringify(message))}), true`);
+// Une vraie touche, par le moteur : depuis la 0.4.112, une page ne peut plus envoyer elle-meme
+// un `raccourci` (il faut le jeton de Trame, que seul ui/raccourcis.js connait).
+const touche = async (cdp, key, code, vk, modifiers = 0) => {
+  await cdp.envoyer("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: vk, modifiers });
+  await cdp.envoyer("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers });
+};
 
 async function principale() {
   if (!fs.existsSync(EXE)) throw new Error(`binaire absent : ${EXE} (cargo build --release)`);
@@ -107,7 +113,7 @@ async function principale() {
     if (!pip) {
       noter("vidéo seule : incrustation obtenue", false, await video.evaluer(`window.__pipErreur || "refusée"`));
     } else {
-      await envoyerDepuis(video, { m: "raccourci", action: "nouvelOnglet" });
+      await touche(video, "t", "KeyT", 84, 2); // Ctrl+T
       await pause(1500);
       await envoyerDepuis(barre, { m: "ouvrir", action: { type: "commande", id: "veille" } });
       await pause(2500);
@@ -120,7 +126,7 @@ async function principale() {
         console.log(journal.slice(-14).map((l) => "      " + l).join("\n"));
       }
       // 2. F1 depuis la page de la video : la Notice, fiche video (une video flotte).
-      await envoyerDepuis(video, { m: "raccourci", action: "aide" });
+      await touche(video, "F1", "F1", 112); // F1
       const aide = await ouvrir("aide.html", 20000);
       await aide.attendre(`!!document.querySelector('.fiche h2')`, { quoi: "la fiche" });
       const fiche = await aide.evaluer(`[location.hash, document.querySelector('.fiche h2').textContent, document.getElementById('version').textContent]`);
@@ -154,7 +160,7 @@ async function principale() {
     await envoyerDepuis(barre, { m: "naviguer", url, mode: "onglet" });
     const fermee = await ouvrir("/fermee", 15000);
     await fermee.attendre(`document.readyState === 'complete'`, { quoi: "la page à fermer" });
-    await envoyerDepuis(fermee, { m: "raccourci", action: "fermerOnglet" });
+    await touche(fermee, "w", "KeyW", 87, 2); // Ctrl+W
     await pause(1200);
     await envoyerDepuis(barre, { m: "naviguer", url });
     await pause(800);
@@ -169,8 +175,15 @@ async function principale() {
     }
     noter("une page refermée puis retapée fait sortir l'astuce Ctrl+Maj+T", astuce.includes("Ctrl+Maj+T"), astuce.slice(0, 90));
     if (astuce) {
-      await retapee.evaluer(`[...document.querySelectorAll('#trame-astuce button')].find((b) => b.textContent === 'Compris').click(), true`);
+      // Un VRAI clic (souris du moteur) : depuis la 0.4.112, un `.click()` de script ne compte
+      // plus (une page pouvait le faire), et le message porte le jeton de Trame (src/jeton.rs).
+      const r = await retapee.evaluer(`(() => { const b = [...document.querySelectorAll('#trame-astuce button')].find((b) => b.textContent === 'Compris'); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await retapee.envoyer("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+      }
       await pause(600);
+      const journal = fs.readFileSync(path.join(profil, "trame.log"), "utf8");
+      noter("« Compris » (vrai clic, avec le jeton) est reçu par Trame", /astuce rouvrir : vue/.test(journal));
       const reglages = JSON.parse(fs.readFileSync(path.join(profil, "reglages.json"), "utf8"));
       noter("l'astuce vue est retenue (elle ne reviendra pas)", (reglages.astuces_vues || []).includes("rouvrir"), JSON.stringify(reglages.astuces_vues));
     }

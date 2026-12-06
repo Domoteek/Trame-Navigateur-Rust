@@ -1301,7 +1301,7 @@ impl App {
         if self.restaure && now.saturating_sub(self.demarrage_ms) > 7_000 {
             if let Some(corps) = self.sonde_ipc.pop_front() {
                 info!("sonde ipc : {corps}");
-                self.traiter_ipc(Source::Barre, &corps);
+                self.traiter_ipc(Source::Barre, &corps, "");
             }
         }
         self.echeances(now);

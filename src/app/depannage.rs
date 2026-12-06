@@ -176,14 +176,18 @@ impl App {
         // Les compteurs des extensions (nombres seulement) : pubs sautées, voiles gris retirés…
         // C'est par eux qu'on sait si le saute-pub a croisé la fenêtre « bloqueurs » de YouTube.
         ligne("Compteurs des extensions :".into());
+        // Stockage cloisonne par site (format 2) : une ligne par site qui a des compteurs. Le
+        // Compteur de visites n'y figure pas (ses valeurs sont des objets, pas des nombres).
         if let Some(racine) = self.ext_storage.as_object() {
-            for (ext, valeurs) in racine {
-                let nombres: Vec<String> = valeurs
-                    .as_object()
-                    .map(|o| o.iter().filter(|(_, v)| v.is_number()).map(|(k, v)| format!("{k} = {v}")).collect())
-                    .unwrap_or_default();
-                if !nombres.is_empty() {
-                    ligne(format!("  - {ext} : {}", nombres.join(", ")));
+            for (ext, partitions) in racine.iter().filter(|(ext, _)| ext.as_str() != "__format") {
+                for (site, valeurs) in partitions.as_object().into_iter().flatten() {
+                    let nombres: Vec<String> = valeurs
+                        .as_object()
+                        .map(|o| o.iter().filter(|(_, v)| v.is_number()).map(|(k, v)| format!("{k} = {v}")).collect())
+                        .unwrap_or_default();
+                    if !nombres.is_empty() {
+                        ligne(format!("  - {ext} [{site}] : {}", nombres.join(", ")));
+                    }
                 }
             }
         }

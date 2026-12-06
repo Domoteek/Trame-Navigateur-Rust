@@ -21,6 +21,7 @@ mod extensions_chrome;
 mod externe;
 mod fenetres;
 mod installation;
+mod jeton;
 mod log;
 mod maj;
 mod mandataire;

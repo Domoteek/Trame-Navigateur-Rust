@@ -53,6 +53,8 @@ pub enum UserEvent {
     Ipc {
         source: Source,
         corps: String,
+        /// Adresse du document qui a envoye le message (donnee par WebView2, pas par la page).
+        origine: String,
     },
     /// Les pages quittees, a cacher pour de bon une fois la nouvelle affichee (voir montrer_seul).
     CacherDiffere(Vec<TabId>),
@@ -1091,7 +1093,14 @@ impl App {
         // cf. `sauvegarde::appliquer_restauration_en_attente`) Le compte rendu s'annonce au
         // premier battement, quand la barre existe.
         self.message_restauration = crate::sauvegarde::message_de_restauration(self.profil.racine());
-        self.ext_storage = self.profil.charger_ext_storage();
+        // Format 2 : cloisonne par site (`extensions::migrer_stockage`, revue du 2026-12-06).
+        let lu = self.profil.charger_ext_storage();
+        let ancien = lu.get("__format").and_then(Value::as_u64) != Some(extensions::FORMAT_STOCKAGE);
+        self.ext_storage = extensions::migrer_stockage(lu);
+        if ancien {
+            info!("stockage des extensions : passe au format cloisonne par site");
+            self.profil.sauver_ext_storage(&self.ext_storage);
+        }
         self.reglages = self.profil.charger_reglages();
         self.appliquer_nettoyage();
         // Telechargements : la liste, et ceux qu'une fermeture a coupes en route.
@@ -1604,7 +1613,7 @@ impl App {
             // sans cela, Ctrl+Maj+N (ou Ctrl+T) ne faisait rien apres un clic dans le rail, et
             // rien ne le disait (constate le 2026-11-23). Le script s'en tient aux touches dans
             // une surface — pas de defilement, pas d'apercu Alt+clic.
-            .with_initialization_script(RACCOURCIS)
+            .with_initialization_script(&crate::jeton::poser(RACCOURCIS))
             .with_custom_protocol("trame".to_string(), move |_id, req| {
                 protocol::repondre(&racine_handler, &req.uri().to_string())
             })
@@ -1612,6 +1621,7 @@ impl App {
                 let _ = proxy.send_event(UserEvent::Ipc {
                     source,
                     corps: req.body().clone(),
+                    origine: req.uri().to_string(),
                 });
             })
             .build_as_child(&self.window);
@@ -1652,6 +1662,7 @@ impl App {
                 let _ = proxy.send_event(UserEvent::Ipc {
                     source: Source::Vue,
                     corps: req.body().clone(),
+                    origine: req.uri().to_string(),
                 });
             })
             .build_as_child(&self.window);
@@ -1724,7 +1735,7 @@ impl App {
             builder.with_initialization_script(format!(
                 "{}\n{}\n{}",
                 extensions::AMORCE,
-                RACCOURCIS,
+                crate::jeton::poser(RACCOURCIS),
                 extensions::script_de_debut(&self.extensions)
             ))
             // Aussi dans les cadres : un lecteur YouTube integre a un autre site doit avoir sa
@@ -1781,6 +1792,7 @@ impl App {
                 let _ = p_ipc.send_event(UserEvent::Ipc {
                     source: Source::Onglet(id),
                     corps: req.body().clone(),
+                    origine: req.uri().to_string(),
                 });
             })
             .build_as_child(&self.window);
@@ -2693,6 +2705,7 @@ impl App {
                 let _ = proxy.send_event(UserEvent::Ipc {
                     source: Source::Apercu,
                     corps: req.body().clone(),
+                    origine: req.uri().to_string(),
                 });
             })
             .build_as_child(&self.window);
@@ -3817,7 +3830,7 @@ impl App {
 
     pub fn traiter(&mut self, evenement: UserEvent) {
         match evenement {
-            UserEvent::Ipc { source, corps } => self.traiter_ipc(source, &corps),
+            UserEvent::Ipc { source, corps, origine } => self.traiter_ipc(source, &corps, &origine),
             UserEvent::Lecture { onglet, url, valeur } => self.lecture_recue(onglet, url, valeur),
             UserEvent::LecturesTrouvees { rid, items } => self.lectures_trouvees(rid, items),
             UserEvent::GuetCharge { id } => self.guet_charge(id),
@@ -4320,35 +4333,24 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
     json!({ "actif": actif, "liste": liste })
 }
 
-    fn traiter_ipc(&mut self, source: Source, corps: &str) {
+    fn traiter_ipc(&mut self, source: Source, corps: &str, origine: &str) {
         let Ok(v) = serde_json::from_str::<Value>(corps) else {
             return;
         };
         let Some(m) = v["m"].as_str() else { return };
 
-        // Un onglet distant n'a le droit qu'a trois messages. Les commandes ne sont
-        // acceptees que depuis les surfaces d'interface, ou depuis nos pages internes.
-        let interne = self.source_interne(source);
-        // Deux exceptions, toutes les deux venues d'un script que Trame injecte lui-meme dans la
-        // page, et jamais d'un contenu de page :
-        //  - `couleur` : la teinte annoncee par le site (validee avant usage, cf. `couleur_valide`) ;
-        //  - les deux reponses du popup de mise a jour, et seulement tant qu'une mise a jour est
-        //    proposee — l'installation ne peut viser que le setup publie dans la fiche.
-        // Sans cette exception, ces trois messages etaient rejetes EN SILENCE : le popup se
-        // fermait sans rien faire (constate par Clement le 2026-11-23), et le mode dynamique ne
-        // recevait jamais aucune couleur.
-        let popup_mise_a_jour = self.maj.is_some() && matches!(m, "majInstaller" | "majPlusTard");
-        // Meme raison pour les trois boutons d'une astuce (`app/aide.rs`), et seulement tant
-        // qu'une astuce est affichee : l'action faite est celle de l'astuce, jamais une demande.
-        let astuce_affichee = self.aide.proposee.is_some() && matches!(m, "astuceFaire" | "astuceVue" | "astucesCouper");
-        let autorise = match m {
-            "extCall" | "defilement" | "raccourci" | "pret" | "hello" | "clicPage" | "zapChoisi"
-            | "zapCompte" | "coupDoeil" | "flottant" | "couleur" | "lienACote" => !matches!(source, Source::Apercu),
-            // L'apercu n'a droit qu'a ses deux boutons.
-            "apercuOuvrir" | "apercuFermer" => true,
-            _ => (!matches!(source, Source::Onglet(_) | Source::Apercu) || interne) || popup_mise_a_jour || astuce_affichee,
+        let distant = matches!(source, Source::Onglet(_) | Source::Apercu) && !self.source_interne(source, origine);
+        let droits = Droits {
+            apercu: matches!(source, Source::Apercu),
+            distant,
+            signe: crate::jeton::valide(v["jeton"].as_str()),
+            maj_proposee: self.maj.is_some(),
+            astuce_affichee: self.aide.proposee.is_some(),
         };
-        if !autorise {
+        if !droits.autorise(m) {
+            if distant && SIGNES.contains(&m) {
+                info!("message {m} d'une page refuse : sans le jeton de Trame ({})", urls::affichage_court(origine));
+            }
             return;
         }
 
@@ -5761,7 +5763,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 let ext = v["ext"].as_str().unwrap_or("").to_string();
                 let op = v["op"].as_str().unwrap_or("").to_string();
                 let payload = v["payload"].clone();
-                let valeur = self.extension_stockage(&ext, &op, &payload);
+                let valeur = self.extension_stockage(source, origine, &ext, &op, &payload);
                 let js = format!(
                     "window.__trame_reponse && window.__trame_reponse({}, {})",
                     serde_json::to_string(&rid).unwrap_or_else(|_| "\"\"".to_string()),
@@ -5783,9 +5785,13 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         });
     }
 
-    fn source_interne(&self, source: Source) -> bool {
+    /// Le message vient-il d'une page de Trame ? Pour un onglet, on juge sur l'adresse que
+    /// WebView2 donne pour le document emetteur (`origine`) : l'adresse memorisee de l'onglet
+    /// suit la navigation avec un temps de retard. Sans origine (jamais vu), repli sur elle.
+    fn source_interne(&self, source: Source, origine: &str) -> bool {
         match source {
-            Source::Onglet(id) => self.trouver(id).map(|o| o.interne()).unwrap_or(false),
+            Source::Onglet(id) if origine.is_empty() => self.trouver(id).map(|o| o.interne()).unwrap_or(false),
+            Source::Onglet(_) => retranscrire_interne(origine).starts_with("trame://localhost/"),
             Source::Apercu => false,
             _ => true,
         }
@@ -5935,7 +5941,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
 
     /// Rejoue une commande JSON comme si elle venait de l'interface.
     fn traiter_json(&mut self, v: Value) -> Option<()> {
-        self.traiter_ipc(Source::Rail, &v.to_string());
+        self.traiter_ipc(Source::Rail, &v.to_string(), "");
         Some(())
     }
 
@@ -6181,6 +6187,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 let _ = proxy.send_event(UserEvent::Ipc {
                     source: Source::Zap,
                     corps: req.body().clone(),
+                    origine: req.uri().to_string(),
                 });
             })
             .build_as_child(&self.window);
@@ -8040,88 +8047,31 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
 
     // ---------------------------------------------------------------- stockage des extensions
 
-    fn extension_stockage(&mut self, ext: &str, op: &str, payload: &Value) -> Value {
-        if ext.is_empty() {
+    /// Un appel `chrome.storage.local` d'une extension Trame, depuis une page.
+    ///
+    /// Le stockage est cloisonne par site (`extensions::appel_stockage`) : le site est celui du
+    /// document emetteur donne par WebView2, et l'extension doit s'appliquer a cette adresse.
+    /// Une page qui se fait passer pour une extension ne lit donc que ce qui concerne son propre
+    /// site (revue de securite du 2026-12-06).
+    fn extension_stockage(&mut self, source: Source, origine: &str, ext: &str, op: &str, payload: &Value) -> Value {
+        let Source::Onglet(id) = source else { return Value::Null };
+        let adresse = if origine.is_empty() {
+            self.trouver(id).map(|o| o.url.clone()).unwrap_or_default()
+        } else {
+            origine.to_string()
+        };
+        let applicable = [adresse.clone(), retranscrire_interne(&adresse)]
+            .iter()
+            .any(|a| extensions::applicables(&self.extensions, a).iter().any(|e| e.id == ext));
+        if !applicable {
             return Value::Null;
         }
-        if !self.ext_storage.is_object() {
-            self.ext_storage = json!({});
+        let site = extensions::site_de(&adresse);
+        let (reponse, change) = extensions::appel_stockage(&mut self.ext_storage, ext, &site, op, payload);
+        if change {
+            self.profil.sauver_ext_storage(&self.ext_storage);
         }
-        let racine = self.ext_storage.as_object_mut().expect("objet");
-        let domaine = racine
-            .entry(ext.to_string())
-            .or_insert_with(|| json!({}));
-        if !domaine.is_object() {
-            *domaine = json!({});
-        }
-        let domaine_obj = domaine.as_object_mut().expect("objet");
-
-        match op {
-            "storage.get" => {
-                let mut sortie = serde_json::Map::new();
-                match payload {
-                    Value::Null => {
-                        for (k, v) in domaine_obj.iter() {
-                            sortie.insert(k.clone(), v.clone());
-                        }
-                    }
-                    Value::String(cle) => {
-                        if let Some(v) = domaine_obj.get(cle) {
-                            sortie.insert(cle.clone(), v.clone());
-                        }
-                    }
-                    Value::Array(cles) => {
-                        for c in cles {
-                            if let Some(cle) = c.as_str() {
-                                if let Some(v) = domaine_obj.get(cle) {
-                                    sortie.insert(cle.to_string(), v.clone());
-                                }
-                            }
-                        }
-                    }
-                    Value::Object(defauts) => {
-                        for (cle, defaut) in defauts {
-                            let valeur = domaine_obj.get(cle).cloned().unwrap_or_else(|| defaut.clone());
-                            sortie.insert(cle.clone(), valeur);
-                        }
-                    }
-                    _ => {}
-                }
-                Value::Object(sortie)
-            }
-            "storage.set" => {
-                if let Value::Object(paires) = payload {
-                    for (k, v) in paires {
-                        domaine_obj.insert(k.clone(), v.clone());
-                    }
-                    self.profil.sauver_ext_storage(&self.ext_storage);
-                }
-                Value::Null
-            }
-            "storage.remove" => {
-                match payload {
-                    Value::String(cle) => {
-                        domaine_obj.remove(cle);
-                    }
-                    Value::Array(cles) => {
-                        for c in cles {
-                            if let Some(cle) = c.as_str() {
-                                domaine_obj.remove(cle);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-                self.profil.sauver_ext_storage(&self.ext_storage);
-                Value::Null
-            }
-            "storage.clear" => {
-                domaine_obj.clear();
-                self.profil.sauver_ext_storage(&self.ext_storage);
-                Value::Null
-            }
-            _ => Value::Null,
-        }
+        reponse
     }
 }
 
@@ -8181,6 +8131,10 @@ const RACCOURCIS: &str = include_str!("../ui/raccourcis.js");
 const POPUP_MAJ: &str = r#"(function () {
   // La teinte de Trame, posee par Rust (src/teinte.rs) a l'injection.
   var T = __TRAME_TEINTE__;
+  // Jeton de ce lancement (src/jeton.rs) : seul un vrai clic sur ces boutons agit. Il reste dans
+  // cette fermeture ; les boutons ecoutent par addEventListener (pas de `onclick` que la page
+  // pourrait lire ou appeler).
+  var J = '__TRAME_JETON__';
   var id = 'trame-popup-maj';
   var ancien = document.getElementById(id);
   if (ancien) ancien.remove();
@@ -8199,10 +8153,11 @@ const POPUP_MAJ: &str = r#"(function () {
     var b = document.createElement('button');
     b.textContent = texte;
     b.setAttribute('style', 'padding:8px 15px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:' + fond + ';color:' + encre + ';font-size:13px;font-weight:600;cursor:pointer');
-    b.onclick = function () {
+    b.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
       boite.remove();
-      try { window.ipc.postMessage(JSON.stringify({ m: message })); } catch (e) {}
-    };
+      try { window.__trame_signe(message, J); } catch (err) {}
+    });
     rangee.appendChild(b);
   }
   bouton('Plus tard', T.surface2, '#e9eefa', 'majPlusTard');
@@ -8229,7 +8184,7 @@ const POPUP_MAJ: &str = r#"(function () {
 
 /// Le popup, avec les deux versions ecrites dedans.
 fn popup_maj(disponible: &str, actuelle: &str, palette: &crate::teinte::Palette) -> String {
-    crate::teinte::injecter(POPUP_MAJ, palette)
+    crate::jeton::poser(&crate::teinte::injecter(POPUP_MAJ, palette))
         .replace("__VERSION__", disponible)
         .replace("__ACTUELLE__", actuelle)
 }
@@ -8383,6 +8338,55 @@ fn adresse_moteur(url: &str) -> String {
 
 /// wry reecrit les URL du protocole personnalise sous Windows. On revient a la forme
 /// `trame://localhost/...` pour que les pages internes restent reconnaissables.
+/// Messages d'une page web qui AGISSENT sur Trame : ils ne passent que s'ils portent le jeton de
+/// ce lancement (`src/jeton.rs`), donc s'ils viennent d'un script que Trame a pose lui-meme.
+const SIGNES: [&str; 8] = [
+    "raccourci",
+    "lienACote",
+    "coupDoeil",
+    "majInstaller",
+    "majPlusTard",
+    "astuceFaire",
+    "astuceVue",
+    "astucesCouper",
+];
+
+/// Ce qu'un message a le droit de faire, selon sa provenance.
+///
+/// Les surfaces d'interface et les pages internes de Trame commandent tout. Une page web
+/// (onglet distant ou apercu) n'a droit qu'aux messages de ses scripts, et a ceux qui agissent
+/// sur Trame seulement avec le jeton (revue de securite du 2026-12-06 : un site ouvrait les
+/// reglages, fermait l'onglet affiche ou lancait la mise a jour en imitant ces scripts).
+#[derive(Clone, Copy, Debug, Default)]
+struct Droits {
+    apercu: bool,
+    distant: bool,
+    signe: bool,
+    maj_proposee: bool,
+    astuce_affichee: bool,
+}
+
+impl Droits {
+    fn autorise(&self, m: &str) -> bool {
+        match m {
+            // Remontees de ses propres scripts : position de lecture, stockage d'extension
+            // (cloisonne par site), teinte (validee), zappeur, pastille video.
+            "extCall" | "defilement" | "pret" | "hello" | "clicPage" | "zapChoisi" | "zapCompte" | "flottant"
+            | "couleur" => !self.apercu,
+            // Gestes de l'utilisateur relayes par `ui/raccourcis.js`.
+            "raccourci" | "lienACote" | "coupDoeil" => !self.apercu && (!self.distant || self.signe),
+            // L'apercu n'a droit qu'a ses deux boutons.
+            "apercuOuvrir" | "apercuFermer" => true,
+            // Boutons du popup de mise a jour, et seulement tant qu'une mise a jour est proposee :
+            // l'installation ne peut viser que le setup publie dans la fiche.
+            "majInstaller" | "majPlusTard" if self.distant => self.signe && self.maj_proposee,
+            // Boutons d'une astuce, et seulement tant qu'elle est affichee.
+            "astuceFaire" | "astuceVue" | "astucesCouper" if self.distant => self.signe && self.astuce_affichee,
+            _ => !self.distant,
+        }
+    }
+}
+
 fn retranscrire_interne(url: &str) -> String {
     for prefixe in ["http://trame.localhost/", "https://trame.localhost/"] {
         if let Some(reste) = url.strip_prefix(prefixe) {
@@ -8669,14 +8673,34 @@ mod tests {
 
     #[test]
     fn un_onglet_distant_ne_peut_pas_commander() {
-        // Verifie la regle d'autorisation sans instancier de fenetre.
-        let autorise = |m: &str, source: Source| match m {
-            "extCall" | "defilement" | "raccourci" | "pret" | "hello" => true,
-            _ => !matches!(source, Source::Onglet(_)),
-        };
-        assert!(autorise("naviguer", Source::Rail));
-        assert!(!autorise("naviguer", Source::Onglet(3)));
-        assert!(autorise("extCall", Source::Onglet(3)));
+        // La vraie regle (`Droits`), sans instancier de fenetre.
+        let surface = Droits::default();
+        let page = Droits { distant: true, ..Droits::default() };
+        let page_signee = Droits { distant: true, signe: true, ..Droits::default() };
+        assert!(surface.autorise("naviguer"));
+        assert!(surface.autorise("raccourci"), "la barre et le rail n'ont pas de jeton a montrer");
+        assert!(!page.autorise("naviguer"));
+        assert!(!page_signee.autorise("naviguer"), "le jeton n'ouvre pas les commandes");
+        assert!(page.autorise("extCall"));
+        // Revue du 2026-12-06 : sans jeton, une page ne declenche plus rien de Trame.
+        for m in SIGNES {
+            assert!(!page.autorise(m), "{m} sans jeton doit etre refuse");
+        }
+        for m in ["raccourci", "lienACote", "coupDoeil"] {
+            assert!(page_signee.autorise(m), "{m} signe vient de ui/raccourcis.js");
+        }
+        // Le popup ne vaut que tant qu'une mise a jour est proposee, et l'astuce qu'affichee.
+        assert!(!page_signee.autorise("majInstaller"));
+        assert!(Droits { maj_proposee: true, ..page_signee }.autorise("majInstaller"));
+        assert!(!Droits { maj_proposee: true, ..page }.autorise("majInstaller"));
+        assert!(!page_signee.autorise("astuceFaire"));
+        assert!(Droits { astuce_affichee: true, ..page_signee }.autorise("astuceFaire"));
+        // L'apercu : ses deux boutons, rien d'autre, meme signe.
+        let apercu = Droits { apercu: true, distant: true, signe: true, ..Droits::default() };
+        assert!(apercu.autorise("apercuFermer"));
+        assert!(!apercu.autorise("raccourci") && !apercu.autorise("extCall"));
+        // Une page interne de Trame (reglages) garde ses boutons sans jeton.
+        assert!(surface.autorise("majInstaller"));
     }
 
     #[test]
