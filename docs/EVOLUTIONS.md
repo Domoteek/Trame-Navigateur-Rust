@@ -2041,6 +2041,38 @@ Vérifié : `cargo test` 298/298, `tester-ui` 135/135, `eprouver-tout` 20/20, ai
 sur « Compris » à travers le jeton), liens à côté, dossiers, vidéo flottante. Le popup de mise à
 jour suit le même chemin que l'astuce mais n'a pas été cliqué en vrai.
 
+## 15. 2026-12-06 — les fenêtres de connexion s'ouvrent (n8n, « Connect » LinkedIn)
+
+Dans n8n (`n8n.domo-srv.ovh`), le bouton « Connect » d'une connexion LinkedIn OAuth2 affichait
+« Sign-in window was blocked ». n8n ouvre `window.open(url, "OAuth Authorization", "…width=500,
+height=700")` et garde la fenêtre rendue ; la page de connexion lui répond ensuite par
+`window.opener.postMessage` (ou un `BroadcastChannel`) puis se ferme. Or Trame n'accordait une
+vraie fenêtre qu'aux extensions et aux POST (`fenetre_extension`, `fenetre_post`) : tout le reste
+devenait une navigation de l'onglet d'origine (`NouvelleFenetre` + `Deny`, depuis la 0.4.72), donc
+`window.open` rendait `null` et la page de connexion n'avait plus d'`opener`.
+
+- **Règle** (`fenetre_de_page` dans `src/app.rs`) : une page qui demande une fenêtre **avec une
+  taille** (`width`/`height`, signe d'une fenêtre de connexion ou d'un sélecteur) l'obtient
+  (`NewWindowResponse::Allow`) : vraie fenêtre surgissante de WebView2, même profil (cookies de
+  session compris), liée à la page (`opener`). Vaut aussi pour une fenêtre ouverte vide puis
+  remplie (`window.open("", nom, "width=…")`). Schémas acceptés : `http(s)`, vide, `about:blank`.
+  Appliquée aux onglets, à l'aperçu et au panneau de droite.
+- **Sans taille, rien ne change** : `target=_blank` et `window.open(adresse)` gardent la décision
+  de la 0.4.72 / 0.4.97 (onglet d'origine, ou onglet à côté décidé au clic par `ui/raccourcis.js`).
+- Limite connue : wry ne transmet pas `IsUserInitiated`, et WebView2 n'a pas le bloqueur de
+  fenêtres de Chrome ; une fenêtre à taille demandée sans clic s'ouvre donc aussi (avant, elle
+  remplaçait la page de l'onglet, ce qui était pire).
+
+Banc : `outils/eprouver-fenetre-connexion.mjs` (appli sur 127.0.0.1, « fournisseur » sur
+localhost qui redirige vers le rappel, vrai clic CDP). Cas `directe`, `vide` : fenêtre à part,
+rappel avec `opener`, résultat reçu par `postMessage` ET `BroadcastChannel`, fenêtre refermée par
+`window.close()`, page d'origine en place ; cas `lien` (sans taille) : comportement d'avant. Sur
+la 0.4.112 installée : **13 échecs** (l'onglet de l'appli part chez le fournisseur, ou
+`window.open` rend `null`) ; avec le correctif : **tout est bon**. Contrôles : `cargo test`
+299/299, `eprouver-onglet-fenetre.mjs` et `eprouver-liens-a-cote.mjs` bons. La fenêtre de
+connexion s'affiche une seconde pendant le banc (Trame, lui, reste caché) : vérifier le premier
+plan avant. Pas encore éprouvé sur le vrai n8n.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
