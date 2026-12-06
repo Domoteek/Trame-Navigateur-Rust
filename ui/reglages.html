@@ -778,7 +778,7 @@
             </div>
           </div>
 
-          <div class="groupe" data-mots="extensions chrome trame bitwarden ublock dark reader saute-pub épingler activer désactiver retirer recharger dossier chercher edge">
+          <div class="groupe" data-mots="extensions chrome trame créer écrire plugin modèle guide bitwarden ublock dark reader saute-pub épingler activer désactiver retirer recharger dossier chercher edge">
             <div class="segments onglets-ext" id="seg-ext">
               <button data-liste="chrome">Chrome <span id="nb-chrome"></span></button><button data-liste="trame">Trame <span id="nb-trame"></span></button>
             </div>
@@ -798,9 +798,12 @@
                 <div id="extensions"></div>
               </div>
               <div class="boutons">
+                <button class="principal" id="btn-creer-ext" title="Créer une extension : Trame pose un modèle qui marche déjà, ouvre son dossier et la page où elle agit">Créer une extension</button>
+                <button id="btn-guide-ext" title="Guide : écrire sa propre extension, pas à pas (Notice)">Guide</button>
                 <button id="btn-recharger">Recharger les extensions</button>
                 <button id="btn-dossier-ext">Ouvrir le dossier</button>
               </div>
+              <p class="note">Écrire la tienne : un dossier, un <code>manifest.json</code>, un script et une feuille de style. « Créer une extension » pose un modèle qui marche déjà ; le « Guide » explique le reste.</p>
             </div>
             <details class="savoir">
               <summary>Comment ça marche, et les limites</summary>
@@ -1978,6 +1981,8 @@
         $("rail-onglets").addEventListener("change", (e) => ipc({ m: "railStyle", onglets: e.target.value }));
         $("btn-recharger").onclick = () => ipc({ m: "extensionsRecharger" });
         $("btn-dossier-ext").onclick = () => ipc({ m: "dossierExtensions" });
+        $("btn-creer-ext").onclick = () => ipc({ m: "extensionCreer" });
+        $("btn-guide-ext").onclick = () => ipc({ m: "aideOuvrir", chapitre: "creer-extension" });
         $("btn-chercher-chrome").addEventListener("click", () => ipc({ m: "chromeScan" }));
 
         // ---- installateur d'extensions Chrome (magasin + fichier)

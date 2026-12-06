@@ -102,6 +102,12 @@
       .conseils li { position: relative; padding: 7px 0 7px 22px; color: var(--texte-2); line-height: 1.55; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
       .conseils li::before { content: ""; position: absolute; left: 4px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: rgba(var(--accent-rgb), 0.8); }
       .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 26px; }
+      /* Blocs de code (fiche « Créer ton extension ») : police sans zéro barré ni pointé. */
+      .codes { display: grid; gap: 12px; margin-bottom: 24px; }
+      .code { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: rgba(0, 0, 0, 0.28); }
+      .code .tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 8px 7px 14px; border-bottom: 1px solid var(--bord); color: var(--texte-2); font-size: 12.5px; }
+      .code .tete button { font-size: 12px; padding: 3px 10px; }
+      .code pre { margin: 0; padding: 12px 14px; overflow-x: auto; font: 13px/1.55 "Lucida Console", "Courier New", monospace; color: var(--texte); white-space: pre; tab-size: 2; }
       .voir { color: var(--texte-3); font-size: 12.5px; }
       .voir a { color: var(--accent); text-decoration: none; margin-left: 10px; cursor: pointer; }
       .voir a:hover { text-decoration: underline; }
@@ -138,6 +144,9 @@
       .document .etape { background: #f7f8fb; break-inside: avoid; }
       .document .conseils li { border-color: #eceff4; }
       .document .actions, .document .voir { display: none; }
+      .document .code { background: #f7f8fb; break-inside: avoid; }
+      .document .code .tete button { display: none; }
+      .document .code pre { white-space: pre-wrap; font-size: 9pt; }
       .document kbd { background: #f3f5f9; color: #1d2433; }
       .document .raccourcis .l { border-color: #eceff4; }
       .document .raccourcis { break-inside: avoid; }
@@ -261,6 +270,28 @@
               riche(d.appendChild(elem("b")), e.titre);
               riche(d.appendChild(elem("span")), e.texte);
               g.appendChild(d);
+            }
+            cible.appendChild(g);
+          }
+          if (c.code && c.code.length) {
+            const g = elem("div", "codes");
+            for (const k of c.code) {
+              const bloc = elem("div", "code");
+              const tete = bloc.appendChild(elem("div", "tete"));
+              tete.appendChild(elem("span", "", k.titre));
+              const copier = tete.appendChild(elem("button", "", "Copier"));
+              copier.title = "Copier ce code";
+              copier.onclick = async () => {
+                try {
+                  await navigator.clipboard.writeText(k.texte);
+                  copier.textContent = "Copié";
+                } catch (e) {
+                  copier.textContent = "Impossible";
+                }
+                setTimeout(() => (copier.textContent = "Copier"), 1500);
+              };
+              bloc.appendChild(elem("pre", "", k.texte));
+              g.appendChild(bloc);
             }
             cible.appendChild(g);
           }

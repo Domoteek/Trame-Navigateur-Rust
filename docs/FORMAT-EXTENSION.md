@@ -7,6 +7,10 @@
 > voir [`../exemples-chrome/LISEZMOI.md`](../exemples-chrome/LISEZMOI.md). Les deux
 > fonctionnent en parallèle sur les mêmes pages.
 
+> **Pour commencer sans rien lire** : Réglages → Extensions → Trame → **« Créer une extension »**
+> pose un modèle qui marche (`mon-extension`, active sur example.com), ouvre son dossier et la
+> page d'exemple. Le guide pas à pas est dans la Notice (F1 → « Créer ton extension »).
+
 Une extension est **un dossier** contenant un `manifest.json` et ses fichiers. Elle est posée
 dans `%LOCALAPPDATA%\Trame\extensions\<identifiant>\` — l'identifiant est le **nom du dossier**.
 
@@ -49,12 +53,12 @@ dans `%LOCALAPPDATA%\Trame\extensions\<identifiant>\` — l'identifiant est le *
 > des pages (`article`, `main`, `section`, `pre`, champs) et créait des aplats sombres sur
 > Wikipédia. Une feuille injectée ne doit toucher que la racine (`html`, `body`), les couleurs de
 > texte, et doit se retirer d'elle-même si la page est déjà sombre.
+> Depuis la 1.2.0, elle n'assombrit en plus que les éléments qui peignent **déjà** un fond
+> clair, et mesure le fond réellement visible, sa feuille coupée (EVOLUTIONS § 16).
 >
 > Le choix d'activer ou de désactiver une extension est **persisté** dans `reglages.json`
 > (`extensions_etat`, une carte `identifiant → allumée ?`) : un interrupteur coupé **ou allumé**
 > le reste au redémarrage. C'est ce choix qui prime, dans les deux sens — `enabled_by_default`
-> Depuis la 1.2.0, elle n'assombrit en plus que les éléments qui peignent **déjà** un fond
-> clair, et mesure le fond réellement visible, sa feuille coupée (EVOLUTIONS § 16).
 > ne donne que le défaut d'une extension jamais touchée.
 > Les données d'une extension se remettent à zéro depuis **Réglages → Extensions → Réinitialiser**
 > (efface `ext-storage.json` pour cette extension).
@@ -77,7 +81,10 @@ https://exemple.fr/*.pdf     chemin terminant par .pdf (glob sur le chemin)
 
 ## 3. Le code injecté
 
-Chaque script est exécuté dans une fonction qui reçoit **son propre objet `chrome`** :
+Chaque script est exécuté dans une fonction **asynchrone** qui reçoit **son propre objet
+`chrome`** : `await` s'écrit donc au premier niveau du fichier. (Avant le 2026-12-06 la fonction
+ne l'était pas : un `await` au premier niveau était une erreur de syntaxe et l'extension ne
+tournait pas, sans un mot.) Une erreur, synchrone ou non, est écrite dans la console de la page.
 
 ```js
 // contenu.js — le corps du fichier est enveloppé par Trame
@@ -107,8 +114,11 @@ chrome.dom.style(css): HTMLStyleElement   // raccourci propre à Trame
 ```
 
 `clés` accepte les formes habituelles : `null` (tout), chaîne, tableau, ou objet de valeurs par
-défaut. Le stockage est **cloisonné par extension** et **persisté** dans `ext-storage.json` du
-profil : il survit aux redémarrages.
+défaut. Le stockage est **cloisonné par extension ET par site** (depuis la 0.4.112) et
+**persisté** dans `ext-storage.json` du profil : il survit aux redémarrages. Une page ne voit que
+ce que l'extension a rangé pour SON site (l'hôte sans `www.`) : un compteur global à tous les
+sites n'est pas possible, c'est voulu (une page lisait sinon les données des autres sites).
+Au plus 64 Kio par extension et par site.
 
 ### Ce qui n'existe pas — volontairement
 

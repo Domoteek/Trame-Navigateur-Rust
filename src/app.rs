@@ -4763,6 +4763,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 let _ = std::process::Command::new("explorer").arg(&dossier).spawn();
                 self.signaler(&format!("Dossier des extensions : {}", dossier.display()));
             }
+            "extensionCreer" => self.creer_extension(),
             "dossierExtensionsChrome" => {
                 let dossier = self.extensions_chrome.clone();
                 let _ = std::process::Command::new("explorer").arg(&dossier).spawn();
@@ -5855,6 +5856,37 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         }
     }
 
+    /// Pose une extension de départ dans le profil (`extensions::creer_gabarit`), la charge,
+    /// ouvre son dossier pour la modifier et la page d'exemple où elle agit.
+    fn creer_extension(&mut self) {
+        let dossier = self.profil.dossier_extensions();
+        match extensions::creer_gabarit(&dossier) {
+            Ok(id) => {
+                self.extensions = extensions::charger(&dossier);
+                self.appliquer_etat_extensions();
+                let nom = self
+                    .extensions
+                    .iter()
+                    .find(|e| e.id == id)
+                    .map(|e| e.manifeste.name.clone())
+                    .unwrap_or_else(|| id.clone());
+                // Sonde des bancs : pas d'Explorateur qui vole le focus.
+                if std::env::var_os("TRAME_CACHEE").is_none() {
+                    let _ = std::process::Command::new("explorer").arg(dossier.join(&id)).spawn();
+                }
+                self.ouvrir_onglet(extensions::SITE_GABARIT.to_string(), Declencheur::Saisie, None);
+                self.signaler(&format!(
+                    "« {nom} » créée : son dossier est ouvert, et example.com montre ce qu'elle fait."
+                ));
+                self.pousser_etat();
+            }
+            Err(e) => {
+                alerte!("creer une extension : {e}");
+                self.signaler(&format!("Impossible de créer l'extension : {e}"));
+            }
+        }
+    }
+
     fn commande(&mut self, id: &str) {
         match id {
             "nouvel-onglet" => {
@@ -5926,6 +5958,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 self.signaler(&format!("{} extension(s).", self.extensions.len()));
                 self.pousser_etat();
             }
+            // « Créer une extension » (Notice, Réglages → Extensions → Trame).
+            "creer-extension" => self.creer_extension(),
             "rail" => {
                 self.rail_replie = !self.rail_replie;
                 self.appliquer_geometrie();
