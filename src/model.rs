@@ -905,7 +905,28 @@ pub fn paquets_zap() -> Vec<PaquetZap> {
         paquet: "youtube-sans-shorts".into(),
         ..RegleZap::nouvelle("youtube.com", selecteur, libelle)
     };
-    vec![PaquetZap {
+    // Anime-Sama (releve du 2026-12-07 sur une page d'episode) : encarts « PUBLICITÉ » du site
+    // (`.ad-container` : bannieres gauche, droite, carre et bandeau sous le lecteur), pub collee
+    // en bas sur petit ecran, et l'annonce qui conseille un bloqueur. Le site ne verifie pas ses
+    // encarts (`espion-pub.js` ne fait que noter les onglets ouverts seuls) : lecteurs essayes
+    // un par un avec le paquet allume. Les pubs qui s'ouvrent au clic ne sont pas des encarts :
+    // c'est `NouvelleFenetre` (app.rs) qui les empeche de remplacer la page.
+    let as_ = |selecteur: &str, libelle: &str| RegleZap {
+        paquet: "anime-sama-sans-pub".into(),
+        ..RegleZap::nouvelle("anime-sama.to", selecteur, libelle)
+    };
+    vec![
+        PaquetZap {
+            id: "anime-sama-sans-pub",
+            titre: "Anime-Sama sans encarts de pub",
+            regles: vec![
+                as_(".ad-container", "Encarts « Publicité » (côtés, sous le lecteur)"),
+                as_("#pubCollee", "Pub collée en bas de l'écran (petit écran)"),
+                as_("iframe.pub-btag", "Cadres de pub"),
+                as_("#ctAnnoncePub", "Annonce « Les pubs vous empêchent de regarder ? »"),
+            ],
+        },
+        PaquetZap {
         id: "youtube-sans-shorts",
         titre: "YouTube sans Shorts",
         regles: vec![
@@ -925,7 +946,8 @@ pub fn paquets_zap() -> Vec<PaquetZap> {
                 ..yt("yt-chip-cloud-chip-renderer", "Filtre « Shorts » de la recherche")
             },
         ],
-    }]
+        },
+    ]
 }
 
 /// Ajoute a `regles` les paquets pas encore proposes (`deja`), sans doublon : une regle
@@ -1729,11 +1751,13 @@ mod tests {
         let mut regles = regles_par_defaut();
         let avant = regles.len();
         let (ajoutees, traites) = installer_paquets_zap(&mut regles, &[]);
-        assert_eq!(traites, vec!["youtube-sans-shorts".to_string()]);
+        assert_eq!(traites, vec!["anime-sama-sans-pub".to_string(), "youtube-sans-shorts".to_string()]);
         // Deux regles du paquet existaient deja a l'identique : rattachees, pas dupliquees.
         assert_eq!(regles.len(), avant + ajoutees);
-        let du_paquet = regles.iter().filter(|r| r.paquet == "youtube-sans-shorts").count();
-        assert_eq!(du_paquet, paquets_zap()[0].regles.len());
+        for p in paquets_zap() {
+            let du_paquet = regles.iter().filter(|r| r.paquet == p.id).count();
+            assert_eq!(du_paquet, p.regles.len(), "{}", p.id);
+        }
         // Deja propose : rien ne bouge (une regle supprimee ne revient pas).
         let (encore, rien) = installer_paquets_zap(&mut regles, &traites);
         assert_eq!((encore, rien.len()), (0, 0));

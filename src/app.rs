@@ -415,6 +415,9 @@ pub struct App {
     derniere_sauvegarde: u64,
     modifie: bool,
     dernier_toast: u64,
+    /// Derniere fenetre surgissante bloquee (onglet d'origine, adresse) : le bouton « Ouvrir à
+    /// côté » du toast l'ouvre si l'utilisateur la voulait (voir `NouvelleFenetre`).
+    surgissante_bloquee: Option<(TabId, String)>,
 
     // ---- carnet et outils (voir `app/outils.rs`)
     favoris: Vec<crate::carnet::Favori>,
@@ -940,6 +943,7 @@ impl App {
             derniere_sauvegarde: 0,
             modifie: false,
             dernier_toast: 0,
+            surgissante_bloquee: None,
             favoris: Vec::new(),
             favoris_dossiers: Vec::new(),
             acces: Vec::new(),
@@ -3850,6 +3854,19 @@ impl App {
         }
     }
 
+    /// Toast de la barre avec un bouton : un clic renvoie `{ m: message }` à l'hôte.
+    fn signaler_avec_action(&mut self, texte: &str, libelle: &str, message: &str) {
+        info!("toast : {texte} [{libelle}]");
+        let js = format!(
+            "window.trame && window.trame.toast({}, {})",
+            serde_json::to_string(texte).unwrap_or_else(|_| "\"\"".to_string()),
+            serde_json::json!({ "libelle": libelle, "m": message })
+        );
+        if let Some(w) = self.barre.as_ref().or(self.rail.as_ref()) {
+            let _ = w.evaluate_script(&js);
+        }
+    }
+
     fn eval_sur(&self, source: Source, js: &str) {
         let cible = match source {
             Source::Rail => self.rail.as_ref(),
@@ -4066,7 +4083,26 @@ impl App {
                     // courante : en ouvrant EN PLUS un onglet, on obtenait deux pages identiques,
                     // celle d'origine ayant même le bon historique. Constat de Clément, 2026-11-26
                     // (deux onglets pour le même article depuis une recherche Google).
-                    match self.trouver(onglet) {
+                    match self.trouver(onglet).map(|o| o.url.clone()) {
+                        // Vers un AUTRE site : c'est le « popunder » des pubs (premier clic dans
+                        // un lecteur vidéo, souvent depuis un cadre d'un autre domaine). Le charger
+                        // dans l'onglet remplacait la page de l'épisode par la pub : constaté sur
+                        // anime-sama.to (lecteur VOE) le 2026-12-07. Chrome l'aurait ouverte à
+                        // part ; Trame la bloque et propose de l'ouvrir à côté. Les vrais liens
+                        // vers un autre site ne passent pas par ici : ils sont décidés au clic
+                        // (`lienACote`, 0.4.97).
+                        Some(adresse) if surgissante_autre_site(&adresse, &url) => {
+                            let domaine = urls::domaine_enregistrable(&url);
+                            info!(
+                                "onglet {onglet} : fenêtre surgissante vers un autre site bloquée : {domaine}"
+                            );
+                            self.surgissante_bloquee = Some((onglet, url));
+                            self.signaler_avec_action(
+                                &format!("Fenêtre surgissante bloquée : {domaine}"),
+                                "Ouvrir à côté",
+                                "surgissanteOuvrir",
+                            );
+                        }
                         Some(_) => {
                             self.naviguer_dedans(onglet, url);
                         }
@@ -4433,6 +4469,18 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             "naviguer" => {
                 let saisie = v["url"].as_str().unwrap_or("").to_string();
                 self.naviguer_actif(&saisie);
+            }
+            // Bouton « Ouvrir à côté » du toast d'une fenêtre surgissante bloquée. Seule la barre
+            // ou le rail peut le demander : une page ne doit pas pouvoir rouvrir sa propre pub.
+            "surgissanteOuvrir" if matches!(source, Source::Barre | Source::Rail) => {
+                if let Some((origine_onglet, url)) = self.surgissante_bloquee.take() {
+                    info!("fenêtre surgissante ouverte à côté à la demande : {}", urls::domaine_enregistrable(&url));
+                    if self.trouver(origine_onglet).is_some() {
+                        self.ouvrir_lien_a_cote(origine_onglet, url, true);
+                    } else {
+                        self.ouvrir_onglet(url, Declencheur::Lien, None);
+                    }
+                }
             }
             "nouvelOnglet" => {
                 let url = v["url"].as_str().unwrap_or("").to_string();
@@ -8419,6 +8467,19 @@ fn fenetre_extension(url: &str, taille_demandee: bool) -> bool {
 /// d'un simple lien) rien ne change : decision de la 0.4.97, prise au clic par `ui/raccourcis.js`.
 /// Une adresse vide (`window.open("", nom, "width=…")`, que la page remplit ensuite) est une
 /// fenetre de connexion aussi. Les autres schemas (`javascript:`, `data:`, `file:`…) restent refuses.
+/// Une fenetre demandee sans taille par la page `adresse_onglet` vers `url` part-elle vers un
+/// autre site ? Alors c'est une fenetre surgissante (pub « popunder » le plus souvent) : on ne
+/// remplace pas la page par elle. Meme site (ou page sans site, comme les pages internes ou un
+/// `file://`) : rien ne change, la fenetre s'ouvre dans l'onglet.
+fn surgissante_autre_site(adresse_onglet: &str, url: &str) -> bool {
+    let est_web = |u: &str| u.starts_with("http://") || u.starts_with("https://");
+    if !est_web(adresse_onglet) || !est_web(url) || adresse_onglet.contains("trame.localhost") {
+        return false;
+    }
+    let (a, b) = (urls::domaine_enregistrable(adresse_onglet), urls::domaine_enregistrable(url));
+    !a.is_empty() && !b.is_empty() && a != b
+}
+
 fn fenetre_de_page(url: &str, taille_demandee: bool) -> bool {
     if !taille_demandee {
         return false;
@@ -8675,6 +8736,20 @@ mod tests {
         assert!(!fenetre_de_page("javascript:alert(1)", true));
         assert!(!fenetre_de_page("data:text/html,x", true));
         assert!(!fenetre_de_page("file:///C:/x", true));
+    }
+
+    #[test]
+    fn surgissante_vers_un_autre_site_seulement() {
+        let episode = "https://anime-sama.to/catalogue/x/saison2/vostfr/";
+        // pub « popunder » du lecteur VOE (2026-12-07) : bloquée
+        assert!(surgissante_autre_site(episode, "https://untiedsleepoffattorney.com/5/461ecd?psid=1"));
+        // même site, sous-domaine compris : s'ouvre dans l'onglet comme avant
+        assert!(!surgissante_autre_site(episode, "https://anime-sama.to/catalogue/y/"));
+        assert!(!surgissante_autre_site("https://www.google.com/search?q=x", "https://news.google.com/"));
+        // pages internes, file:// : pas de site, rien ne change
+        assert!(!surgissante_autre_site("http://trame.localhost/newtab.html", "https://exemple.fr/"));
+        assert!(!surgissante_autre_site("file:///C:/page.html", "https://exemple.fr/"));
+        assert!(!surgissante_autre_site(episode, "javascript:void(0)"));
     }
 
     #[test]
