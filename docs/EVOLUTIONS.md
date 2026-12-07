@@ -2286,6 +2286,24 @@ toujours bons.
 - Les pages d'accueil qu'une extension ouvre à l'installation (getadblock.com) passent par le même
   chemin que les fenêtres surgissantes : désormais bloquées avec le toast « Ouvrir à côté ».
 
+## 22. 2026-12-07 — Plus d'image figée du curseur sur la vidéo plein écran (0.4.120)
+
+Constat de Clément (RTX 4060, deux écrans), sur anime-sama : en plein écran, l'image du curseur
+restait figée quelques secondes sur la vidéo alors que le vrai pointeur partait ailleurs (jusqu'à
+l'autre écran), et revenait figée à chaque pause/lecture.
+
+- Première piste écartée : un curseur que le lecteur ne cachait pas. Mesure : YouTube pose bien
+  `cursor: none` (`ytp-autohide`) au bout de ~3 s. Un correctif `WM_SETCURSOR` écrit pour cette
+  piste a été retiré sans être publié : la description de Clément (pointeur qui bouge, IMAGE qui
+  reste) désignait autre chose.
+- Cause : en plein écran, la vidéo passe par une couche matérielle de la carte graphique (« overlay »
+  DirectComposition / MPO ; `SystemInfo.getInfo` : `nv12OverlaySupport: SCALING`), qui garde l'image
+  du curseur sur certaines cartes NVIDIA à plusieurs écrans — défaut connu de Chromium et d'Edge.
+- Correctif : `--disable-direct-composition-video-overlays` dans les arguments du moteur, toujours
+  (`ARGUMENTS_NAVIGATEUR`, posé par `habiller` sur chaque webview ; sous tunnel aussi). **Éprouvé par
+  Clément** sur son Trame relancé avec cette seule option : image figée disparue.
+- Banc anime-sama rejoué avec le nouveau binaire : tous les lecteurs lisent.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
