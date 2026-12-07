@@ -3,8 +3,10 @@
  * Fabrique la notice PDF de Trame : `dist/notice.pdf`.
  *
  * Source : `ui/aide.html?impression` (le même texte que la page Notice, tiré de `ui/notice.js`),
- * imprimée par Microsoft Edge sans fenêtre (`--headless --print-to-pdf`). Edge est présent sur
- * tout Windows 11, et la page s'ouvre en `file://` : notice.js est un script, pas un fetch.
+ * imprimée sans fenêtre (`--headless --print-to-pdf`) par Google Chrome, sinon Microsoft Edge.
+ * Chrome d'abord : depuis fin 2026, Edge sans fenêtre rend le code 0 sans écrire le PDF. La page
+ * s'ouvre en `file://` : notice.js est un script, pas un fetch. Mise en page : variante 2 de
+ * `docs/maquettes/notice-pdf.html` (choisie par Clément le 2026-12-07), dans `aide.html`.
  *
  * Appelée par `faire-setup.mjs` avant Inno Setup : le PDF part dans `{app}\ui\notice.pdf`, que
  * le bouton « Télécharger la notice (PDF) » copie dans les téléchargements. Seule aussi :
@@ -26,9 +28,12 @@ export function versionCargo() {
   return (cargo.match(/^version\s*=\s*"([^"]+)"/m) || [])[1] || "";
 }
 
-function trouverEdge() {
+function trouverNavigateur() {
   const candidats = [
     process.env.EDGE,
+    path.join(process.env.ProgramFiles || "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
+    path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
+    path.join(process.env.LOCALAPPDATA || "", "Google", "Chrome", "Application", "chrome.exe"),
     path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Microsoft", "Edge", "Application", "msedge.exe"),
     path.join(process.env.ProgramFiles || "C:\\Program Files", "Microsoft", "Edge", "Application", "msedge.exe"),
   ].filter(Boolean);
@@ -37,16 +42,16 @@ function trouverEdge() {
 
 /** Imprime la notice en PDF ; rend le chemin écrit, ou lève une erreur parlante. */
 export function faireNotice(sortie = path.join(RACINE, "dist", "notice.pdf")) {
-  const edge = trouverEdge();
-  if (!edge) throw new Error("Microsoft Edge introuvable (variable EDGE pour en donner le chemin)");
+  const navigateur = trouverNavigateur();
+  if (!navigateur) throw new Error("ni Chrome ni Edge trouvé (variable EDGE pour donner le chemin d'un navigateur Chromium)");
   const page = pathToFileURL(path.join(RACINE, "ui", "aide.html")).href + `?impression&pdf&version=${encodeURIComponent(versionCargo())}`;
   fs.mkdirSync(path.dirname(sortie), { recursive: true });
   if (fs.existsSync(sortie)) fs.rmSync(sortie);
-  // Profil jetable : ne jamais toucher au profil Edge de Clément, ni attendre une instance ouverte.
+  // Profil jetable : ne jamais toucher au profil du navigateur de Clément, ni attendre une instance ouverte.
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "trame-notice-"));
   try {
     const r = spawnSync(
-      edge,
+      navigateur,
       [
         "--headless=new",
         "--disable-gpu",

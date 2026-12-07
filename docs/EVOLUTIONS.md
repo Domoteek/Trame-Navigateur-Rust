@@ -2177,6 +2177,37 @@ HTML), copie écrite ; B. `TRAME_SONDE_MAJ` (proposition simulée, rien n'est t�
 des deux versions manquées, vrai clic sur « Tout lire… » → pastille « disponible ». Tout bon.
 Lecture réelle de GitHub vérifiée (62 versions, capture). `cargo test` 305/305, `tester-ui` 135/135.
 
+## 19. 2026-12-07 — Une notice PDF lisible, et plus de nouveautés périmées
+
+Clément trouvait la notice PDF « imbuvable » : un encart « Nouveautés de la 0.4.66 » alors que
+Trame est en 0.4.117, une page de garde à moitié vide, un sommaire en deux colonnes mal alignées,
+des cases grises empilées. La même liste périmée s'affichait dans la Notice (F1), sur « Premiers pas ».
+
+- **Maquette d'abord** : `docs/maquettes/notice-pdf.html?v=1|2|3`, trois mises en page du vrai
+  texte de `ui/notice.js`, imprimées en PDF pour comparer. Choix de Clément : **la 2, « manuel à
+  marge »**.
+- **Le PDF** (`ui/aide.html?impression`, imprimé par `outils/faire-notice.mjs`) : page de garde
+  remplie (titre, version, une phrase, sommaire sur une colonne avec les sous-titres, où trouver
+  F1 et les nouveautés) ; chaque étape avec son titre dans la marge et son explication à droite ;
+  chapitres à la suite, séparés d'un trait (les deux longs, code et raccourcis, sur une page
+  neuve) ; « Bon à savoir » ; « Voir aussi » avec les numéros de chapitre ; pied de page « Trame ·
+  Notice » et numéro. **13 pages au lieu de 17.**
+- **Police** : IBM Plex Sans (`ui/polices/`, 4 graisses, sous-ensemble latin, licence OFL),
+  chiffres de même largeur, zéro sans point ni barre. Vérifié : les polices embarquées dans le PDF
+  sont bien `IBMPlexSans-*`.
+- **Nouveautés** : la liste écrite à la main (`nouveautes` dans `notice.js`) est **supprimée**. Le
+  PDF renvoie au menu ⋯ → Nouveautés ; le bloc de « Premiers pas » (F1) demande les notes à
+  Trame (`{ m: "nouveautes" }`, au premier état reçu) et montre la version installée, son titre
+  tiré de GitHub, la version prête à installer s'il y en a une, et « Voir les nouveautés »
+  (`nouveautesVoir`). Il ne peut plus annoncer une version plus ancienne que l'installée.
+- **Fabrication** : `faire-notice.mjs` essaie Chrome avant Edge (Edge sans fenêtre rend le code 0
+  sans écrire le PDF) ; le fond sombre de la Notice (`color-scheme: dark`) ne peint plus les marges
+  du papier en noir.
+
+Preuve : PDF régénéré et relu page par page (garde, chapitres 1–2, code du chapitre 13,
+raccourcis) ; `tester-ui` 136/136, dont un cas neuf sur le bloc Nouveautés et le sommaire du PDF,
+et le contrat UI ↔ hôte qui lit maintenant aussi `app/nouveautes.rs`.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

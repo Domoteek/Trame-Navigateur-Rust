@@ -394,48 +394,5 @@ window.NOTICE = {
       "faire": { "libelle": "Voir les raccourcis", "commande": "raccourcis" },
       "chapitre": "onglets-fils"
     }
-  ],
-
-  "nouveautes": [
-    {
-      "version": "0.4.66",
-      "lignes": [
-        "Saute-pub en mode discret : YouTube charge ses pubs, Trame les rend muettes, les accélère et clique « Passer » — YouTube ne refuse plus la lecture pour « bloqueur de pub »."
-      ]
-    },
-    {
-      "version": "0.4.65",
-      "lignes": [
-        "YouTube : un voile gris laissé par une fenêtre de YouTube cachée (« les bloqueurs de publicités… ») ne bloque plus la vidéo.",
-        "Le rapport pour Claude compte aussi les pubs sautées et les voiles retirés."
-      ]
-    },
-    {
-      "version": "0.4.64",
-      "lignes": [
-        "Après chaque mise à jour, Trame vérifie le contenu de ses extensions et remet à neuf ce qui a changé.",
-        "Réglages → Général → Dépannage : « Réparer Trame » (sans rien perdre) et « Rapport pour Claude ».",
-        "Nouvelle fiche de la Notice : « Quand quelque chose ne va pas »."
-      ]
-    },
-    {
-      "version": "0.4.63",
-      "lignes": [
-        "Les menus tiennent dans les petites fenêtres (portables) : le menu ⋯ n'est plus coupé, celui des commandes défile.",
-        "Redimensionner la fenêtre referme proprement un menu ouvert, au lieu de laisser un panneau vide.",
-        "Ctrl+/ ne se referme plus tout seul quand le curseur est déjà dans la barre.",
-        "La Notice dit comment revenir à une seule page après un côte à côte."
-      ]
-    },
-    {
-      "version": "0.4.62",
-      "lignes": [
-        "Une notice dans Trame : F1, le bouton ? de la barre, ou le menu ⋯.",
-        "La barre répond aux questions : tape « écran en deux » ou « sortir la vidéo ».",
-        "Ctrl+/ affiche tous les raccourcis.",
-        "Des astuces, une à la fois, quand un raccourci te ferait gagner du temps (se coupent dans les Réglages).",
-        "Vidéo flottante : boutons « Vidéo seule » et « Fenêtre à part », et une vidéo sortie n'est plus jamais endormie."
-      ]
-    }
   ]
 };

@@ -115,46 +115,86 @@
         margin: 0 0 26px; padding: 14px 18px; border-radius: 12px;
         border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.07);
       }
-      .nouveautes b { display: block; margin-bottom: 6px; }
-      .nouveautes ul { margin: 0; padding-left: 18px; color: var(--texte-2); line-height: 1.6; }
+      .nouveautes b { display: block; margin-bottom: 4px; }
+      .nouveautes p { margin: 0 0 10px; color: var(--texte-2); line-height: 1.55; }
+      .nouveautes .dispo { color: var(--accent); }
 
       .raccourcis { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 26px; }
       .raccourcis h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--texte-3); font-weight: 600; }
       .raccourcis .l { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: var(--texte-2); }
 
-      /* ------------------------------------------------------------ impression */
+      /* ------------------------------------------------------------ impression (le PDF)
+         Variante 2 « manuel à marge » de docs/maquettes/notice-pdf.html, choisie par Clément le
+         2026-12-07 : titre de l'étape dans la marge, explication à droite, chapitres à la suite.
+         IBM Plex Sans (ui/polices, licence OFL) : chiffres de même largeur, zéro sans barre. */
+      @font-face { font-family: "Plex"; font-weight: 400; src: url("polices/ibm-plex-sans-400.woff2") format("woff2"); }
+      @font-face { font-family: "Plex"; font-weight: 500; src: url("polices/ibm-plex-sans-500.woff2") format("woff2"); }
+      @font-face { font-family: "Plex"; font-weight: 600; src: url("polices/ibm-plex-sans-600.woff2") format("woff2"); }
+      @font-face { font-family: "Plex"; font-weight: 700; src: url("polices/ibm-plex-sans-700.woff2") format("woff2"); }
       body.impression {
-        --texte: #1d2433; --texte-2: #3b4458; --texte-3: #6b7487; --bord: #d9dee7; --bord-fort: #c3cad6;
-        background: #fff; color: var(--texte); font-size: 11pt; height: auto;
+        --encre: #1c2230; --encre-2: #4a5468; --encre-3: #7d8698; --filet: #e3e7ee; --fond-doux: #f5f7fa; --bleu: #2f6fde;
+        background: #fff; color: var(--encre); height: auto;
+        font: 10.5pt/1.6 "Plex", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums lining-nums;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
+      /* Sans ça, le `color-scheme: dark` de la page peint les marges du papier en noir. */
+      html:has(body.impression) { color-scheme: light; background: #fff; }
       body.impression .cadre { display: none; }
       .document { display: none; }
-      body.impression .document { display: block; }
-      .document { max-width: 760px; margin: 0 auto; padding: 30px 36px; }
-      .document .couverture { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
-      .document .couverture .marque { font-size: 10pt; letter-spacing: 0.24em; text-transform: uppercase; color: var(--texte-3); }
-      .document .couverture h1 { font-size: 44pt; margin: 6px 0 4px; letter-spacing: -0.02em; }
-      .document .couverture .version { color: var(--texte-3); margin-bottom: 36px; }
-      .document .table { columns: 2; column-gap: 34px; padding-left: 20px; line-height: 1.9; }
-      .document .nouveautes { background: #f1f5fd; border-color: #bcd2f7; margin-top: 30px; }
-      .document .fiche { max-width: none; padding: 0; page-break-before: always; }
-      .document .fiche h2 { font-size: 20pt; }
-      .document .chapeau { font-size: 11.5pt; }
-      .document .etapes { grid-template-columns: 1fr; gap: 8px; }
-      .document .etape { background: #f7f8fb; break-inside: avoid; }
-      .document .conseils li { border-color: #eceff4; }
-      .document .actions, .document .voir { display: none; }
-      .document .code { background: #f7f8fb; break-inside: avoid; }
-      .document .code .tete button { display: none; }
-      .document .code pre { white-space: pre-wrap; font-size: 9pt; }
-      .document kbd { background: #f3f5f9; color: #1d2433; }
-      .document .raccourcis .l { border-color: #eceff4; }
-      .document .raccourcis { break-inside: avoid; }
+      body.impression .document { display: block; max-width: 170mm; margin: 0 auto; padding: 20mm 0; }
+      .document h1, .document h2, .document h3, .document p, .document ol, .document ul { margin: 0; }
+      .document kbd {
+        font: 500 8.8pt/1 "Plex", sans-serif; color: var(--encre); background: #fff;
+        border: 1px solid #cfd5df; border-bottom-width: 1.6px; border-radius: 4px; padding: 1.5px 5px;
+      }
+      .document pre { font: 8.8pt/1.5 "Lucida Console", "Courier New", monospace; white-space: pre-wrap; margin: 0; }
+      @page { size: A4; margin: 20mm 20mm 18mm; }
+      @page {
+        @bottom-left { content: "Trame · Notice"; font: 8pt "Plex", sans-serif; color: #9aa2b1; }
+        @bottom-right { content: counter(page); font: 500 8pt "Plex", sans-serif; color: #9aa2b1; }
+      }
+      @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+
+      .couverture { break-after: page; }
+      .couverture .marque { font-size: 9pt; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--encre-3); }
+      .couverture h1 { font-size: 40pt; font-weight: 600; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0 6px; }
+      .couverture .version { color: var(--encre-3); font-size: 10pt; }
+      .couverture .intro { font-size: 12pt; line-height: 1.55; color: var(--encre-2); max-width: 135mm; margin: 22px 0 28px; }
+      .couverture .pratique { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; font-size: 9.5pt; color: var(--encre-2); }
+      .couverture .pratique b { color: var(--encre); font-weight: 600; }
+      .p-titre { font-size: 9pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 8px; }
+      .p-sommaire { list-style: none; padding: 0; }
+      .p-sommaire li { display: grid; grid-template-columns: 9mm 1fr; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--filet); }
+      .p-sommaire .n { color: var(--bleu); font-weight: 600; font-size: 10pt; }
+      .p-sommaire .t { font-weight: 500; }
+      .p-sommaire .s { color: var(--encre-3); font-weight: 400; }
+
+      .document .fiche { max-width: none; padding: 10mm 0 0; margin-top: 4mm; border-top: 2px solid var(--encre); }
+      .document .couverture + .fiche, .document .fiche.saut { border-top: 0; padding-top: 0; margin-top: 0; }
+      .document .fiche.saut { break-before: page; }
+      .p-tete { display: grid; grid-template-columns: 40mm 1fr; gap: 0 8mm; break-after: avoid; }
+      .p-tete .num { font-size: 9pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--bleu); padding-top: 6px; }
+      .p-tete h2 { font-size: 18pt; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+      .p-tete .sous { color: var(--encre-3); font-size: 11pt; }
+      .p-tete .p-chapeau { grid-column: 2; font-size: 11pt; color: var(--encre-2); margin: 8px 0 14px; }
+      .p-ligne { display: grid; grid-template-columns: 40mm 1fr; gap: 0 8mm; padding: 9px 0; border-top: 1px solid var(--filet); break-inside: avoid; }
+      .p-ligne > b { font-weight: 600; font-size: 10pt; line-height: 1.45; }
+      .p-ligne > span { color: var(--encre-2); }
+      .p-ligne.bon { break-inside: auto; }
+      .p-ligne.bon > b { color: var(--encre-3); font-weight: 500; }
+      .p-ligne ul { padding-left: 1.1em; color: var(--encre-2); }
+      .p-ligne ul li + li { margin-top: 4px; }
+      .p-code { border: 1px solid var(--filet); border-radius: 6px; padding: 8px 10px; background: var(--fond-doux); }
+      .p-voir { font-size: 9pt; color: var(--encre-3); padding-left: 48mm; margin-top: 6px; }
+      .p-voir span + span::before { content: " · "; }
+      .p-raccourcis { columns: 2; column-gap: 12mm; margin-top: 8px; }
+      .p-raccourcis .groupe { break-inside: avoid; margin-bottom: 14px; }
+      .p-raccourcis h3 { font-size: 9pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 4px; }
+      .p-raccourcis .l { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--filet); font-size: 9.6pt; }
       .retour-ecran { position: fixed; right: 18px; top: 14px; }
       @media print {
         .retour-ecran { display: none; }
-        .document { padding: 0; }
-        @page { margin: 18mm 16mm; }
+        body.impression .document { padding: 0; }
       }
     </style>
   </head>
@@ -241,14 +281,22 @@
           return bloc;
         };
 
+        // Les nouveautés viennent du journal des versions de GitHub (src/nouveautes.rs), comme la
+        // page Nouveautés : la version installée et son titre, jamais une liste écrite à la main.
+        let nouv = null;
+        let nouvDemandees = false;
         const blocNouveautes = () => {
-          const n = (N.nouveautes || [])[0];
-          if (!n) return null;
+          if (!nouv || !nouv.installee) return null;
+          const v = (nouv.versions || []).find((x) => x.version === nouv.installee);
           const b = elem("div", "nouveautes");
-          b.appendChild(elem("b", "", `Nouveautés de la ${n.version}`));
-          const ul = elem("ul");
-          for (const l of n.lignes) ul.appendChild(riche(elem("li"), l));
-          b.appendChild(ul);
+          b.appendChild(elem("b", "", `Trame ${nouv.installee}`));
+          b.appendChild(elem("p", "", v && v.titre ? v.titre : "Ce qui a changé, version par version, est dans la page Nouveautés."));
+          if (nouv.disponible && nouv.disponible !== nouv.installee) {
+            b.appendChild(elem("p", "dispo", `La ${nouv.disponible} est prête à être installée.`));
+          }
+          const voir = elem("button", "", "Voir les nouveautés");
+          voir.onclick = () => ipc({ m: "nouveautesVoir" });
+          b.appendChild(voir);
           return b;
         };
 
@@ -365,6 +413,19 @@
           else location.hash = id;
         };
 
+        // La notice imprimée (le PDF livré) : page de garde avec sommaire, puis les chapitres à la
+        // suite, chaque étape avec son titre dans la marge. Rien qui périme : les nouveautés
+        // restent dans la page Nouveautés de Trame.
+        const decouper = (titre) => {
+          const i = titre.indexOf(" : ");
+          return i < 0 ? [titre, ""] : [titre.slice(0, i), titre.slice(i + 3)];
+        };
+        const ligne = (gauche, droite, classe) => {
+          const l = elem("div", classe ? `p-ligne ${classe}` : "p-ligne");
+          l.appendChild(gauche);
+          l.appendChild(droite);
+          return l;
+        };
         const rendreDocument = () => {
           const d = $("document");
           d.textContent = "";
@@ -374,17 +435,67 @@
           const v = version();
           const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
           couv.appendChild(elem("div", "version", v ? `Version ${v} · ${date}` : date));
-          const table = elem("ol", "table");
-          for (const c of N.chapitres) table.appendChild(elem("li", "", c.titre.split(" : ")[0]));
-          couv.appendChild(table);
-          const n = blocNouveautes();
-          if (n) couv.appendChild(n);
+          couv.appendChild(elem("p", "intro", "Le navigateur qui range tes onglets en fils et les endort quand tu ne t'en sers plus. Chaque chapitre dit ce que ça fait, comment le lancer, et ce qui est bon à savoir."));
+          couv.appendChild(elem("div", "p-titre", "Sommaire"));
+          const som = elem("ol", "p-sommaire");
+          N.chapitres.forEach((c, i) => {
+            const [t, s] = decouper(c.titre);
+            const li = elem("li");
+            li.appendChild(elem("span", "n", String(i + 1)));
+            const tt = li.appendChild(elem("span", "t", t));
+            if (s) tt.appendChild(elem("span", "s", ` — ${s}`));
+            som.appendChild(li);
+          });
+          couv.appendChild(som);
+          const prat = elem("div", "pratique");
+          prat.appendChild(riche(elem("div"), "Dans Trame, cette notice s'ouvre avec F1, sur la fiche de ce que tu regardes."));
+          const nv = prat.appendChild(elem("div"));
+          nv.appendChild(elem("b", "", "Les nouveautés"));
+          nv.appendChild(document.createTextNode(" de chaque version : menu ⋯ → Nouveautés."));
+          couv.appendChild(prat);
           d.appendChild(couv);
-          for (const c of N.chapitres) {
-            const f = elem("section", "fiche");
-            rendreFiche(c, f);
+
+          N.chapitres.forEach((c, i) => {
+            const [titre, sous] = decouper(c.titre);
+            // Les deux chapitres longs (code, tableau des raccourcis) commencent sur une page neuve.
+            const f = elem("section", c.code || c.id === "raccourcis" ? "fiche saut" : "fiche");
+            const tete = f.appendChild(elem("div", "p-tete"));
+            tete.appendChild(elem("div", "num", `Chapitre ${i + 1}`));
+            const h = tete.appendChild(elem("div"));
+            h.appendChild(elem("h2", "", titre));
+            if (sous) h.appendChild(elem("div", "sous", sous));
+            tete.appendChild(riche(elem("p", "p-chapeau"), c.chapeau));
+            for (const e of c.etapes || []) f.appendChild(ligne(riche(elem("b"), e.titre), riche(elem("span"), e.texte)));
+            for (const k of c.code || []) f.appendChild(ligne(elem("b", "", k.titre), elem("pre", "p-code", k.texte)));
+            if (c.id === "raccourcis") {
+              const groupes = new Map();
+              for (const r of N.raccourcis || []) {
+                if (!groupes.has(r.groupe)) groupes.set(r.groupe, []);
+                groupes.get(r.groupe).push(r);
+              }
+              const bloc = f.appendChild(elem("div", "p-raccourcis"));
+              for (const [nom, lignes] of groupes) {
+                const g = bloc.appendChild(elem("div", "groupe"));
+                g.appendChild(elem("h3", "", nom));
+                for (const r of lignes) {
+                  const l = g.appendChild(elem("div", "l"));
+                  l.appendChild(elem("span", "", r.effet));
+                  l.appendChild(elem("kbd", "", r.touche));
+                }
+              }
+            }
+            if (c.conseils && c.conseils.length) {
+              const ul = elem("ul");
+              for (const t of c.conseils) ul.appendChild(riche(elem("li"), t));
+              f.appendChild(ligne(elem("b", "", "Bon à savoir"), ul, "bon"));
+            }
+            const voir = (c.voir || []).map((id) => N.chapitres.findIndex((x) => x.id === id)).filter((k) => k >= 0);
+            if (voir.length && c.id !== "raccourcis") {
+              const va = f.appendChild(elem("div", "p-voir", "Voir aussi : "));
+              for (const k of voir) va.appendChild(elem("span", "", `${k + 1}. ${decouper(N.chapitres[k].titre)[0]}`));
+            }
             d.appendChild(f);
-          }
+          });
           if (!params.has("pdf")) {
             const r = elem("button", "retour-ecran", "Revenir à la notice");
             r.onclick = () => { location.href = "aide.html"; };
@@ -405,6 +516,19 @@
             $("version").textContent = s.version ? `Version ${s.version}` : "";
             rendreAstuces();
             if (impression) rendreDocument();
+            // Une fois, quand Trame sait la page prête : les nouveautés du bloc de « Premiers pas ».
+            else if (!nouvDemandees) {
+              nouvDemandees = true;
+              ipc({ m: "nouveautes" });
+            }
+          },
+          nouveautes(d) {
+            nouv = d;
+            if (!impression && courant === "premiers-pas") {
+              const haut = $("main").scrollTop;
+              rendreFiche(chapitre(courant), $("fiche"));
+              $("main").scrollTop = haut;
+            }
           },
           budget() {}, resultats() {}, toast() {}, focusCouture() {},
         };
