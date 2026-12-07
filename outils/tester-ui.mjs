@@ -3615,7 +3615,7 @@ async function suite() {
     }
     // Le coeur, ses outils (favoris, rendez-vous, cote a cote, guets : `src/app/outils.rs`) et
     // la barre de la fenetre (`src/app/fenetre.rs`).
-    const app = ["app.rs", path.join("app", "outils.rs"), path.join("app", "fenetre.rs"), path.join("app", "aide.rs"), path.join("app", "depannage.rs")]
+    const app = ["app.rs", path.join("app", "outils.rs"), path.join("app", "fenetre.rs"), path.join("app", "aide.rs"), path.join("app", "depannage.rs"), path.join("app", "nouveautes.rs")]
       .map((f) => fs.readFileSync(path.join(RACINE, "src", f), "utf8"))
       .join("\n");
     const traites = new Set();
@@ -3679,6 +3679,24 @@ async function suite() {
     const p = await page("aide.html", { query: "?impression&pdf&version=0.4.62" });
     egal(await p.$$eval(".document .fiche", (n) => n.length), lireNotice().chapitres.length, "une section par fiche");
     verifier((await p.$eval(".couverture .version", (n) => n.textContent)).startsWith("Version 0.4.62"), "version sur la couverture");
+    egal(await p.$$eval(".p-sommaire li", (n) => n.length), lireNotice().chapitres.length, "un chapitre par ligne du sommaire");
+    egal(await p.$$eval(".document .nouveautes", (n) => n.length), 0, "aucun encart de nouveautes dans le PDF");
+    await p.close();
+  });
+
+  await cas("aide : le bloc Nouveautes de la Notice vient du journal de GitHub, jamais d'une liste ecrite a la main", async () => {
+    // 2026-12-07 : la Notice annoncait encore « Nouveautés de la 0.4.66 » en 0.4.117.
+    egal(lireNotice().nouveautes, undefined, "plus de liste de nouveautes dans notice.js");
+    const p = await page("aide.html", { query: "#premiers-pas" });
+    await pousser(p, { ...etatDeBase(), version: "0.4.117" });
+    verifier((await messages(p)).some((m) => m.m === "nouveautes"), "la Notice demande les nouveautes");
+    egal(await p.$$eval(".nouveautes", (n) => n.length), 0, "rien avant la reponse de Trame");
+    await p.evaluate(() => window.trame.nouveautes({ installee: "0.4.117", disponible: null, versions: [{ version: "0.4.117", titre: "Le journal tiré de GitHub" }] }));
+    const texte = await p.$eval(".nouveautes", (n) => n.textContent);
+    verifier(texte.includes("Trame 0.4.117") && texte.includes("Le journal tiré de GitHub"), `bloc : ${texte}`);
+    await vider(p);
+    await p.click(".nouveautes button");
+    egal(await messages(p), [{ m: "nouveautesVoir" }], "le bouton ouvre la page Nouveautes");
     await p.close();
   });
 

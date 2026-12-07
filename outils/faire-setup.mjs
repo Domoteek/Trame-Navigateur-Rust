@@ -265,7 +265,7 @@ function main() {
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
   fs.copyFileSync(EXE, path.join(DIST, "trame.exe"));
-  // La notice PDF (ui/aide.html?impression, imprimee par Edge) : embarquee dans {app}\ui.
+  // La notice PDF (ui/aide.html?impression, imprimee par Chrome ou Edge) : embarquee dans {app}\ui.
   try {
     const notice = faireNotice(path.join(DIST, "notice.pdf"));
     dire(`   notice : ${path.basename(notice)} (${tailleLisible(fs.statSync(notice).size)})`);

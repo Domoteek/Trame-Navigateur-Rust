@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Notice PDF de Trame — maquette</title>
+<!--
+  Maquette de la notice PDF (2026-12-07). Trois variantes du même texte, tiré tel quel de
+  ui/notice.js : `notice-pdf.html?v=1`, `?v=2`, `?v=3`. Imprimées par Chrome en
+  notice-pdf-1.pdf, -2.pdf, -3.pdf pour que Clément les compare dans son lecteur de PDF.
+  Plus d'encart « Nouveautés » : elles vivent dans la page Nouveautés de Trame (tirée de GitHub).
+  CHOIX DE CLÉMENT (2026-12-07) : la variante 2, « manuel à marge », reportée dans
+  ui/aide.html?impression (le PDF fabriqué par outils/faire-notice.mjs).
+-->
+<style>
+  @font-face { font-family: "Plex"; font-weight: 400; src: url("../../ui/polices/ibm-plex-sans-400.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 500; src: url("../../ui/polices/ibm-plex-sans-500.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 600; src: url("../../ui/polices/ibm-plex-sans-600.woff2") format("woff2"); }
+  @font-face { font-family: "Plex"; font-weight: 700; src: url("../../ui/polices/ibm-plex-sans-700.woff2") format("woff2"); }
+
+  :root {
+    --encre: #1c2230; --encre-2: #4a5468; --encre-3: #7d8698;
+    --filet: #e3e7ee; --fond-doux: #f5f7fa; --accent: #2f6fde; --accent-doux: #e9f0fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Plex", "Segoe UI", sans-serif; font-size: 10.5pt; line-height: 1.6; color: var(--encre);
+    font-variant-numeric: tabular-nums lining-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1, h2, h3, p, ol, ul { margin: 0; }
+  kbd {
+    font: 500 8.8pt/1 "Plex", sans-serif; color: var(--encre); white-space: nowrap;
+    border: 1px solid #cfd5df; border-bottom-width: 1.6px; border-radius: 4px; padding: 1.5px 5px; background: #fff;
+  }
+  pre { font: 8.8pt/1.5 "Lucida Console", "Courier New", monospace; white-space: pre-wrap; margin: 0; }
+
+  @page { size: A4; margin: 20mm 20mm 18mm; }
+  @page {
+    @bottom-left { content: "Trame · Notice"; font: 8pt "Plex", sans-serif; color: #9aa2b1; }
+    @bottom-right { content: counter(page); font: 500 8pt "Plex", sans-serif; color: #9aa2b1; }
+  }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+
+  /* ============================================================ commun : page de garde */
+  .garde .marque { font-size: 9pt; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--encre-3); }
+  .garde h1 { font-size: 40pt; font-weight: 600; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0 6px; }
+  .garde .version { color: var(--encre-3); font-size: 10pt; }
+  .garde .intro { font-size: 12pt; line-height: 1.55; color: var(--encre-2); max-width: 135mm; margin: 22px 0 28px; }
+  .garde .pratique { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; font-size: 9.5pt; color: var(--encre-2); }
+  .garde .pratique b { color: var(--encre); font-weight: 600; }
+  .sommaire-titre { font-size: 9pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 8px; }
+  .sommaire { list-style: none; padding: 0; }
+  .sommaire li { display: grid; grid-template-columns: 9mm 1fr; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--filet); }
+  .sommaire .n { color: var(--accent); font-weight: 600; font-size: 10pt; }
+  .sommaire .t { font-weight: 500; }
+  .sommaire .s { color: var(--encre-3); font-weight: 400; }
+
+  .chapitre .sur { color: var(--encre-3); font-weight: 400; }
+  .voir-aussi { font-size: 9pt; color: var(--encre-3); margin-top: 14px; }
+  .voir-aussi span + span::before { content: " · "; }
+  .code { border: 1px solid var(--filet); border-radius: 6px; overflow: hidden; break-inside: avoid; margin-top: 10px; }
+  .code .tete { font-size: 9pt; font-weight: 600; padding: 5px 10px; background: var(--fond-doux); border-bottom: 1px solid var(--filet); }
+  .code pre { padding: 8px 10px; }
+  .raccourcis { columns: 2; column-gap: 12mm; }
+  .raccourcis .groupe { break-inside: avoid; margin-bottom: 14px; }
+  .raccourcis h3 { font-size: 9pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 4px; }
+  .raccourcis .l { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--filet); font-size: 9.6pt; }
+
+  /* ============================================================ 1 · Classique aérée */
+  .v1 .garde { break-after: page; }
+  .v1 .chapitre { break-before: page; max-width: 150mm; }
+  .v1 .chapitre .num { font-size: 30pt; font-weight: 600; color: var(--accent); line-height: 1; }
+  .v1 .chapitre h2 { font-size: 21pt; font-weight: 600; letter-spacing: -.012em; line-height: 1.2; margin: 6px 0 0; }
+  .v1 .chapitre .sous { font-size: 12pt; color: var(--encre-3); margin-top: 2px; }
+  .v1 .chapeau { font-size: 11.5pt; color: var(--encre-2); margin: 14px 0 22px; line-height: 1.6; }
+  .v1 .etapes { list-style: none; padding: 0; counter-reset: e; }
+  .v1 .etapes li { counter-increment: e; position: relative; padding-left: 9mm; margin-bottom: 14px; break-inside: avoid; }
+  .v1 .etapes li::before { content: counter(e); position: absolute; left: 0; top: 0; font-weight: 600; color: var(--accent); }
+  .v1 .etapes b { display: block; font-weight: 600; }
+  .v1 .etapes span { color: var(--encre-2); }
+  .v1 .bon { margin-top: 22px; break-inside: avoid; }
+  .v1 .bon h3, .v1 .codes h3 { font-size: 9pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 6px; }
+  .v1 .bon ul { padding-left: 0; list-style: none; }
+  .v1 .bon li { position: relative; padding: 5px 0 5px 9mm; color: var(--encre-2); border-top: 1px solid var(--filet); }
+  .v1 .bon li::before { content: ""; position: absolute; left: 1mm; top: 12px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .v1 .codes { margin-top: 22px; }
+  .v1 .raccourcis { margin-top: 18px; }
+
+  /* ============================================================ 2 · Manuel à marge */
+  .v2 .garde { break-after: page; }
+  .v2 .chapitre { padding-top: 10mm; margin-top: 4mm; border-top: 2px solid var(--encre); }
+  .v2 .garde + .chapitre { border-top: 0; padding-top: 0; margin-top: 0; }
+  .v2 .chapitre.saut { break-before: page; border-top: 0; padding-top: 0; margin-top: 0; }
+  .v2 .tete-chap { display: grid; grid-template-columns: 40mm 1fr; gap: 0 8mm; break-after: avoid; }
+  .v2 .tete-chap .num { font-size: 9pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); padding-top: 6px; }
+  .v2 .tete-chap h2 { font-size: 18pt; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .v2 .tete-chap .sous { color: var(--encre-3); font-size: 11pt; }
+  .v2 .chapeau { grid-column: 2; font-size: 11pt; color: var(--encre-2); margin: 8px 0 14px; }
+  .v2 .ligne { display: grid; grid-template-columns: 40mm 1fr; gap: 0 8mm; padding: 9px 0; border-top: 1px solid var(--filet); break-inside: avoid; }
+  .v2 .ligne > b { font-weight: 600; font-size: 10pt; line-height: 1.45; }
+  .v2 .ligne > span { color: var(--encre-2); }
+  .v2 .ligne.bon { break-inside: auto; }
+  .v2 .ligne.bon > b { color: var(--encre-3); font-weight: 500; }
+  .v2 .ligne ul { padding-left: 1.1em; color: var(--encre-2); }
+  .v2 .ligne ul li + li { margin-top: 4px; }
+  .v2 .ligne .code:first-child { margin-top: 0; }
+  .v2 .voir-aussi { padding-left: 48mm; margin-top: 6px; }
+  .v2 .raccourcis { margin-top: 8px; }
+
+  /* ============================================================ 3 · Fiches pratiques */
+  .v3 .garde { break-after: page; }
+  .v3 .chapitre { break-before: page; }
+  .v3 .bandeau { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 10px; background: var(--accent-doux); }
+  .v3 .bandeau .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; font-size: 13pt; display: grid; place-items: center; }
+  .v3 .bandeau h2 { font-size: 17pt; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .v3 .bandeau .sous { color: var(--encre-2); font-size: 10.5pt; }
+  .v3 .chapeau { font-size: 11pt; color: var(--encre-2); margin: 16px 2px 18px; }
+  .v3 .etapes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .v3 .etape { border: 1px solid var(--filet); border-radius: 8px; padding: 11px 13px; break-inside: avoid; }
+  .v3 .etape .p { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--fond-doux); color: var(--accent); font-size: 8.5pt; font-weight: 600; margin-right: 6px; }
+  .v3 .etape b { font-weight: 600; }
+  .v3 .etape span { display: block; color: var(--encre-2); margin-top: 4px; font-size: 10pt; }
+  .v3 .bon { margin-top: 18px; padding: 12px 16px; background: var(--fond-doux); border-radius: 8px; break-inside: avoid; }
+  .v3 .bon h3, .v3 .codes h3 { font-size: 10pt; font-weight: 600; margin-bottom: 4px; }
+  .v3 .bon ul { list-style: none; padding: 0; }
+  .v3 .bon li { position: relative; padding: 3px 0 3px 18px; color: var(--encre-2); }
+  .v3 .bon li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 600; }
+  .v3 .codes { margin-top: 18px; }
+  .v3 .raccourcis { margin-top: 16px; }
+  .v3 .sommaire li { grid-template-columns: 11mm 1fr; }
+  .v3 .sommaire .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-doux); font-size: 8.5pt; }
+
+  @media screen {
+    body { background: #8a919e; padding: 24px 0; }
+    #doc { width: 210mm; margin: 0 auto; background: #fff; padding: 20mm; box-shadow: 0 6px 30px rgba(0,0,0,.25); }
+  }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script src="../../ui/notice.js"></script>
+<script>
+(() => {
+  const N = window.NOTICE;
+  const params = new URLSearchParams(location.search);
+  const v = params.get("v") || "1";
+  document.body.className = "v" + v;
+  const version = params.get("version") || "0.4.117";
+  const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+  const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; };
+  const TOUCHES = /((?:Ctrl|Maj|Alt|F\d{1,2}|Échap|Entrée|Espace|Tab)(?:\s?\+\s?(?:Ctrl|Maj|Alt|F\d{1,2}|Entrée|Espace|Tab|clic|\d…\d|[A-Z0-9,\/](?![a-zà-ÿ])))*)/g;
+  const riche = (p, t) => {
+    let d = 0;
+    for (const m of t.matchAll(TOUCHES)) {
+      if (m.index > d) p.append(t.slice(d, m.index));
+      p.append(el("kbd", "", m[0]));
+      d = m.index + m[0].length;
+    }
+    if (d < t.length) p.append(t.slice(d));
+    return p;
+  };
+  const decouper = (titre) => { const i = titre.indexOf(" : "); return i < 0 ? [titre, ""] : [titre.slice(0, i), titre.slice(i + 3)]; };
+  const court = (c) => decouper(c.titre)[0];
+
+  const doc = document.getElementById("doc");
+
+  // ---------- page de garde : titre, sommaire, où trouver le reste (rien qui périme)
+  const garde = el("section", "garde");
+  garde.append(el("div", "marque", "Notice d'utilisation"), el("h1", "", "Trame"), el("div", "version", `Version ${version} · ${date}`));
+  garde.append(el("p", "intro", "Le navigateur qui range tes onglets en fils et les endort quand tu ne t'en sers plus. Chaque chapitre dit ce que ça fait, comment le lancer, et ce qui est bon à savoir."));
+  garde.append(el("div", "sommaire-titre", "Sommaire"));
+  const som = el("ol", "sommaire");
+  N.chapitres.forEach((c, i) => {
+    const li = el("li");
+    const [t, s] = decouper(c.titre);
+    const tt = el("span", "t", t);
+    if (s && v !== "1") tt.append(el("span", "s", ` — ${s}`));
+    li.append(el("span", "n", String(i + 1)), tt);
+    som.append(li);
+  });
+  garde.append(som);
+  const prat = el("div", "pratique");
+  prat.append(riche(el("div"), "Dans Trame, cette notice s'ouvre avec F1, sur la fiche de ce que tu regardes."));
+  const nv = el("div"); nv.append(el("b", "", "Les nouveautés"), " de chaque version : menu ⋯ → Nouveautés.");
+  prat.append(nv);
+  garde.append(prat);
+  doc.append(garde);
+
+  // ---------- chapitres
+  const blocCodes = (c, titre) => {
+    const g = el("div", "codes");
+    if (titre) g.append(el("h3", "", "Les fichiers"));
+    for (const k of c.code) { const b = el("div", "code"); b.append(el("div", "tete", k.titre), el("pre", "", k.texte)); g.append(b); }
+    return g;
+  };
+  const blocRaccourcis = () => {
+    const g = new Map();
+    for (const r of N.raccourcis) { if (!g.has(r.groupe)) g.set(r.groupe, []); g.get(r.groupe).push(r); }
+    const b = el("div", "raccourcis");
+    for (const [nom, lignes] of g) {
+      const col = el("div", "groupe");
+      col.append(el("h3", "", nom));
+      for (const r of lignes) { const l = el("div", "l"); l.append(el("span", "", r.effet), el("kbd", "", r.touche)); col.append(l); }
+      b.append(col);
+    }
+    return b;
+  };
+  const voirAussi = (c) => {
+    if (!c.voir || !c.voir.length) return null;
+    const d = el("div", "voir-aussi", "Voir aussi : ");
+    for (const id of c.voir) {
+      const i = N.chapitres.findIndex((x) => x.id === id);
+      if (i >= 0) d.append(el("span", "", `${i + 1}. ${court(N.chapitres[i])}`));
+    }
+    return d;
+  };
+
+  N.chapitres.forEach((c, i) => {
+    const [titre, sous] = decouper(c.titre);
+    const s = el("section", "chapitre");
+    if (v === "1") {
+      s.append(el("div", "num", String(i + 1)), el("h2", "", titre));
+      if (sous) s.append(el("div", "sous", sous));
+      s.append(riche(el("p", "chapeau"), c.chapeau));
+      if (c.etapes.length) {
+        const ol = el("ol", "etapes");
+        for (const e of c.etapes) { const li = el("li"); li.append(riche(el("b"), e.titre), riche(el("span"), e.texte)); ol.append(li); }
+        s.append(ol);
+      }
+      if (c.code && c.code.length) s.append(blocCodes(c, true));
+      if (c.id === "raccourcis") s.append(blocRaccourcis());
+      if (c.conseils.length) {
+        const b = el("div", "bon"); b.append(el("h3", "", "Bon à savoir"));
+        const ul = el("ul"); for (const t of c.conseils) ul.append(riche(el("li"), t)); b.append(ul); s.append(b);
+      }
+    } else if (v === "2") {
+      if (["creer-extension", "raccourcis"].includes(c.id)) s.classList.add("saut");
+      const t = el("div", "tete-chap");
+      const h = el("div"); h.append(el("h2", "", titre)); if (sous) h.append(el("div", "sous", sous));
+      t.append(el("div", "num", `Chapitre ${i + 1}`), h, riche(el("p", "chapeau"), c.chapeau));
+      s.append(t);
+      for (const e of c.etapes) { const l = el("div", "ligne"); l.append(riche(el("b"), e.titre), riche(el("span"), e.texte)); s.append(l); }
+      if (c.code && c.code.length) for (const k of c.code) {
+        const l = el("div", "ligne"); const b = el("div", "code"); b.append(el("pre", "", k.texte));
+        l.append(el("b", "", k.titre), b); s.append(l);
+      }
+      if (c.id === "raccourcis") s.append(blocRaccourcis());
+      if (c.conseils.length) {
+        const l = el("div", "ligne bon"); l.append(el("b", "", "Bon à savoir"));
+        const ul = el("ul"); for (const t2 of c.conseils) ul.append(riche(el("li"), t2)); l.append(ul); s.append(l);
+      }
+    } else {
+      const b = el("div", "bandeau");
+      const h = el("div"); h.append(el("h2", "", titre)); if (sous) h.append(el("div", "sous", sous));
+      b.append(el("div", "num", String(i + 1)), h); s.append(b);
+      s.append(riche(el("p", "chapeau"), c.chapeau));
+      if (c.etapes.length) {
+        const g = el("div", "etapes");
+        c.etapes.forEach((e, k) => { const d = el("div", "etape"); d.append(el("span", "p", String(k + 1)), riche(el("b"), e.titre), riche(el("span"), e.texte)); g.append(d); });
+        s.append(g);
+      }
+      if (c.code && c.code.length) s.append(blocCodes(c, true));
+      if (c.id === "raccourcis") s.append(blocRaccourcis());
+      if (c.conseils.length) {
+        const bo = el("div", "bon"); bo.append(el("h3", "", "Bon à savoir"));
+        const ul = el("ul"); for (const t of c.conseils) ul.append(riche(el("li"), t)); bo.append(ul); s.append(bo);
+      }
+    }
+    const va = c.id !== "raccourcis" && voirAussi(c);
+    if (va) s.append(va);
+    doc.append(s);
+  });
+  document.title = `Notice de Trame ${version} — variante ${v}`;
+})();
+</script>
+</body>
+</html>
