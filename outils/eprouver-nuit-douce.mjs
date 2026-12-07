@@ -16,6 +16,10 @@
  *   - boutique         : imite Amazon (2026-12-07) : photo à fond blanc et carte ENTIÈRE en
  *                        `mix-blend-mode: multiply` sur une tuile gris clair, étiquette rouge à
  *                        texte blanc dans la carte, titre au `!important` plus spécifique ;
+ *   - choix            : (2026-12-07) le sélecteur du zappeur avec Nuit douce, sur une grande
+ *                        page dont html change de classe à chaque mouvement de souris (comme
+ *                        Amazon) : Nuit douce ne retraite pas la page pendant le choix, ne touche
+ *                        pas aux éléments du sélecteur, et le menu s'ouvre puis se ferme ;
  *   - sombre           : page déjà sombre par body -> Nuit douce se retire ;
  *   - sombre-conteneur : page sombre par un conteneur (body transparent) -> se retire aussi ;
  *   - le vrai Wikipédia (réseau), si joignable.
@@ -84,6 +88,18 @@ const PAGES = {
     <div class="tuile" data-origine="clair"><img id="photo" alt="" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="200" height="120" fill="white"/><circle cx="100" cy="60" r="40" fill="%23e0a030"/></svg>')}"><div>Aspirateur balai</div></div>
     <div class="carte" id="carte" data-origine="clair"><div>Souris sans fil</div><span class="etiquette">Prix plus bas 30j</span></div>
   </body></html>`,
+  choix: `<!doctype html><html><head><title>choix</title><style>
+    body { margin: 0; background: #fff; color: #222; font: 14px sans-serif }
+    .carte { background: #f7f8f8; display: inline-block; width: 90px; height: 40px; margin: 2px; padding: 4px }
+  </style></head><body>
+    <h1>Une grande page</h1><div id="grille"></div>
+    <script>
+      const g = document.getElementById("grille");
+      for (let i = 0; i < 3000; i++) { const d = document.createElement("div"); d.className = "carte"; d.textContent = "article " + i; g.appendChild(d); }
+      // Comme Amazon : une classe de html change au survol.
+      let bascule = false;
+      addEventListener("mousemove", () => { bascule = !bascule; document.documentElement.classList.toggle("survol", bascule); });
+    </script></body></html>`,
   "sombre-conteneur": `<!doctype html><title>sombre-conteneur</title><body style="margin:0">
     <div style="min-height:100vh;background:#1a1a18;color:#f2f0ea"><h1>Sombre par un conteneur</h1><p>Rien à faire.</p></div></body>`,
 };
@@ -199,6 +215,44 @@ try {
   ok(m.feuille, "Nuit douce s'applique");
   ok(m.illisibles.length === 0, `tout le texte est lisible (${m.textes} éléments) ${m.illisibles.join(" | ")}`);
   ok(m.melangesSurSombre.length === 0, `aucun élément en multiply sur un fond sombre ${m.melangesSurSombre.join(" ")}`);
+
+  // Le sélecteur du zappeur, Nuit douce allumée, sur une grande page agitée au survol.
+  await aller(`${ICI}/choix`);
+  await pause(3500);
+  {
+    const c = (await cibles(PORT_CDP)).find((t) => t.type === "page" && t.url.endsWith("/choix"));
+    const p = await connecter(c.webSocketDebuggerUrl);
+    await p.envoyer("Runtime.enable");
+    // Compte les retouches de Nuit douce (attributs data-nuit-douce-*) pendant le choix.
+    await p.evaluer(`(() => { window.__retouches = 0; new MutationObserver((l) => { for (const m of l) if (m.attributeName && m.attributeName.startsWith("data-nuit-douce")) window.__retouches++; })
+      .observe(document.documentElement, { attributes: true, subtree: true }); return true; })()`);
+    await barre.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapChoisir" })); true`);
+    await pause(800);
+    for (let i = 0; i < 40; i++) {
+      await p.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: 60 + (i * 23) % 700, y: 120 + (i % 5) * 30 });
+      await pause(40);
+    }
+    // Un élément ajouté pendant le choix : il sera traité à la fin.
+    await p.evaluer(`(() => { const d = document.createElement("div"); d.className = "carte"; d.id = "tardive"; d.textContent = "ajoutée pendant le choix"; document.getElementById("grille").prepend(d); return true; })()`);
+    await pause(600);
+    const pendant = await p.evaluer(`window.__retouches`);
+    for (const type of ["mousePressed", "mouseReleased"]) await p.envoyer("Input.dispatchMouseEvent", { type, x: 120, y: 140, button: "left", clickCount: 1 });
+    await pause(800);
+    const menu = await p.evaluer(`(() => { const m = [...document.querySelectorAll("[data-trame-ui]")].find((x) => x.querySelector("button")); if (!m) return null;
+      const b = m.querySelector("button"); return { boutons: [...m.querySelectorAll("button")].map((x) => x.textContent), couleur: getComputedStyle(b).color, fond: getComputedStyle(m).backgroundColor,
+      retouches: [...document.querySelectorAll("[data-trame-ui], [data-trame-ui] *")].filter((e) => [...e.attributes].some((a) => a.name.startsWith("data-nuit-douce"))).length }; })()`);
+    console.log("\nchoix (sélecteur du zappeur, Nuit douce allumée)\n   retouches pendant le choix :", pendant, " menu :", JSON.stringify(menu));
+    ok(pendant < 50, `Nuit douce ne retraite pas la page pendant le choix (${pendant} retouches)`);
+    ok(!!menu && menu.boutons.some((t) => /Masquer/.test(t)), "le clic ouvre le menu du sélecteur");
+    ok(!!menu && menu.retouches === 0, "Nuit douce ne touche pas aux éléments du sélecteur");
+    // « Annuler » : fin du choix, la page reprend.
+    await p.evaluer(`(() => { const b = [...document.querySelectorAll("[data-trame-ui] button")].find((x) => x.textContent === "Annuler"); b && b.click(); return true; })()`);
+    await pause(900);
+    const apres = await p.evaluer(`({ fini: !document.documentElement.hasAttribute("data-trame-choix") && !document.querySelector("[data-trame-ui]"), tardive: document.getElementById("tardive").getAttribute("data-nuit-douce-fond") })`);
+    ok(apres.fini, "« Annuler » termine le choix");
+    ok(apres.tardive === "carte", `l'élément ajouté pendant le choix est traité ensuite (${apres.tardive})`);
+    p.fermer();
+  }
 
   await aller(`${ICI}/wiki`);
   m = await mesurer("/wiki");

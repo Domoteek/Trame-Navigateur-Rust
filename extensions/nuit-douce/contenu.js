@@ -157,7 +157,11 @@
 
   function traiter(racine) {
     if (!actif || !racine || racine.nodeType !== 1) return;
-    const elements = [racine, ...racine.querySelectorAll("*")].filter((el) => !IGNORES.has(el.tagName.toUpperCase()));
+    // Les elements de Trame (selecteur du zappeur, propositions, cartes) ne sont jamais retouches.
+    if (racine.closest && racine.closest("[data-trame-ui]")) return;
+    const elements = [racine, ...racine.querySelectorAll("*")].filter(
+      (el) => !IGNORES.has(el.tagName.toUpperCase()) && !el.hasAttribute("data-trame-ui") && !(el.id && el.id.startsWith("trame-")) && !el.closest("[data-trame-ui]")
+    );
     // Ecriture : on repart de zero (le site a pu changer ses fonds depuis le dernier passage).
     for (const el of elements) effacer(el);
     // Lecture : les fonds clairs peints par le site, les bordures claires, les degrades clairs
@@ -258,6 +262,8 @@
   new MutationObserver((mutations) => {
     for (const m of mutations) {
       if (m.type === "attributes") {
+        // Fin (ou debut) du choix d'un element : le lot mis de cote repart au prochain passage.
+        if (m.attributeName === "data-trame-choix") continue;
         if (m.target === document.documentElement || m.target === document.body) racineChangee = true;
         else enAttente.add(m.target);
       } else for (const n of m.addedNodes) if (n.nodeType === 1) enAttente.add(n);
@@ -269,18 +275,24 @@
         enAttente = new Set();
         if (racineChangee) {
           racineChangee = false;
-          // Le site a peut-etre change de theme : on re-mesure, puis on reprend tout.
-          const etait = actif;
+          // Le site a peut-etre change de theme : on re-mesure. Toute la page n'est reprise que si
+          // elle bascule vraiment (sombre -> claire, dans `ajuster`). Avant, chaque changement de
+          // classe de html/body retraitait TOUTE la page : Amazon en fait au survol, et la page
+          // (et le selecteur du zappeur) ne repondait plus (2026-12-07).
           ajuster();
-          if (actif && etait) traiter(document.body);
-          return;
+          if (!actif) return;
         }
         if (!actif) return;
+        // Pendant le choix d'un element (zappeur), rien : on reprendra le lot a la fin du choix.
+        if (document.documentElement.hasAttribute("data-trame-choix")) {
+          lot.forEach((n) => enAttente.add(n));
+          return;
+        }
         // Un parent et son enfant dans le meme lot : le parent suffit.
         lot.filter((n) => !lot.some((p) => p !== n && p.contains(n))).forEach((n) => traiter(n));
       }, 200);
     }
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-trame-choix"] });
 
   // Une application qui dessine son fond apres coup : on re-mesure une fois chargee.
   const remesurer = () => setTimeout(ajuster, 800);

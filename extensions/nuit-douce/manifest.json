@@ -1,6 +1,6 @@
 {
   "name": "Nuit douce",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Adoucit les pages claires pour lire le soir. Ne touche pas à la mise en page du site : fond, texte et liens seulement (les fonds clairs que le site peint lui-même compris), et ne s'applique jamais à une page déjà sombre.",
   "author": "Trame",
   "matches": ["*://*/*"],

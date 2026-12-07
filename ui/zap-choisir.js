@@ -23,6 +23,11 @@
   semblablesHalo.style.cssText = `position:fixed;inset:0;z-index:${Z - 1};pointer-events:none`;
   const etiquette = document.createElement("div");
   etiquette.style.cssText = `position:fixed;z-index:${Z};pointer-events:none;max-width:460px;padding:6px 9px;border-radius:7px;background:${T.surface};color:${T.clair};font:12px/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);border:1px solid rgba(${T.rgb},.35)`;
+  // Marques pour les extensions qui retouchent les pages (Nuit douce) : ces elements sont ceux de
+  // Trame, et pendant le choix la page ne doit pas etre retraitee a chaque mouvement de souris
+  // (2026-12-07 : avec Nuit douce sur Amazon, le choix ne repondait plus).
+  for (const n of [halo, semblablesHalo, etiquette]) n.setAttribute("data-trame-ui", "");
+  document.documentElement.setAttribute("data-trame-choix", "");
   racine.appendChild(semblablesHalo);
   racine.appendChild(halo);
   racine.appendChild(etiquette);
@@ -252,6 +257,7 @@
   };
   const afficherMenu = (x, y, options) => {
     menu = document.createElement("div");
+    menu.setAttribute("data-trame-ui", "");
     menu.style.cssText = `position:fixed;z-index:${Z};left:${Math.min(x, innerWidth - 380)}px;top:${Math.min(y, innerHeight - 40 * options.length - 20)}px;min-width:300px;max-width:420px;padding:6px;border-radius:10px;background:${T.surface};border:1px solid rgba(${T.rgb},.4);box-shadow:0 10px 30px rgba(0,0,0,.5);font:13px/1.35 "Segoe UI",system-ui,sans-serif`;
     for (const [texte, action] of options) {
       const b = document.createElement("button");
@@ -314,6 +320,7 @@
     document.removeEventListener("mouseup", bloquer, true);
     document.removeEventListener("keydown", touche, true);
     delete window.__trame_pick_fin;
+    document.documentElement.removeAttribute("data-trame-choix");
   };
   window.__trame_pick_fin = fin;
   document.addEventListener("mousemove", bouge, true);
