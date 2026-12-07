@@ -2233,6 +2233,36 @@ Avec la 0.4.117 installée : 60 001 réécritures, aucun menu. Tout le reste du 
 clair/sombre/bascule, Amazon, Wikipédia) toujours bon. Échap lui-même n'est pas éprouvé au banc
 (Trame caché : le clavier n'y arrive pas).
 
+## 21. 2026-12-07 — Anime-Sama : la pub ne remplace plus l'épisode, encarts masqués
+
+Demande de Clément : « faire un tour du côté d'une vidéo anime-sama.to, tester de long en large,
+tous les lecteurs ». Essai en Trame cachée sur une page d'épisode (Reincarnated as a Sword S2).
+
+- **Lecteurs** : Vidmoly (480p), Uqload (720p), Earnvids (1080p) et VOE lisent. Embed4me et
+  Sendvid sont marqués « HS » par le site lui-même ; le lecteur 4 n'existe qu'à partir de
+  l'épisode 2 (le site masque les lecteurs absents).
+- **Bug trouvé** : au premier clic dans le lecteur VOE, la régie ouvre une pub « popunder »
+  (`window.open` sans taille vers un autre site). Trame refusait la fenêtre puis **chargeait son
+  adresse dans l'onglet** (règle du 2026-11-26 contre les doublons) : la page de l'épisode était
+  remplacée par la pub (`transitionType: typed` dans l'historique : c'était Trame, pas le site).
+  Désormais une fenêtre surgissante vers **un autre site** est bloquée (`surgissante_autre_site`),
+  avec un toast « Fenêtre surgissante bloquée : domaine » et un bouton **Ouvrir à côté**
+  (`toast(message, action)` dans chrome.js, message `surgissanteOuvrir` accepté de la barre et du
+  rail seulement). Même site : rien ne change. Les vrais liens vers un autre site restent décidés
+  au clic (`lienACote`, 0.4.97).
+- **Paquet du zappeur « Anime-Sama sans encarts de pub »** (`anime-sama-sans-pub`, installé une
+  fois comme « YouTube sans Shorts ») : `.ad-container` (bannières des côtés et sous le lecteur),
+  `#pubCollee`, `iframe.pub-btag`, `#ctAnnoncePub`. Le site ne vérifie pas ses encarts
+  (`espion-pub.js` ne fait que noter les onglets ouverts seuls) : tous les lecteurs lisent avec le
+  paquet allumé.
+- Piège d'essai : VOE fige son cadre dès qu'on l'interroge par CDP après un clic ; on le juge
+  donc de l'extérieur (deux captures de la zone du lecteur à 3 s d'écart).
+
+Banc `outils/eprouver-anime-sama.mjs [page d'épisode]` (vrai site : paquet, chaque lecteur des
+épisodes 1 et 2, clic VOE, toast, « Ouvrir à côté ») : tout passe ; avec la 0.4.118 l'onglet
+finissait sur untiedsleepoffattorney.com. `eprouver-liens-a-cote.mjs` et `tester-ui.mjs` (136/136)
+toujours bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

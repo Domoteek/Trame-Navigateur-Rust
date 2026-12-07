@@ -1227,6 +1227,20 @@ input {
   z-index: 40;
 }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+/* Toast avec un bouton (fenetre surgissante bloquee) : cliquable, texte et bouton sur une ligne. */
+.toast.avec-action { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.toast.avec-action.visible { pointer-events: auto; }
+.toast-action {
+  font: inherit;
+  font-weight: 600;
+  color: rgb(var(--accent-rgb));
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 7px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.toast-action:hover { background: rgba(var(--accent-rgb), 0.22); }
 
 /* -------------------------------------------------- rail replie (fenetre etroite) */
 

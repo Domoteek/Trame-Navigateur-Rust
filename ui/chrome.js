@@ -53,13 +53,28 @@ function arrondi(v) {
 /* ------------------------------------------------------------------ toast */
 
 let minuterieToast = null;
-function toast(message) {
+/**
+ * `action` (facultatif) : `{ libelle, m }` — un bouton dans le toast, qui envoie `{ m }` à l'hôte
+ * (« Ouvrir à côté » d'une fenêtre surgissante bloquée). Le toast reste alors plus longtemps.
+ */
+function toast(message, action) {
   const t = document.getElementById("toast");
   if (!t) return;
   t.textContent = message;
+  t.classList.toggle("avec-action", !!action);
+  if (action && action.libelle && action.m) {
+    const b = document.createElement("button");
+    b.className = "toast-action";
+    b.textContent = action.libelle;
+    b.addEventListener("click", () => {
+      ipc({ m: action.m });
+      t.classList.remove("visible");
+    });
+    t.appendChild(b);
+  }
   t.classList.add("visible");
   clearTimeout(minuterieToast);
-  minuterieToast = setTimeout(() => t.classList.remove("visible"), 5200);
+  minuterieToast = setTimeout(() => t.classList.remove("visible"), action ? 9000 : 5200);
 }
 
 /* --------------------------------------------------------------- API hote */
