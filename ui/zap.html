@@ -136,6 +136,8 @@
       }
       .paquet .titre { flex: 1; font-size: 12px; font-weight: 600; }
       .paquet .detail { font-size: 10.5px; color: var(--texte-3); font-weight: 400; }
+      .paquet .avertissement { font-size: 10.5px; color: #fbbf24; font-weight: 400; line-height: 1.4; margin-top: 3px; }
+      .paquet button.confirmer { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); }
       .compte { font-size: 10.5px; margin-top: 3px; font-variant-numeric: tabular-nums; color: var(--texte-3); }
       .compte.actif { color: #86efac; }
       .compte.casse { color: #fbbf24; }
@@ -249,10 +251,20 @@
             const ligne = elem("div", "paquet");
             const titre = elem("div", "titre", p.titre);
             titre.appendChild(elem("div", "detail", siennes.length ? `${actives} / ${siennes.length} règles actives` : "retiré"));
+            if (p.avertissement) titre.appendChild(elem("div", "avertissement", "⚠ " + p.avertissement));
             ligne.appendChild(titre);
             const allume = actives > 0;
             const b = elem("button", null, allume ? "couper" : "activer");
-            b.onclick = () => ipc({ m: "zapPaquet", id: p.id, actif: !allume });
+            // Paquet risqué : un premier clic demande confirmation, le second allume.
+            b.onclick = () => {
+              if (!allume && p.avertissement && !b.classList.contains("confirmer")) {
+                b.classList.add("confirmer");
+                b.textContent = "Activer quand même ?";
+                setTimeout(() => { b.classList.remove("confirmer"); b.textContent = "activer"; }, 5000);
+                return;
+              }
+              ipc({ m: "zapPaquet", id: p.id, actif: !allume });
+            };
             ligne.appendChild(b);
             liste.appendChild(ligne);
           }
