@@ -122,6 +122,8 @@ for (const l of journal.split("\n").filter((l) => /magasin|telechargement|instal
 tuer();
 await pause(1500);
 try {
+  // TRAME_GARDER_PROFIL=1 : garder le profil pour l'examiner ensuite (extension installée).
+  if (process.env.TRAME_GARDER_PROFIL) throw new Error("garde");
   rmSync(profil, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 } catch {
   console.log(`      (profil gardé : ${profil})`);

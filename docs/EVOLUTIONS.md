@@ -2263,6 +2263,29 @@ Banc `outils/eprouver-anime-sama.mjs [page d'épisode]` (vrai site : paquet, cha
 finissait sur untiedsleepoffattorney.com. `eprouver-liens-a-cote.mjs` et `tester-ui.mjs` (136/136)
 toujours bons.
 
+**Suite le même soir.**
+
+- **« YouTube sans encarts de pub »** (`youtube-sans-pub`) : choix de Clément, « option 2 ». Les
+  emplacements retirés en 0.4.105 plus `#player-ads` et `ytd-merch-shelf-renderer`, **livrés
+  éteints** avec un avertissement orange dans le panneau (« YouTube peut détecter ces encarts
+  masqués et bloquer la lecture ») ; « activer » demande « Activer quand même ? » au premier clic
+  (champ `avertissement` de `PaquetZap`). Un profil d'avant la 0.4.105 voit ses règles de pub
+  coupées rattachées au paquet, toujours coupées. Banc `eprouver-youtube-sans-blocage.mjs` à jour
+  (rien n'est masqué sur le vrai YouTube tant que le paquet est éteint) ; cas `tester-ui` ajouté.
+- **AdBlock chez un fils : « le gestionnaire d'extensions était totalement buggé, je ne pouvais
+  plus rien modifier »** (extension supprimée à la main dans les dossiers). Reproduit en Trame
+  cachée : AdBlock (79 Mo, 500 Mo sur disque une fois ses listes téléchargées) **s'injectait dans
+  la barre, le rail et les Réglages**, servis en `http://trame.localhost` donc « toutes les pages »
+  pour Chromium. Chrome n'injecte jamais d'extension dans ses pages `chrome://` : Trame ajoute
+  désormais `http(s)://trame.localhost/*` aux `exclude_matches` de chaque script de contenu
+  (`extensions_chrome::exclure_pages_trame`, appelé par `adapter` à l'installation et à chaque
+  démarrage). Effet dès le premier redémarrage, sans rechargement : plus aucun monde « AdBlock »
+  dans les pages de Trame, toujours présent sur les sites. Désactiver / Activer / Retirer éprouvés
+  au vrai clic. Une extension supprimée à la main du disque : le moteur l'oublie seul au démarrage
+  suivant, la liste reste saine. Banc `outils/eprouver-extensions-hors-trame.mjs`.
+- Les pages d'accueil qu'une extension ouvre à l'installation (getadblock.com) passent par le même
+  chemin que les fenêtres surgissantes : désormais bloquées avec le toast « Ouvrir à côté ».
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
