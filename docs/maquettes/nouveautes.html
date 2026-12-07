@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" />
+<title>Maquette — Nouveautés de Trame</title>
+<style>
+  :root {
+    --fond: #080b11; --surface: #101521; --surface-2: #161d2c; --bord: rgba(255,255,255,.08); --bord-fort: rgba(255,255,255,.16);
+    --texte: #e9eefa; --texte-2: #97a4bb; --texte-3: #616e85; --vif: #5eead4;
+    --accent: #60a5fa; --accent-rgb: 96,165,250; --accent-2-rgb: 167,139,250;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(55% 40% at 12% 0%, rgba(var(--accent-rgb),.10), transparent 62%),
+      radial-gradient(50% 35% at 92% 4%, rgba(var(--accent-2-rgb),.09), transparent 60%), var(--fond);
+    background-attachment: fixed; color: var(--texte);
+    font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+    font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+  button { font: inherit; color: var(--texte); background: var(--surface-2); border: 1px solid var(--bord-fort); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+
+  /* bandeau de la maquette */
+  .bandeau { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 18px;
+    background: rgba(8,11,17,.94); border-bottom: 1px solid var(--bord); backdrop-filter: blur(8px); }
+  .bandeau b { font-size: 13px; }
+  .bandeau .etiq { color: var(--texte-3); font-size: 11.5px; }
+  .segments { display: inline-flex; border: 1px solid var(--bord-fort); border-radius: 9px; overflow: hidden; }
+  .segments button { border: 0; border-radius: 0; border-right: 1px solid var(--bord); background: transparent; padding: 6px 12px; }
+  .segments button:last-child { border-right: 0; }
+  .segments button.choisi { background: rgba(var(--accent-rgb),.22); color: #fff; }
+
+  .partie { max-width: 1100px; margin: 0 auto; padding: 28px 24px 10px; }
+  .partie > h2 { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--texte-3); margin: 0 0 6px; font-weight: 600; }
+  .partie > p.explique { color: var(--texte-2); margin: 0 0 16px; max-width: 760px; line-height: 1.5; }
+  .variante { display: none; }
+  .variante.vue { display: block; }
+
+  /* cadre « page interne de Trame » */
+  .page { border: 1px solid var(--bord); border-radius: 14px; background: rgba(8,11,17,.6); overflow: hidden; }
+  .page .adresse { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--bord); color: var(--texte-3); font-size: 11.5px; }
+  .page .adresse span { background: var(--surface); border: 1px solid var(--bord); border-radius: 7px; padding: 3px 10px; }
+  .page .dedans { padding: 30px 36px 36px; max-height: 640px; overflow: auto; }
+  .tete { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .tete h1 { font-size: 24px; margin: 0; font-weight: 600; letter-spacing: -.015em; }
+  .chapo { color: var(--texte-3); margin: 0 0 22px; font-size: 12.5px; }
+  .chapo a { color: var(--accent); text-decoration: none; }
+
+  /* notes mises en forme (Markdown des releases) */
+  .notes h3 { font-size: 14px; margin: 14px 0 6px; font-weight: 600; }
+  .notes h3:first-child { margin-top: 0; }
+  .notes p { margin: 6px 0; line-height: 1.55; color: #cfd8e6; }
+  .notes ul { margin: 6px 0; padding-left: 20px; }
+  .notes li { margin: 3px 0; line-height: 1.5; color: #cfd8e6; }
+  .notes strong { color: var(--texte); }
+
+  .pastille { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border-radius: 6px; padding: 2px 7px; border: 1px solid; white-space: nowrap; }
+  .pastille.installee { color: var(--vif); border-color: rgba(94,234,212,.45); }
+  .pastille.dispo { color: #fbbf24; border-color: rgba(251,191,36,.45); }
+  .date { color: var(--texte-3); font-size: 11.5px; }
+  .num { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--texte-2); }
+
+  /* 1 — Journal : une carte par version, la plus récente ouverte */
+  .journal .version { border: 1px solid var(--bord); border-radius: 12px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); margin-bottom: 10px; }
+  .journal .version > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; }
+  .journal .version > summary::-webkit-details-marker { display: none; }
+  .journal .version > summary .titre { font-weight: 600; font-size: 13.5px; }
+  .journal .version > summary .fin { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .journal .version[open] { border-color: rgba(var(--accent-rgb),.35); }
+  .journal .version .notes { padding: 0 16px 14px 16px; border-top: 1px solid var(--bord); padding-top: 12px; }
+
+  /* 2 — Frise : les dates à gauche, un trait qui relie les versions */
+  .frise { position: relative; padding-left: 128px; }
+  .frise::before { content: ""; position: absolute; left: 110px; top: 6px; bottom: 6px; width: 2px; background: linear-gradient(var(--accent), rgba(var(--accent-rgb),.05)); }
+  .frise .version { position: relative; margin-bottom: 26px; }
+  .frise .version .quand { position: absolute; left: -128px; width: 96px; text-align: right; top: 2px; }
+  .frise .version .quand .num { display: block; margin-top: 2px; }
+  .frise .version::before { content: ""; position: absolute; left: -23px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--fond); border: 2px solid var(--accent); }
+  .frise .version.premiere::before { background: var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),.2); }
+  .frise .version .titre { font-weight: 600; font-size: 14px; margin-bottom: 4px; display: flex; gap: 10px; align-items: center; }
+
+  /* 3 — Deux colonnes : la liste à gauche, les notes à droite */
+  .colonnes { display: grid; grid-template-columns: 260px minmax(0,1fr); gap: 0; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; min-height: 460px; }
+  .colonnes .liste { border-right: 1px solid var(--bord); background: rgba(255,255,255,.02); padding: 8px; }
+  .colonnes .liste button { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; padding: 9px 10px; border-radius: 8px; margin-bottom: 2px; }
+  .colonnes .liste button .titre { display: block; color: var(--texte-2); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colonnes .liste button.actif { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); }
+  .colonnes .liste button.actif .titre { color: var(--texte); }
+  .colonnes .detail { padding: 22px 26px; }
+  .colonnes .detail h2 { margin: 0 0 4px; font-size: 18px; }
+
+  /* écran d'un site, pour poser bandeau et popup dessus */
+  .ecran { position: relative; height: 380px; border: 1px solid var(--bord); border-radius: 14px; overflow: hidden;
+    background: repeating-linear-gradient(0deg, #f3f4f6 0 22px, #e9ebef 22px 23px); }
+  .ecran .faux { position: absolute; left: 40px; top: 36px; width: 46%; color: #1f2937; font: 14px/1.6 Georgia, serif; }
+  .ecran .faux h4 { font: 600 22px system-ui; margin: 0 0 8px; }
+
+  /* 4 — bandeau de bas d'écran (comme le popup de mise à jour actuel) */
+  .toast { position: absolute; right: 22px; bottom: 22px; width: 350px; padding: 16px 18px; border-radius: 14px; background: var(--surface); color: var(--texte);
+    box-shadow: 0 18px 50px rgba(0,0,0,.6); border: 1px solid rgba(var(--accent-rgb),.35); }
+  .toast .t { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .toast .d { font-size: 12.5px; color: #9fb0c9; margin-bottom: 12px; line-height: 1.45; }
+  .rangee { display: flex; gap: 10px; justify-content: flex-end; }
+  .principal { background: var(--accent); color: #0b0f17; font-weight: 600; border-color: transparent; }
+
+  /* 5 — fine barre sous la barre d'adresse */
+  .barre-trame { position: absolute; left: 0; right: 0; top: 0; height: 40px; background: #0d121c; border-bottom: 1px solid var(--bord); display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--texte-3); font-size: 12px; }
+  .barre-trame .champ { flex: 1; background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 5px 10px; }
+  .ruban { position: absolute; left: 0; right: 0; top: 40px; height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+    background: linear-gradient(90deg, rgba(var(--accent-rgb),.22), rgba(var(--accent-2-rgb),.16)); border-bottom: 1px solid rgba(var(--accent-rgb),.35); color: var(--texte); font-size: 12.5px; }
+  .ruban b { font-weight: 600; }
+  .ruban .lien { color: #bfdbfe; text-decoration: underline; cursor: pointer; }
+  .ruban .x { margin-left: auto; color: var(--texte-2); cursor: pointer; }
+
+  /* 6 / 7 — popup de mise à jour avec ses notes */
+  .popup { position: absolute; right: 22px; bottom: 22px; width: 380px; padding: 18px 20px; border-radius: 14px; background: var(--surface); color: var(--texte);
+    box-shadow: 0 18px 50px rgba(0,0,0,.6); border: 1px solid rgba(var(--accent-rgb),.35); }
+  .popup .t { font-weight: 600; font-size: 14.5px; margin-bottom: 4px; }
+  .popup .d { font-size: 12.5px; color: #9fb0c9; margin-bottom: 10px; }
+  .popup .resume { font-size: 12.5px; color: #cfd8e6; margin: 0 0 12px; padding-left: 18px; }
+  .popup .resume li { margin: 3px 0; line-height: 1.45; }
+  .popup .lire { color: var(--accent); font-size: 12px; cursor: pointer; margin-right: auto; align-self: center; }
+  .popup.grand { width: 460px; top: 22px; bottom: 22px; display: flex; flex-direction: column; }
+  .popup.grand .defile { flex: 1; overflow: auto; border-top: 1px solid var(--bord); border-bottom: 1px solid var(--bord); margin: 4px -20px 12px; padding: 12px 20px; }
+  .popup.grand .defile .bloc { margin-bottom: 14px; }
+  .popup.grand .defile .bloc > .num { display: block; margin-bottom: 4px; }
+
+  .remarque { color: var(--texte-3); font-size: 11.5px; margin: 10px 0 0; line-height: 1.5; max-width: 860px; }
+  .fin-maquette { max-width: 1100px; margin: 20px auto 60px; padding: 0 24px; color: var(--texte-3); font-size: 11.5px; }
+</style>
+</head>
+<body>
+
+<div class="bandeau">
+  <b>Nouveautés de Trame — maquette</b>
+  <span class="etiq">Page :</span>
+  <div class="segments" data-groupe="page">
+    <button data-v="1" class="choisi">1 · Journal</button><button data-v="2">2 · Frise</button><button data-v="3">3 · Deux colonnes</button>
+  </div>
+  <span class="etiq">Après une mise à jour :</span>
+  <div class="segments" data-groupe="apres">
+    <button data-v="4" class="choisi">4 · Carte en bas</button><button data-v="5">5 · Ruban sous la barre</button>
+  </div>
+  <span class="etiq">Proposition de mise à jour :</span>
+  <div class="segments" data-groupe="propo">
+    <button data-v="6" class="choisi">6 · Résumé</button><button data-v="7">7 · Notes complètes</button>
+  </div>
+</div>
+
+<section class="partie">
+  <h2>La page « Nouveautés »</h2>
+  <p class="explique">Lue sur GitHub (les releases de Trame), gardée en copie dans le profil pour marcher hors ligne. Ouverte depuis le menu ⋯, Réglages → Général et la Notice (F1). Contenu ci-dessous : les vraies notes des 8 dernières versions.</p>
+
+  <div class="variante vue" data-groupe="page" data-v="1">
+    <div class="page"><div class="adresse">Trame › <span>trame://nouveautes</span></div><div class="dedans">
+      <div class="tete"><h1>Nouveautés</h1></div>
+      <p class="chapo">Ce qui a changé dans Trame, version par version. Source : <a href="#">les versions publiées sur GitHub</a> · mis à jour il y a 2 min</p>
+      <div class="journal" id="v1"></div>
+    </div></div>
+    <p class="remarque">1 · Une carte par version. La plus récente est ouverte, les autres se déplient au clic. La version installée porte une pastille. Simple et compact, proche de la page des téléchargements.</p>
+  </div>
+
+  <div class="variante" data-groupe="page" data-v="2">
+    <div class="page"><div class="adresse">Trame › <span>trame://nouveautes</span></div><div class="dedans">
+      <div class="tete"><h1>Nouveautés</h1></div>
+      <p class="chapo">Ce qui a changé dans Trame, version par version. Source : <a href="#">GitHub</a></p>
+      <div class="frise" id="v2"></div>
+    </div></div>
+    <p class="remarque">2 · Une frise : la date et le numéro à gauche, tout est ouvert, on fait défiler. Se lit comme un journal de bord ; plus long à parcourir quand une version a beaucoup de notes.</p>
+  </div>
+
+  <div class="variante" data-groupe="page" data-v="3">
+    <div class="page"><div class="adresse">Trame › <span>trame://nouveautes</span></div><div class="dedans">
+      <div class="tete"><h1>Nouveautés</h1></div>
+      <p class="chapo">Choisis une version à gauche. Source : <a href="#">GitHub</a></p>
+      <div class="colonnes"><div class="liste" id="v3-liste"></div><div class="detail" id="v3-detail"></div></div>
+    </div></div>
+    <p class="remarque">3 · Deux colonnes, comme les Réglages : la liste des versions à gauche, les notes de celle choisie à droite. Pratique pour remonter loin ; on ne voit qu'une version à la fois.</p>
+  </div>
+</section>
+
+<section class="partie">
+  <h2>Après une mise à jour (une seule fois, au premier démarrage de la version)</h2>
+  <p class="explique">Le message renvoie à la page ; on peut le fermer. Il ne revient pas pour cette version.</p>
+
+  <div class="variante vue" data-groupe="apres" data-v="4">
+    <div class="ecran"><div class="faux"><h4>Un site quelconque</h4>Le texte de la page que Clément lisait au démarrage, sous le message…</div>
+      <div class="toast"><div class="t">Trame est à jour : 0.4.116</div>
+        <div class="d">Nuit douce 1.2.1 : Amazon n'est plus voilé.</div>
+        <div class="rangee"><button>Fermer</button><button class="principal">Voir les nouveautés</button></div></div>
+    </div>
+    <p class="remarque">4 · Une carte en bas à droite, au même endroit et du même style que l'actuelle proposition de mise à jour. Le titre de la version y figure déjà.</p>
+  </div>
+
+  <div class="variante" data-groupe="apres" data-v="5">
+    <div class="ecran"><div class="barre-trame"><span>‹ ›</span><div class="champ">amazon.fr</div><span>⋯</span></div>
+      <div class="ruban"><b>Trame 0.4.116</b> — Nuit douce 1.2.1 : Amazon n'est plus voilé. <span class="lien">Voir les nouveautés</span><span class="x">✕</span></div>
+      <div class="faux" style="top:96px">Le site, décalé d'une ligne le temps du ruban…</div>
+    </div>
+    <p class="remarque">5 · Un ruban fin sous la barre d'adresse, dans la coquille de Trame (pas posé dans la page du site). Plus discret ; décale la page d'une ligne tant qu'il est là.</p>
+  </div>
+</section>
+
+<section class="partie">
+  <h2>Dans la proposition de mise à jour</h2>
+  <p class="explique">La boîte actuelle dit seulement « Une nouvelle version de Trame est disponible — Trame X · installée : Y ». On y ajoute ce que la version apporte. Si plusieurs versions ont été manquées, on les cumule.</p>
+
+  <div class="variante vue" data-groupe="propo" data-v="6">
+    <div class="ecran"><div class="faux"><h4>Un site quelconque</h4>…</div>
+      <div class="popup"><div class="t">Une nouvelle version de Trame est disponible</div>
+        <div class="d">Trame 0.4.116 · installée : 0.4.114</div>
+        <ul class="resume"><li><b>0.4.116</b> — Amazon n'est plus voilé</li><li><b>0.4.115</b> — créer sa propre extension</li></ul>
+        <div class="rangee"><span class="lire">Tout lire…</span><button>Plus tard</button><button class="principal">Installer</button></div></div>
+    </div>
+    <p class="remarque">6 · Résumé : le titre de chaque version manquée, une ligne chacune ; « Tout lire… » ouvre la page Nouveautés. La boîte reste petite.</p>
+  </div>
+
+  <div class="variante" data-groupe="propo" data-v="7">
+    <div class="ecran" style="height:520px"><div class="faux"><h4>Un site quelconque</h4>…</div>
+      <div class="popup grand"><div class="t">Une nouvelle version de Trame est disponible</div>
+        <div class="d">Trame 0.4.116 · installée : 0.4.114</div>
+        <div class="defile" id="v7"></div>
+        <div class="rangee"><button>Plus tard</button><button class="principal">Installer</button></div></div>
+    </div>
+    <p class="remarque">7 · Notes complètes des versions manquées, qui défilent dans une boîte plus haute. Tout est lisible sans quitter la page ; la boîte couvre davantage le site.</p>
+  </div>
+</section>
+
+<p class="fin-maquette">Choisis un numéro par ligne (page : 1, 2 ou 3 · après mise à jour : 4 ou 5 · proposition : 6 ou 7). Les couleurs suivront la teinte de Trame, comme les autres pages internes.</p>
+
+<script id="donnees" type="application/json">[{"version": "0.4.116", "titre": "Trame 0.4.116 — Amazon n'est plus voilé", "date": "2026-12-07T05:39:30Z", "notes": "## Nuit douce 1.2.1 : Amazon n'est plus voilé\n\nAvec Nuit douce, les photos des carrousels d'Amazon étaient voilées de sombre et les étiquettes rouges (« Prix plus bas 30j », « Offre à durée limitée ») illisibles.\n\n- Les photos et cartes qu'un site « mélange » au fond (`mix-blend-mode: multiply`) s'affichent normalement sur un fond assombri.\n- Les couleurs de Nuit douce l'emportent sur celles qu'un site impose avec `!important` (titres gris foncé sur les fiches Amazon).\n\nBanc d'essai : `outils/eprouver-nuit-douce.mjs` (page imitée et vraie fiche Amazon, en plus de la vitrine et de Wikipédia).\n"}, {"version": "0.4.115", "titre": "Trame 0.4.115 — créer sa propre extension", "date": "2026-12-07T05:23:53Z", "notes": "## Créer sa propre extension\n\n- **Réglages → Extensions → Trame → « Créer une extension »** : Trame crée une extension de départ qui marche déjà (une bulle sur example.com), ouvre son dossier et la page d'exemple.\n- **Notice (F1) → « Créer ton extension »** : 5 étapes simples, le code des trois fichiers avec un bouton « Copier », des recettes et des conseils. Le bouton « Guide » des Réglages y mène.\n\n## Corrections\n\n- Un script d'extension peut utiliser `await` dès la première ligne, comme le montre la doc : avant, l'extension ne tournait jamais, sans aucun message.\n- Les extensions Trame ne s'affichent plus dans les pages de Trame (Réglages, Notice…) : le Compteur de visites et le Temps de lecture y apparaissaient.\n"}, {"version": "0.4.114", "titre": "Trame 0.4.114 — Nuit douce lisible partout", "date": "2026-12-06T22:28:40Z", "notes": "## Nuit douce 1.2.0 : lisible partout\n\nL'extension « Nuit douce » rendait certains sites illisibles en mode clair (texte presque blanc sur fond clair, sur clem-informatique.com par exemple), et se retirait à tort sur la plupart des pages.\n\n- Elle mesure désormais le fond **réellement visible**, et assombrit aussi les fonds clairs que le site peint sur ses conteneurs et ses cartes (jamais un accent coloré, jamais un élément sans fond).\n- Le texte est jugé sur le fond qui est vraiment derrière lui ; les couleurs vives gardent leur teinte, éclaircie.\n- Plus de petits carrés ni de bandes blanches sur Wikipédia ; les icônes restent visibles.\n- Un site qui bascule lui-même entre clair et sombre coupe ou rallume Nuit douce.\n\nBanc d'essai : `outils/eprouver-nuit-douce.mjs` (vitrine et Wikipédia, imités et réels : tout le texte au-dessus d'un contraste de 4,5).\n"}, {"version": "0.4.113", "titre": "Trame 0.4.113 — les fenêtres de connexion s'ouvrent", "date": "2026-12-06T21:40:59Z", "notes": "## Les fenêtres de connexion s'ouvrent\n\nUne page qui demande une fenêtre **avec une taille** (`window.open(adresse, nom, \"width=…,height=…\")`) obtient désormais une vraie fenêtre surgissante, liée à la page et dans la même session. C'est le cas des fenêtres de connexion (OAuth) : dans n8n, le bouton « Connect » d'une connexion LinkedIn affichait « Sign-in window was blocked ».\n\n- La fenêtre de connexion peut renvoyer son résultat à la page d'origine (`window.opener`, `postMessage`, `BroadcastChannel`), puis se refermer.\n- Les liens ordinaires ne changent pas : sans taille, l'adresse s'ouvre comme avant (dans l'onglet, ou juste à côté pour un autre site).\n\nBanc d'essai : `outils/eprouver-fenetre-connexion.mjs` (0.4.112 : 13 échecs ; 0.4.113 : tout est bon).\n"}, {"version": "0.4.112", "titre": "Trame 0.4.112 — sécurité : une page ne parle plus au nom de Trame", "date": "2026-12-06T15:26:06Z", "notes": "Correctif de sécurité.\n\n- Une page web ne lit plus les données des extensions de Trame des autres sites : le stockage des extensions est séparé par site (le Compteur de visites ne laisse plus voir la liste des sites visités).\n- Une page ne peut plus déclencher les raccourcis de Trame, ouvrir des onglets « à côté », l'aperçu, ni les boutons de mise à jour et d'astuces sans un vrai geste de l'utilisateur.\n- Les données des extensions sont reprises automatiquement au premier démarrage.\n"}, {"version": "0.4.111", "titre": "Trame 0.4.111 — un relevé quand une page ne finit pas de charger", "date": "2026-12-04T14:25:32Z", "notes": "# Trame 0.4.111 — un relevé quand une page ne finit pas de charger\n\nJuste après l'installation automatique de la 0.4.110, Gmail est resté à moitié affiché (icônes,\nlogo, image du thème absents) sur deux PC. F5 n'y faisait rien ; fermer et rouvrir Trame réparait.\n\n## Ce qui est connu\n\n- Le défaut n'apparaît que dans la session lancée par la mise à jour : le journal y montre les\n  onglets Gmail en « premier chargement sans fin après 30 s ».\n- Il n'a pas été reproduit : `outils/eprouver-relance-maj.mjs` imite la mise à jour (fermeture\n  brutale, relance immédiate sur le même profil, images en cache, service worker) et tout charge\n  en cinq passages.\n- Piste la plus probable, **non prouvée** : le service worker de Gmail figé dans le moteur.\n\n## Ce qui change\n\nAvant le rechargement de secours d'une page bloquée, Trame écrit au journal ce que voit la page :\nétat du document, service worker qui la contrôle, ressources finies, images en attente et en échec\n**par site** (jamais d'adresse complète). Aucun relevé = moteur figé. Rien ne change à l'affichage.\n\n## Preuves\n\n- `outils/eprouver-releve-blocage.mjs` (onglet rouvert depuis la session, trois images qui ne\n  répondent jamais) : le relevé dit `document: interactive` et `3 : localhost×3`.\n- `cargo test --release` 292/292 · `outils/tester-ui.mjs` 135/135.\n\n## Reste ouvert\n\n- La cause elle-même : le relevé la dira au prochain blocage.\n"}, {"version": "0.4.110", "titre": "Trame 0.4.110 — plus de fenêtre « null » pendant un paiement par carte", "date": "2026-12-04T13:54:55Z", "notes": "# Trame 0.4.110 — paiement par carte : plus de fenêtre « null »\n\nPendant un paiement Cofidis en 4 fois (2 décembre), une fenêtre s'est ouverte avec écrit « null »\net elle est restée ouverte. Le paiement est passé, mais cette fenêtre n'avait rien à faire là.\n\n## Ce qui se passait\n\nPendant un paiement, la banque envoie en arrière-plan des données de sécurité (le « 3-D Secure\nMethod ») vers une cible nommée. Depuis le cadre du champ de carte, souvent hébergé par un autre\nsite, cette cible n'est pas trouvée. La 0.4.107 avait réglé la perte de la page de paiement en\naccordant une vraie fenêtre à cet envoi. Les données partaient bien, mais la fenêtre affichait la\nréponse brute de la banque (« null ») et ne se refermait pas.\n\n## Ce qui change\n\n- Un envoi de formulaire vers une cible **nommée** qui n'existe pas part dans un **cadre invisible**\n  du même nom. La banque reçoit ses données et rien ne s'affiche.\n- Une page qu'un site veut vraiment montrer dans un nouvel onglet (`_blank`) s'ouvre comme avant.\n\n## Preuves\n\n- `outils/eprouver-3ds-method.mjs` reçoit un nouveau contrôle, « aucune fenêtre à part ». Sur la\n  0.4.109 : **4 fenêtres sur 5 cas**. Sur la 0.4.110 : **aucune fenêtre**, et la banque reçoit un\n  POST avec ses données dans les 5 cas.\n- `cargo test --release` 292/292 · `outils/tester-ui.mjs` 135/135.\n\n## Reste ouvert\n\n- Un vrai paiement ne se rejoue pas au banc : la preuve définitive sera le prochain paiement par\n  carte avec validation de la banque.\n"}, {"version": "0.4.109", "titre": "Trame 0.4.109 — le rail redevient lisible", "date": "2026-12-04T07:26:31Z", "notes": "# Trame 0.4.109 — le rail redevient lisible\n\nCette version vient de trois remarques d'usage : « un nombre incommensurable d'onglets »,\n« j'ai du mal à voir et à reconnaître les icônes des sites et leur nom, du coup je me situe mal »,\net « de temps en temps faut que j'aille faire un tour et je ferme plein d'onglets ».\n\n## Ce que la mesure a montré\n\nSur la session réelle du poste, avant tout code : **76 onglets, 32 fils**, dont **18 fils à un seul\nonglet** — un cadre, un bandeau et un compteur pour une seule ligne. **27 des 32 noms** venaient du\ntissage automatique et la plupart ne disaient rien : deux mots tirés des titres, sans rapport avec\nce qu'on cherche. **18 onglets sans favicon** affichaient la première lettre de leur titre, donc\ndeux « Login » de sites différents se ressemblaient trait pour trait. Et **7 adresses étaient\nouvertes plusieurs fois** (17 onglets sur 76). Le rail faisait **4,9 écrans** de haut.\n\n## Ce qui change\n\n- **La tuile du site.** 20 px au lieu de 12 — et c'était un défaut : la règle `.pastille` des\n  boutons de fenêtre, écrite plus bas dans la feuille **et de même spécificité**, écrasait celle\n  des onglets. Sans favicon, deux lettres du **domaine** sur une teinte stable tirée du domaine ;\n  le titre ne sert plus qu'à défaut d'adresse utilisable (une IP).\n- **Le fil d'un seul onglet n'est plus une section** : ni carte, ni bandeau, ni compteur, juste sa\n  ligne à sa place. Un fil **renommé à la main** garde son bandeau — ce nom est une décision.\n- **Le nom par le site** : un fil dont tous les onglets sont du même site prend le nom de ce site ;\n  plusieurs sites gardent l'heuristique par mots ; une IP ne nomme pas un fil.\n- **La ligne de domaine s'efface** quand le nom du fil la redit déjà.\n- **Un pli automatique** pour ce qui ne vit plus : un fil d'au moins trois onglets dont aucun n'a\n  été ouvert depuis un jour se replie ; un clic le déplie pour la session, sans rien enregistrer.\n- **Les adresses ouvertes en double se voient** (marque « ×N »). Rien n'est fermé, rien n'est\n  proposé : le concept de Trame est de suggérer.\n- **La revue des onglets oubliés** : un bouton au pied du rail, avec son compte, liste les onglets\n  non ouverts depuis trois jours, groupés par fil, du plus oublié au plus récent. « garder »\n  (l'onglet quitte la liste, rien d'autre n'est touché) et « fermer » par onglet ; « sceller le fil »\n  et « fermer les N » par paquet, **seulement si tout le fil est dans la liste**.\n- **L'onglet affiché se voit** : trait turquoise au bord du rail, titre blanc, rail amené sur la\n  ligne quand on change d'onglet, fil jamais replié sous les pieds, et marque « affiché maintenant »\n  dans la revue.\n\n## Deux écarts entre la maquette et le binaire\n\n1. Le pli automatique fondé sur la **vitalité** repliait le fil utilisé la veille au soir : une\n   session restaurée a tous ses onglets dormants (demi-vie de 8 minutes). La règle porte désormais\n   sur la **date de dernière visite**.\n2. L'indice « N sites » de la maquette ne tenait pas dans le bandeau réel (97 px pour le nom, à\n   côté de quatre boutons) : il est passé dans l'infobulle.\n\n## Preuves\n\n- `cargo test --release` 292/292 · `outils/tester-ui.mjs` **135/135**, dont 11 cas neufs.\n- Binaire lancé sur une copie de la session réelle : rail capturé avant/après, et le volet de la\n  revue rendu avec les 76 onglets réels.\n- Vérification incomplète, dite : le clic synthétique sur les boutons du pied du rail n'arrive pas\n  dans la vraie fenêtre (les infobulles de Trame, dessinées sous le curseur, avalent le clic — le\n  bouton « Veille », livré depuis des mois, échoue pareil). La revue est donc prouvée par le banc\n  d'interface et rendue avec les vraies données, pas par un clic réel.\n\n## Reste ouvert (dit, pas corrigé)\n\n- Le **seuil de tissage** n'a pas bougé (0.42) : un fil peut encore mélanger quatre sites. Le rail\n  le dit maintenant (« N sites » en infobulle), il ne le corrige pas.\n- Le **seuil de la revue** (trois jours) est un choix, pas une mesure.\n- La maquette de comparaison (`docs/maquettes/rail-fils.html`) n'est pas versionnée : produite\n  depuis la session réelle, elle porte des titres et des adresses internes.\n"}]</script>
+<script>
+  const versions = JSON.parse(document.getElementById("donnees").textContent);
+  const INSTALLEE = "0.4.114";
+
+  // Markdown des notes, juste ce qu'il faut : titres, listes, gras, code.
+  const echapper = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const enLigne = (t) => echapper(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  function rendre(md) {
+    const html = [];
+    let liste = false;
+    for (const ligne of md.replace(/\r/g, "").split("\n")) {
+      const l = ligne.trim();
+      if (/^[-*] /.test(l)) {
+        if (!liste) { html.push("<ul>"); liste = true; }
+        html.push("<li>" + enLigne(l.slice(2)) + "</li>");
+        continue;
+      }
+      if (liste) { html.push("</ul>"); liste = false; }
+      if (!l) continue;
+      const h = /^#{1,4} (.*)/.exec(l);
+      html.push(h ? "<h3>" + enLigne(h[1]) + "</h3>" : "<p>" + enLigne(l) + "</p>");
+    }
+    if (liste) html.push("</ul>");
+    return '<div class="notes">' + html.join("") + "</div>";
+  }
+  const date = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const titreCourt = (v) => v.titre.replace(/^Trame [\d.]+\s*—\s*/, "");
+  const pastille = (v) => v.version === INSTALLEE ? '<span class="pastille installee">installée</span>' : "";
+  const cmp = (a, b) => a.split(".").map(Number).reduce((r, x, i) => r || x - (b.split(".").map(Number)[i] || 0), 0);
+
+  // 1
+  document.getElementById("v1").innerHTML = versions.map((v, i) => `
+    <details class="version" ${i === 0 ? "open" : ""}><summary>
+      <span class="num">${v.version}</span><span class="titre">${titreCourt(v)}</span>
+      <span class="fin">${pastille(v)}<span class="date">${date(v.date)}</span></span></summary>${rendre(v.notes)}</details>`).join("");
+  // 2
+  document.getElementById("v2").innerHTML = versions.map((v, i) => `
+    <div class="version ${i === 0 ? "premiere" : ""}"><div class="quand"><span class="date">${date(v.date)}</span><span class="num">${v.version}</span></div>
+      <div class="titre">${titreCourt(v)} ${pastille(v)}</div>${rendre(v.notes)}</div>`).join("");
+  // 3
+  const liste = document.getElementById("v3-liste");
+  const detail = document.getElementById("v3-detail");
+  liste.innerHTML = versions.map((v, i) => `<button data-i="${i}" class="${i === 0 ? "actif" : ""}"><span class="num">${v.version}</span> ${pastille(v)}<span class="titre">${titreCourt(v)}</span></button>`).join("");
+  const montrer = (i) => {
+    const v = versions[i];
+    detail.innerHTML = `<h2>${titreCourt(v)}</h2><p class="date">Trame ${v.version} · ${date(v.date)}</p>${rendre(v.notes)}`;
+    liste.querySelectorAll("button").forEach((b) => b.classList.toggle("actif", +b.dataset.i === i));
+  };
+  liste.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) montrer(+b.dataset.i); });
+  montrer(0);
+  // 7 : les versions manquées depuis l'installée
+  document.getElementById("v7").innerHTML = versions.filter((v) => cmp(v.version, INSTALLEE) > 0)
+    .map((v) => `<div class="bloc"><span class="num">${v.version} — ${titreCourt(v)}</span>${rendre(v.notes)}</div>`).join("");
+
+  // Choix des variantes
+  document.querySelectorAll(".segments").forEach((seg) => seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const g = seg.dataset.groupe;
+    seg.querySelectorAll("button").forEach((x) => x.classList.toggle("choisi", x === b));
+    document.querySelectorAll(`.variante[data-groupe="${g}"]`).forEach((v) => v.classList.toggle("vue", v.dataset.v === b.dataset.v));
+  }));
+</script>
+</body>
+</html>
