@@ -2208,6 +2208,31 @@ Preuve : PDF régénéré et relu page par page (garde, chapitres 1–2, code du
 raccourcis) ; `tester-ui` 136/136, dont un cas neuf sur le bloc Nouveautés et le sommaire du PDF,
 et le contrat UI ↔ hôte qui lit maintenant aussi `app/nouveautes.rs`.
 
+## 20. 2026-12-07 — Nuit douce 1.2.2 : le sélecteur du zappeur répond de nouveau
+
+Constat de Clément sur une fiche Amazon : « Choisir un élément dans la page » ne permettait plus
+ni de choisir ni d'annuler, et « plus rien ne fonctionne » ; sans Nuit douce, tout marchait
+(« c'est à cause de Nuit douce », et c'était bien elle). Mesuré avec Nuit douce 1.2.1 : sur une
+grande page dont `html` change de classe au survol (ce que fait Amazon), **60 001 réécritures
+d'attributs** pendant le choix, et le menu ne s'ouvrait jamais — l'onglet était saturé.
+
+- **Plus de retraitement complet à chaque changement de classe de `html`/`body`** : seule la
+  mesure du fond est refaite ; toute la page n'est reprise que si elle bascule vraiment de sombre
+  à clair (`ajuster`). C'était la cause.
+- **Pause pendant un choix** : le sélecteur pose `data-trame-choix` sur `html` ; Nuit douce met de
+  côté ce qui arrive et le traite à la fin du choix.
+- **Les éléments de Trame ne sont jamais retouchés** : halo, étiquette et menu du sélecteur portent
+  `data-trame-ui` ; Nuit douce ignore aussi tout identifiant `trame-…` (propositions, cartes).
+- **Échap** : au démarrage du sélecteur, Trame donne le clavier à la page (il restait dans le
+  panneau du zappeur, où l'on venait de cliquer).
+
+Banc `outils/eprouver-nuit-douce.mjs`, cas « choix » (3 000 cartes, `html` qui change de classe à
+chaque mouvement, vrai survol et vrai clic CDP) : 0 réécriture pendant le choix, menu ouvert,
+éléments du sélecteur intacts, « Annuler » termine, carte ajoutée pendant le choix traitée après.
+Avec la 0.4.117 installée : 60 001 réécritures, aucun menu. Tout le reste du banc (vitrine en
+clair/sombre/bascule, Amazon, Wikipédia) toujours bon. Échap lui-même n'est pas éprouvé au banc
+(Trame caché : le clavier n'y arrive pas).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

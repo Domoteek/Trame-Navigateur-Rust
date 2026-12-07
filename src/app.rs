@@ -8083,6 +8083,12 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         let Some(id) = self.actif else { return };
         let selecteur = crate::teinte::injecter(SELECTEUR_JS, &self.palette());
         self.eval_sur(Source::Onglet(id), &selecteur);
+        // Le clavier a la page : on vient de cliquer dans le panneau du zappeur, qui le gardait, et
+        // Echap n'arrivait jamais au selecteur (la page restait figee). Meme fenetre : rien n'est
+        // pris a une autre application.
+        if let Some(w) = self.webviews.get(&id) {
+            let _ = w.focus();
+        }
         self.signaler("Cliquez l'élément à masquer — Échap annule.");
     }
 
