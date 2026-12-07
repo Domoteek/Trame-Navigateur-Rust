@@ -2120,6 +2120,30 @@ installée : 6 échecs (feuille retirée partout). Rendu vérifié à l'œil sur
 Wikipédia). Défaut du site lui-même, hors Nuit douce : en thème sombre, « Visiter la boutique »
 est jaune sur blanc (contraste 1,6, `bg-white text-brand`).
 
+## 17. 2026-12-07 — Nuit douce 1.2.1 : Amazon n'est plus voilé
+
+Capture de Clément (connecté, accueil d'Amazon) : dans « Offres recommandées pour vous », les
+photos étaient comme voilées de sombre, et les étiquettes rouges (« Prix plus bas 30j »,
+« Offre à durée limitée ») avaient un texte rouge foncé sur rouge. Reproduit sur une fiche
+publique (les mêmes carrousels) :
+
+- **Mélange `multiply`** : Amazon le pose sur les photos à fond blanc, mais aussi sur des cartes
+  entières avec leurs étiquettes. « Multiplié » par le fond devenu sombre, tout devenait sombre.
+  Un élément en `multiply`/`darken`/`color-burn` sur un fond sombre repasse en mélange normal
+  (`data-nuit-douce-melange`). `IMG` n'est plus ignoré par le traitement (c'est lui qui porte le
+  mélange).
+- **Couleurs imposées par le site** : un titre marqué « clair » restait gris foncé, car Amazon
+  impose sa couleur en `!important` avec deux classes (`.a-carousel-heading.a-inline-block`), plus
+  spécifique qu'un attribut. Les règles des marques portent désormais
+  `:not(#nd-1):not(#nd-2):not(#nd-3)` (le poids de trois identifiants, sans rien viser).
+
+Banc `outils/eprouver-nuit-douce.mjs` étendu : page « boutique » (photo et carte entière en
+`multiply` sur une tuile gris clair, étiquette rouge, titre en `!important`), vraie fiche Amazon
+(premier résultat d'une recherche, carrousels chargés) et nouveau contrôle « aucun élément en
+`multiply` sur un fond sombre ». Vraie fiche : 0 texte sous 4,5 sur 1 072, aucun mélange sur fond
+sombre ; tout le reste du banc toujours bon. Capture vérifiée à l'œil. L'accueil connecté
+lui-même n'est pas joignable par le banc (profil jetable).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

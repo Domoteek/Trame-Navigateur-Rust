@@ -22,7 +22,10 @@
 //
 // 4. Le reste du decor : bordures claires assombries (jamais une bordure transparente), icones
 //    en masque (`mask-image`, leur couleur est leur fond) eclaircies, degrades blancs des
-//    pseudo-elements (fondu en bas d'un menu) retires.
+//    pseudo-elements (fondu en bas d'un menu) retires. Un element en melange `multiply` (Amazon :
+//    photos a fond blanc, cartes entieres avec leurs etiquettes) repasse en melange normal sur un
+//    fond devenu sombre : « multiplie » par du sombre, il devenait sombre (photos voilees, texte
+//    blanc des etiquettes rouges devenu rouge fonce).
 //
 // Les applications (React, Vue…) changent leurs classes et ajoutent des noeuds apres coup : un
 // MutationObserver (noeuds ajoutes, attribut `class`) re-traite les sous-arbres touches, par lots.
@@ -36,9 +39,12 @@
   const BORD = "data-nuit-douce-bord";
   const ICONE = "data-nuit-douce-icone";
   const DEGRADE = "data-nuit-douce-degrade";
-  const MARQUES = [FOND, TEXTE, BORD, ICONE, DEGRADE];
+  const MELANGE = "data-nuit-douce-melange";
+  const MARQUES = [FOND, TEXTE, BORD, ICONE, DEGRADE, MELANGE];
+  // Melanges qui assombrissent : sur un fond devenu sombre, tout ce qu'ils touchent devient sombre.
+  const MELANGES_SOMBRES = new Set(["multiply", "darken", "color-burn"]);
   const SELECTEUR = MARQUES.map((m) => "[" + m + "]").join(",");
-  const IGNORES = new Set(["SCRIPT", "STYLE", "LINK", "META", "HEAD", "TITLE", "NOSCRIPT", "TEMPLATE", "IMG", "VIDEO", "CANVAS", "IFRAME", "PICTURE", "SOURCE", "BR", "HTML", "BODY"]);
+  const IGNORES = new Set(["SCRIPT", "STYLE", "LINK", "META", "HEAD", "TITLE", "NOSCRIPT", "TEMPLATE", "VIDEO", "CANVAS", "IFRAME", "SOURCE", "BR", "HTML", "BODY"]);
   const BLANC = { r: 255, g: 255, b: 255, a: 1 };
 
   const feuilles = () => [...document.querySelectorAll('style[data-trame-ext="' + ID + '"]')];
@@ -159,9 +165,11 @@
     const vue = innerWidth * innerHeight;
     const ecritures = [];
     const icones = [];
+    const melanges = [];
     for (const el of elements) {
       const cs = getComputedStyle(el);
       if (bordClair(cs)) ecritures.push([el, BORD, "1"]);
+      if (MELANGES_SOMBRES.has(cs.mixBlendMode)) melanges.push(el);
       const pseudos = [];
       for (const [p, nom] of [["::before", "avant"], ["::after", "apres"]]) {
         const ps = getComputedStyle(el, p);
@@ -192,6 +200,7 @@
     const memo = new Map();
     const textes = [];
     for (const el of icones) if (luminance(fondSous(el.parentElement || el, memo)) < 0.35) textes.push([el, "icone"]);
+    for (const el of melanges) if (luminance(fondSous(el.parentElement || el, memo)) < 0.35) textes.push([el, "melange"]);
     for (const el of elements) {
       // Une icone SVG (`stroke="currentColor"`) suit la couleur du texte : meme regle.
       if (!aDuTexte(el) && el.tagName.toLowerCase() !== "svg") continue;
@@ -206,6 +215,10 @@
     for (const [el, sorte, t] of textes) {
       if (sorte === "icone") {
         el.setAttribute(ICONE, "1");
+        continue;
+      }
+      if (sorte === "melange") {
+        el.setAttribute(MELANGE, "1");
         continue;
       }
       if (sorte === "teinte") {
