@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Nouveautés</title>
+    <!--
+      Nouveautés : ce qui a changé dans Trame, version par version (variante 1 « Journal » de
+      docs/maquettes/nouveautes.html, choisie par Clément le 2026-12-07). Les notes viennent des
+      releases GitHub, lues par Trame (src/nouveautes.rs) et gardées en copie dans le profil :
+      la page les demande ({ m: "nouveautes" }) et les reçoit par window.trame.nouveautes(...).
+    -->
+    <style>
+      :root {
+        --fond: #080b11;
+        --surface-2: #151c2a;
+        --accent-rgb: 96, 165, 250;
+        --accent-2-rgb: 167, 139, 250;
+        --bord: rgba(255, 255, 255, 0.08);
+        --bord-fort: rgba(255, 255, 255, 0.16);
+        --texte: #e9eefa;
+        --texte-2: #97a4bb;
+        --texte-3: #616e85;
+        --vif: #5eead4;
+        --accent: #60a5fa;
+        --ambre: #fbbf24;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background:
+          radial-gradient(55% 40% at 12% 0%, rgba(var(--accent-rgb), 0.10), transparent 62%),
+          radial-gradient(50% 35% at 92% 4%, rgba(var(--accent-2-rgb), 0.09), transparent 60%),
+          var(--fond);
+        color: var(--texte);
+        font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        padding: 44px 40px 60px;
+      }
+      .enveloppe { max-width: 860px; margin: 0 auto; }
+      header.entete { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 6px; }
+      h1 { font-size: 26px; margin: 0; font-weight: 600; letter-spacing: -0.015em; }
+      .chapo { color: var(--texte-3); margin: 6px 0 22px; font-size: 12.5px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      button {
+        font: inherit; font-size: 12px; color: var(--texte); background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--bord); border-radius: 8px; padding: 6px 11px; cursor: pointer; transition: all 0.15s;
+      }
+      button:hover { background: rgba(255, 255, 255, 0.10); border-color: var(--bord-fort); }
+      button.lien { background: none; border: 0; padding: 0 2px; color: var(--accent); font-size: inherit; }
+      button.lien:hover { text-decoration: underline; background: none; }
+      button.lien:disabled { color: var(--texte-3); cursor: default; text-decoration: none; }
+
+      .version {
+        border: 1px solid var(--bord); border-radius: 12px; margin-bottom: 10px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+      }
+      .version[open] { border-color: rgba(var(--accent-rgb), 0.35); }
+      .version > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; }
+      .version > summary::-webkit-details-marker { display: none; }
+      .version > summary:hover .titre { color: var(--accent); }
+      .num { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--texte-2); flex: 0 0 auto; min-width: 54px; }
+      .titre { font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fin { margin-left: auto; display: flex; gap: 10px; align-items: center; flex: 0 0 auto; }
+      .date { color: var(--texte-3); font-size: 11.5px; white-space: nowrap; }
+      .pastille { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 6px; padding: 2px 7px; border: 1px solid; white-space: nowrap; }
+      .pastille.installee { color: var(--vif); border-color: rgba(94, 234, 212, 0.45); }
+      .pastille.dispo { color: var(--ambre); border-color: rgba(251, 191, 36, 0.45); }
+
+      .notes { border-top: 1px solid var(--bord); padding: 12px 16px 14px; }
+      .notes h3 { font-size: 14px; margin: 14px 0 6px; font-weight: 600; }
+      .notes h3:first-child { margin-top: 0; }
+      .notes p { margin: 6px 0; line-height: 1.55; color: #cfd8e6; }
+      .notes ul { margin: 6px 0; padding-left: 20px; }
+      .notes li { margin: 3px 0; line-height: 1.5; color: #cfd8e6; }
+      .notes strong { color: var(--texte); }
+      .notes code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: rgba(255, 255, 255, 0.06); padding: 1px 5px; border-radius: 4px; }
+      .notes .bas { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+      .vide { text-align: center; color: var(--texte-3); padding: 60px 20px; line-height: 1.7; }
+      .vide b { color: var(--texte-2); font-weight: 600; display: block; font-size: 15px; margin-bottom: 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="enveloppe">
+      <header class="entete"><h1>Nouveautés</h1></header>
+      <p class="chapo" id="chapo">Ce qui a changé dans Trame, version par version.</p>
+      <div id="liste"><div class="vide"><b>Chargement…</b>Lecture des versions publiées.</div></div>
+    </div>
+
+    <script src="teintes.js"></script>
+    <script src="bulles.js"></script>
+    <script>
+      (function () {
+        const ipc = (o) => { try { window.ipc.postMessage(JSON.stringify(o)); } catch (e) {} };
+        const DEPOT = "https://github.com/Domoteek/Trame-Navigateur-Rust/releases";
+        let donnees = null;
+        // Les versions dépliées à la main restent dépliées quand les notes se rafraîchissent.
+        const ouvertes = new Set();
+        let premierRendu = true;
+
+        const elem = (tag, classe, texte) => {
+          const d = document.createElement(tag);
+          if (classe) d.className = classe;
+          if (texte !== undefined && texte !== null) d.textContent = String(texte);
+          return d;
+        };
+        const plusRecente = (a, b) => {
+          const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+          for (let i = 0; i < Math.max(x.length, y.length); i++) {
+            const g = x[i] || 0, d = y[i] || 0;
+            if (g !== d) return g > d;
+          }
+          return false;
+        };
+        const date = (iso) => {
+          const d = new Date(iso);
+          return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+        };
+        const depuis = (ms) => {
+          if (!ms) return "";
+          const s = Math.max(0, (Date.now() - ms) / 1000);
+          if (s < 90) return "à l'instant";
+          if (s < 3600) return "il y a " + Math.round(s / 60) + " min";
+          if (s < 86400) return "il y a " + Math.round(s / 3600) + " h";
+          return "le " + new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+        };
+
+        // Markdown des notes, construit en éléments (jamais d'innerHTML : le texte vient du réseau).
+        // Titres (#…), listes (- ou *), gras (**…**), code (`…`), le reste en paragraphes.
+        function enLigne(parent, texte) {
+          const morceaux = String(texte).split(/(\*\*[^*]+\*\*|`[^`]+`)/);
+          for (const m of morceaux) {
+            if (!m) continue;
+            if (m.startsWith("**") && m.endsWith("**") && m.length > 4) parent.appendChild(elem("strong", null, m.slice(2, -2)));
+            else if (m.startsWith("`") && m.endsWith("`") && m.length > 2) parent.appendChild(elem("code", null, m.slice(1, -1)));
+            else parent.appendChild(document.createTextNode(m));
+          }
+        }
+        function notes(md) {
+          const bloc = elem("div", "notes");
+          let liste = null;
+          for (const ligne of String(md || "").split("\n")) {
+            const l = ligne.trim();
+            const puce = /^[-*] (.*)/.exec(l);
+            if (puce) {
+              if (!liste) { liste = elem("ul"); bloc.appendChild(liste); }
+              const li = elem("li");
+              enLigne(li, puce[1]);
+              liste.appendChild(li);
+              continue;
+            }
+            liste = null;
+            if (!l) continue;
+            const titre = /^#{1,6} (.*)/.exec(l);
+            const e = elem(titre ? "h3" : "p");
+            enLigne(e, titre ? titre[1] : l);
+            bloc.appendChild(e);
+          }
+          if (!bloc.childNodes.length) bloc.appendChild(elem("p", null, "Pas de notes pour cette version."));
+          return bloc;
+        }
+
+        function rendre() {
+          const liste = document.getElementById("liste");
+          const chapo = document.getElementById("chapo");
+          chapo.textContent = "";
+          if (!donnees) return;
+          const versions = donnees.versions || [];
+
+          chapo.appendChild(document.createTextNode("Ce qui a changé dans Trame, version par version. Source : "));
+          const source = elem("button", "lien", "les versions publiées sur GitHub");
+          source.title = "Ouvrir la page des versions de Trame sur GitHub";
+          source.onclick = () => ipc({ m: "nouvelOnglet", url: DEPOT });
+          chapo.appendChild(source);
+          if (donnees.enCours) chapo.appendChild(document.createTextNode(" · lecture en cours…"));
+          else if (donnees.luMs) chapo.appendChild(document.createTextNode(" · lu " + depuis(donnees.luMs)));
+          const relire = elem("button", "lien", "Relire");
+          relire.title = "Relire les notes sur GitHub maintenant";
+          relire.disabled = !!donnees.enCours;
+          relire.onclick = () => ipc({ m: "nouveautesRelire" });
+          chapo.appendChild(document.createTextNode(" · "));
+          chapo.appendChild(relire);
+
+          liste.textContent = "";
+          if (!versions.length) {
+            const v = elem("div", "vide");
+            v.appendChild(elem("b", null, donnees.enCours ? "Chargement…" : "Rien à montrer pour l'instant"));
+            v.appendChild(document.createTextNode(donnees.enCours ? "Lecture des versions publiées." : "GitHub n'a pas répondu et aucune copie n'est encore gardée. « Relire » pour réessayer."));
+            liste.appendChild(v);
+            return;
+          }
+          versions.forEach((v, i) => {
+            const d = elem("details", "version");
+            d.dataset.version = v.version;
+            // À la première ouverture : la plus récente, et la version proposée si elle est plus récente.
+            if (premierRendu ? i === 0 : ouvertes.has(v.version)) d.open = true;
+            if (d.open) ouvertes.add(v.version);
+            d.addEventListener("toggle", () => (d.open ? ouvertes.add(v.version) : ouvertes.delete(v.version)));
+            const s = elem("summary");
+            s.appendChild(elem("span", "num", v.version));
+            s.appendChild(elem("span", "titre", v.titre));
+            const fin = elem("span", "fin");
+            if (v.version === donnees.installee) fin.appendChild(elem("span", "pastille installee", "installée"));
+            else if (donnees.disponible && v.version === donnees.disponible && plusRecente(v.version, donnees.installee))
+              fin.appendChild(elem("span", "pastille dispo", "disponible"));
+            fin.appendChild(elem("span", "date", date(v.date)));
+            s.appendChild(fin);
+            d.appendChild(s);
+            const n = notes(v.notes);
+            if (v.url) {
+              const bas = elem("div", "bas");
+              const b = elem("button", "lien", "Voir sur GitHub");
+              b.title = v.url;
+              b.onclick = () => ipc({ m: "nouvelOnglet", url: v.url });
+              bas.appendChild(b);
+              n.appendChild(bas);
+            }
+            d.appendChild(n);
+            liste.appendChild(d);
+          });
+          premierRendu = false;
+        }
+
+        window.trame = {
+          etat(s) { if (window.TrameTeintes) window.TrameTeintes.suivre(s); },
+          nouveautes(d) { donnees = d; rendre(); },
+          budget() {}, resultats() {}, toast() {}, focusCouture() {},
+        };
+        ipc({ m: "pret" });
+        ipc({ m: "nouveautes" });
+      })();
+    </script>
+  </body>
+</html>

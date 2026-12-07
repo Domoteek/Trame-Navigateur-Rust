@@ -2718,6 +2718,7 @@ function rendreMenuPage(s) {
   }
   colonne.appendChild(elem("div", "menu-section", "Aide"));
   colonne.appendChild(lignePage("Notice de Trame", "F1 · tous les raccourcis : Ctrl+/", "aide", { m: "raccourci", action: "aide" }));
+  colonne.appendChild(lignePage("Nouveautés", "ce qui a changé, version par version", "etoile", { m: "raccourci", action: "nouveautes" }));
   placerMenuPage();
   ajusterHauteur();
 }

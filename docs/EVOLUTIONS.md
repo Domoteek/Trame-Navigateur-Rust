@@ -2144,6 +2144,39 @@ Banc `outils/eprouver-nuit-douce.mjs` étendu : page « boutique » (photo et ca
 sombre ; tout le reste du banc toujours bon. Capture vérifiée à l'œil. L'accueil connecté
 lui-même n'est pas joignable par le banc (profil jetable).
 
+## 18. 2026-12-07 — Nouveautés : le journal des changements, tiré de GitHub
+
+Demande de Clément : « un change log qui récupère les informations du GitHub ». Chaque version est
+publiée sur GitHub avec ses notes en français (`outils/release-github.mjs`) : 62 au 07/12, lisibles
+sans compte. Maquette `docs/maquettes/nouveautes.html` (7 variantes) ; choix de Clément : **1, 4 et 6**.
+
+- **Lecture** (`src/nouveautes.rs`) : API des releases par `curl.exe` (comme `maj.rs`), brouillons
+  et préversions écartés, tri numérique, titre court (« Trame X — » retiré, majuscule initiale).
+  Copie dans le profil (`nouveautes.json`) : la page marche hors ligne. Lue au démarrage AVANT la
+  fiche de mise à jour, dans le même fil, pour que la proposition puisse dire ce qu'elle apporte ;
+  relue quand la page s'ouvre si la copie a plus de 10 min, ou sur « Relire ».
+- **1 · Page Nouveautés** (`ui/nouveautes.html`, `trame://localhost/nouveautes.html`) : une carte
+  par version, la plus récente dépliée, pastilles « installée » / « disponible », Markdown des
+  notes construit en éléments (jamais d'`innerHTML` : le texte vient du réseau), « Voir sur
+  GitHub ». Les notes ne passent pas par l'état poussé à chaque image : la page les demande
+  (`{ m: "nouveautes" }`). Entrées : menu ⋯ → Aide → Nouveautés, Réglages → Général → Mises à
+  jour, fiche « Sauvegarde, téléchargements et mises à jour » de la Notice.
+- **4 · Carte « Trame est à jour »** (`app/nouveautes.rs`, `CARTE_A_JOUR`) : au premier démarrage
+  d'une version PLUS RÉCENTE que `version_vue` (pas une première installation), une fois l'interface
+  prête (≥ 5 s, notes fraîches attendues jusqu'à 20 s), dans l'onglet affiché, avec le titre de la
+  version ; abandonnée après 2 min sans onglet. Même style que la proposition de mise à jour.
+- **6 · Résumé dans la proposition** (`popup_maj`) : une ligne par version entre l'installée et la
+  proposée (4 au plus, puis « … et N autres »), et « Tout lire… » vers la page.
+- Les deux boutons posés dans les pages envoient `nouveautesVoir`, **signé** (jeton de lancement) :
+  une page qui l'imite n'ouvre rien.
+
+Banc `outils/eprouver-nouveautes.mjs` (notes remplacées par un fichier local,
+`TRAME_NOUVEAUTES_SOURCE`) : A. profil revenu en version précédente → carte avec titre, imitation
+sans jeton refusée, vrai clic → page (versions, tri, brouillon écarté, pastille, Markdown sans
+HTML), copie écrite ; B. `TRAME_SONDE_MAJ` (proposition simulée, rien n'est téléchargé) → résumé
+des deux versions manquées, vrai clic sur « Tout lire… » → pastille « disponible ». Tout bon.
+Lecture réelle de GitHub vérifiée (62 versions, capture). `cargo test` 305/305, `tester-ui` 135/135.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

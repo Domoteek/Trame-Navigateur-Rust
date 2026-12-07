@@ -32,6 +32,8 @@ pub const HAUTEUR_PANNEAU: f64 = 420.0;
 /// Page de reglages interne.
 pub const PAGE_REGLAGES: &str = "trame://localhost/reglages.html";
 pub const PAGE_TELECHARGEMENTS: &str = "trame://localhost/telechargements.html";
+/// Ce qui a change, version par version (`app/nouveautes.rs`).
+pub const PAGE_NOUVEAUTES: &str = "trame://localhost/nouveautes.html";
 /// Page qui explique qu'aucun tunnel (VPN) n'est monté alors qu'il est exigé.
 pub const PAGE_TUNNEL: &str = "trame://localhost/tunnel.html";
 
@@ -150,6 +152,8 @@ pub enum UserEvent {
     MoteurListe(Vec<crate::moteur_ext::Chargee>),
     /// La fiche produit a repondu : une version plus recente est-elle annoncee ?
     Maj(Option<crate::maj::Nouveaute>),
+    /// Les notes des versions, lues sur GitHub (`None` : injoignable), page « Nouveautés ».
+    Nouveautes(Option<Vec<crate::nouveautes::Version>>),
     /// Taille du contenu de la fenetre d'extension ouverte (pixels CSS).
     TaillePopup { largeur: f64, hauteur: f64 },
     /// Texte d'une page lue (memoire de lecture), rendu par le script de lecture.
@@ -313,6 +317,12 @@ pub struct App {
     aide: aide::EtatAide,
     /// Ce que la verification d'apres mise a jour a repare, dit une fois l'interface prete.
     message_demarrage: Option<String>,
+    /// Notes des versions (copie du profil, relue sur GitHub) : `app/nouveautes.rs`.
+    nouveautes: crate::nouveautes::Copie,
+    /// Lecture sur GitHub en cours (une seule a la fois).
+    nouveautes_en_cours: bool,
+    /// Premier demarrage d'une nouvelle version : la carte « Trame est a jour » reste a poser.
+    annonce_version: Option<String>,
     /// Page a charger dans un onglet des qu'il est entierement mis en place.
     navigation_differee: std::collections::HashMap<TabId, String>,
     /// Les extensions du dossier ont-elles ete comparees a celles du moteur (au demarrage) ?
@@ -463,6 +473,7 @@ pub struct App {
 
 mod aide;
 mod depannage;
+mod nouveautes;
 mod rangement;
 mod rangement_existant;
 mod fenetre;
@@ -877,6 +888,9 @@ impl App {
             incrustes: std::collections::HashSet::new(),
             aide: aide::EtatAide::default(),
             message_demarrage: None,
+            nouveautes: crate::nouveautes::Copie::default(),
+            nouveautes_en_cours: false,
+            annonce_version: None,
             zap_profil: None,
             derniere_mesure: probe::Mesure::default(),
             nettoyage: std::sync::Arc::new((
@@ -1135,11 +1149,29 @@ impl App {
         // Mise a jour : la fiche produit est lue en fil annexe, pour ne pas retarder l'affichage.
         // Un profil jetable (`TRAME_PROFIL`, celui des bancs d'essai) ne va pas chercher de mise
         // a jour : un essai ne doit ni ouvrir d'onglet ni telecharger quoi que ce soit.
-        if std::env::var_os("TRAME_PROFIL").is_none() {
+        // Les notes des versions (page « Nouveautes », resume de la proposition) sont lues AVANT la
+        // fiche, dans le meme fil : la proposition qui suit peut ainsi dire ce que la version apporte.
+        // Un banc d'essai ne les lit que s'il donne sa propre source (`TRAME_NOUVEAUTES_SOURCE`) ;
+        // `TRAME_SONDE_MAJ=X.Y.Z` y simule une mise a jour proposee (le popup, sans rien telecharger).
+        self.nouveautes = crate::nouveautes::charger(&self.profil.racine().join("nouveautes.json"));
+        let banc = std::env::var_os("TRAME_PROFIL").is_some();
+        let lire_notes = !banc || std::env::var_os("TRAME_NOUVEAUTES_SOURCE").is_some();
+        let sonde_maj = std::env::var("TRAME_SONDE_MAJ").ok().filter(|_| banc);
+        if lire_notes || !banc || sonde_maj.is_some() {
+            self.nouveautes_en_cours = lire_notes;
             let proxy = self.proxy.clone();
             std::thread::spawn(move || {
-                let nouveaute = crate::maj::verifier(crate::maj::ACTUELLE);
-                let _ = proxy.send_event(UserEvent::Maj(nouveaute));
+                if lire_notes {
+                    let _ = proxy.send_event(UserEvent::Nouveautes(crate::nouveautes::telecharger()));
+                }
+                if let Some(version) = sonde_maj {
+                    std::thread::sleep(std::time::Duration::from_secs(6));
+                    let url = "http://127.0.0.1:9/sonde-maj.exe".to_string();
+                    let _ = proxy.send_event(UserEvent::Maj(Some(crate::maj::Nouveaute { version, url })));
+                } else if !banc {
+                    let nouveaute = crate::maj::verifier(crate::maj::ACTUELLE);
+                    let _ = proxy.send_event(UserEvent::Maj(nouveaute));
+                }
             });
         }
         self.extensions_chrome = self.profil.racine().join("extensions-chrome");
@@ -4168,6 +4200,7 @@ impl App {
             }
             UserEvent::Doublon { id, de } => self.doublon_trouve(id, de),
             UserEvent::Maj(nouveaute) => self.maj(nouveaute),
+            UserEvent::Nouveautes(versions) => self.nouveautes_lues(versions),
             UserEvent::Telechargement {
                 url,
                 chemin,
@@ -4391,7 +4424,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             self.fermer_apercu();
         }
 
-        if self.traiter_ipc_outils(source, m, &v) || self.traiter_ipc_fenetre(source, m, &v) || self.traiter_ipc_aide(m, &v) || self.traiter_ipc_rangement(m, &v) || self.traiter_ipc_depannage(m) {
+        if self.traiter_ipc_outils(source, m, &v) || self.traiter_ipc_fenetre(source, m, &v) || self.traiter_ipc_aide(m, &v) || self.traiter_ipc_rangement(m, &v) || self.traiter_ipc_depannage(m) || self.traiter_ipc_nouveautes(source, m) {
             return;
         }
 
@@ -5923,6 +5956,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             }
             "reglages" => self.ouvrir_reglages(),
             "telechargements" => self.ouvrir_page_interne(PAGE_TELECHARGEMENTS),
+            "nouveautes" => self.ouvrir_page_interne(PAGE_NOUVEAUTES),
             "zap" => self.basculer_zap(),
             "trame" => self.basculer_trame(),
             "veille" => {
@@ -6118,6 +6152,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             }
             "reglages" => self.ouvrir_reglages(),
             "telechargements" => self.ouvrir_page_interne(PAGE_TELECHARGEMENTS),
+            "nouveautes" => self.ouvrir_page_interne(PAGE_NOUVEAUTES),
             "ongletSuivant" | "ongletPrecedent" => {
                 let ids: Vec<TabId> = self.session.onglets.iter().map(|o| o.id).collect();
                 if ids.len() < 2 {
@@ -6485,7 +6520,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             info!("mise a jour : {} disponible ({})", nouveaute.version, nouveaute.url);
             self.signaler(&format!("Trame {} est disponible.", nouveaute.version));
         }
-        let js = popup_maj(&nouveaute.version, crate::maj::ACTUELLE, &self.palette());
+        let js = popup_maj(&nouveaute.version, crate::maj::ACTUELLE, &self.resume_maj(&nouveaute.version), &self.palette());
         match self.actif {
             Some(id) => {
                 info!("mise a jour : popup pose dans l'onglet {id}");
@@ -6516,6 +6551,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         self.signaler("Recherche d'une mise à jour…");
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
+            let _ = proxy.send_event(UserEvent::Nouveautes(crate::nouveautes::telecharger()));
             let nouveaute = crate::maj::verifier(crate::maj::ACTUELLE);
             let _ = proxy.send_event(UserEvent::Maj(nouveaute));
         });
@@ -8189,6 +8225,30 @@ const POPUP_MAJ: &str = r#"(function () {
   var detail = document.createElement('div');
   detail.textContent = 'Trame __VERSION__  ·  installée : __ACTUELLE__';
   detail.setAttribute('style', 'font-size:12.5px;color:#9fb0c9;margin-bottom:15px');
+  // Ce que la mise a jour apporte : une ligne par version, tiree des notes GitHub
+  // (`src/nouveautes.rs`). Au-dela de 4 versions, les plus recentes et « … et N autres ».
+  var resume = __RESUME__;
+  var liste = null;
+  if (resume.length) {
+    detail.style.marginBottom = '8px';
+    liste = document.createElement('ul');
+    liste.setAttribute('style', 'margin:0 0 14px;padding-left:18px;font-size:12.5px;line-height:1.45;color:#cfd8e6');
+    resume.slice(0, 4).forEach(function (r) {
+      var li = document.createElement('li');
+      li.setAttribute('style', 'margin:3px 0');
+      var b = document.createElement('b');
+      b.textContent = r[0];
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(' — ' + r[1]));
+      liste.appendChild(li);
+    });
+    if (resume.length > 4) {
+      var plus = document.createElement('li');
+      plus.setAttribute('style', 'margin:3px 0;color:#9fb0c9;list-style:none');
+      plus.textContent = '… et ' + (resume.length - 4) + ' autre(s)';
+      liste.appendChild(plus);
+    }
+  }
   var rangee = document.createElement('div');
   rangee.setAttribute('style', 'display:flex;gap:10px;justify-content:flex-end');
   function bouton(texte, fond, encre, message) {
@@ -8201,6 +8261,19 @@ const POPUP_MAJ: &str = r#"(function () {
       try { window.__trame_signe(message, J); } catch (err) {}
     });
     rangee.appendChild(b);
+  }
+  if (resume.length) {
+    // « Tout lire… » : la page Nouveautes (message signe, la boite reste ouverte).
+    var lire = document.createElement('a');
+    lire.textContent = 'Tout lire…';
+    lire.href = '#';
+    lire.setAttribute('style', 'margin-right:auto;align-self:center;font-size:12.5px;color:' + T.accent + ';text-decoration:none;cursor:pointer');
+    lire.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!e.isTrusted) return;
+      try { window.__trame_signe('nouveautesVoir', J); } catch (err) {}
+    });
+    rangee.appendChild(lire);
   }
   bouton('Plus tard', T.surface2, '#e9eefa', 'majPlusTard');
   // Texte sombre sur l'accent : lisible sur le bleu comme sur l'ambre ou la menthe. Mais en teinte
@@ -8220,15 +8293,22 @@ const POPUP_MAJ: &str = r#"(function () {
   bouton('Installer', clarte(T.accent) >= 0.2 ? T.accent : '#60a5fa', '#0b0f17', 'majInstaller');
   boite.appendChild(titre);
   boite.appendChild(detail);
+  if (liste) boite.appendChild(liste);
   boite.appendChild(rangee);
   (document.body || document.documentElement).appendChild(boite);
 })();"#;
 
 /// Le popup, avec les deux versions ecrites dedans.
-fn popup_maj(disponible: &str, actuelle: &str, palette: &crate::teinte::Palette) -> String {
+///
+/// `resume` : ce que la mise a jour apporte, une ligne par version (numero, titre), lu dans les
+/// notes GitHub (variante 6 de `docs/maquettes/nouveautes.html`). Vide : la boite d'avant.
+fn popup_maj(disponible: &str, actuelle: &str, resume: &[(String, String)], palette: &crate::teinte::Palette) -> String {
+    // JSON, donc deja echappe pour une chaine JS ; `</` coupe pour ne jamais fermer un <script>.
+    let resume = serde_json::to_string(resume).unwrap_or_else(|_| "[]".into()).replace("</", "<\\/");
     crate::jeton::poser(&crate::teinte::injecter(POPUP_MAJ, palette))
         .replace("__VERSION__", disponible)
         .replace("__ACTUELLE__", actuelle)
+        .replace("__RESUME__", &resume)
 }
 
 /// Lance le setup d'une mise a jour, puis rallume Trame.
@@ -8405,7 +8485,8 @@ fn adresse_moteur(url: &str) -> String {
 /// `trame://localhost/...` pour que les pages internes restent reconnaissables.
 /// Messages d'une page web qui AGISSENT sur Trame : ils ne passent que s'ils portent le jeton de
 /// ce lancement (`src/jeton.rs`), donc s'ils viennent d'un script que Trame a pose lui-meme.
-const SIGNES: [&str; 8] = [
+const SIGNES: [&str; 9] = [
+    "nouveautesVoir",
     "raccourci",
     "lienACote",
     "coupDoeil",
@@ -8445,6 +8526,9 @@ impl Droits {
             // Boutons du popup de mise a jour, et seulement tant qu'une mise a jour est proposee :
             // l'installation ne peut viser que le setup publie dans la fiche.
             "majInstaller" | "majPlusTard" if self.distant => self.signe && self.maj_proposee,
+            // « Voir les nouveautes » de la carte d'apres mise a jour et du popup : ouvre une page
+            // interne en lecture, rien d'autre — le jeton suffit.
+            "nouveautesVoir" if self.distant => self.signe && !self.apercu,
             // Boutons d'une astuce, et seulement tant qu'elle est affichee.
             "astuceFaire" | "astuceVue" | "astucesCouper" if self.distant => self.signe && self.astuce_affichee,
             _ => !self.distant,
@@ -8741,7 +8825,11 @@ mod tests {
             assert!(script.contains("__TRAME_TEINTE__"), "un script pose dans les pages ignore la teinte");
         }
         let ambre = crate::teinte::palette("ambre", None);
-        let popup = popup_maj("9.9.9", "0.4.43", &ambre);
+        let popup = popup_maj("9.9.9", "0.4.43", &[], &ambre);
+        assert!(popup.contains("var resume = [];"), "sans notes : la boite d'avant");
+        let avec = popup_maj("9.9.9", "0.4.43", &[("9.9.9".into(), "titre </script> « x »".into())], &ambre);
+        assert!(avec.contains(r#"[["9.9.9","titre <\/script> « x »"]]"#), "resume pose en JSON, sans fermer de balise");
+        assert!(avec.contains("nouveautesVoir"));
         assert!(popup.contains("\"accent\":\"#fbbf24\"") && popup.contains("T.accent"), "le bouton Installer prend l'accent");
         assert!(!popup.contains("__TRAME_TEINTE__") && !popup.contains("#2563eb"));
         assert!(popup.contains("Trame 9.9.9"));
