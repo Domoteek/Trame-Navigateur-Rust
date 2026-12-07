@@ -393,7 +393,7 @@
             </div>
           </div>
 
-          <div class="groupe" data-mots="mise à jour version installer vérifier">
+          <div class="groupe" data-mots="mise à jour version installer vérifier nouveautés changements journal quoi de neuf">
             <h3>Mises à jour</h3>
             <div class="carte">
               <div class="ligne">
@@ -409,6 +409,13 @@
                   <span id="maj-etat">—</span>
                 </div>
                 <button class="principal" id="maj-installer" hidden>Installer</button>
+              </div>
+              <div class="ligne">
+                <div class="libelle">
+                  <b>Nouveautés</b>
+                  <span>Ce qui a changé dans Trame, version par version, lu sur GitHub.</span>
+                </div>
+                <button id="btn-nouveautes">Voir les nouveautés</button>
               </div>
             </div>
           </div>
@@ -1282,6 +1289,7 @@
         // « Installer » lance le setup deja telecharge (l'installeur ferme Trame lui-meme : il remplace
         // trame.exe). L'affichage suit `etat`, que l'hote pousse — sans crochet dans `rendre()`.
         $("maj-verifier").onclick = () => ipc({ m: "majVerifier" });
+        $("btn-nouveautes").onclick = () => ipc({ m: "nouveautesVoir" });
         $("maj-installer").onclick = () => ipc({ m: "majInstaller" });
 
         // Apparence : une pastille par teinte. L'hote la garde dans reglages.json ; la coquille se

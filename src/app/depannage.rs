@@ -51,6 +51,11 @@ impl App {
             return;
         }
         let avant = std::mem::replace(&mut self.reglages.version_vue, version.to_string());
+        // Une vraie mise a jour (pas une premiere installation, pas un retour en arriere) : la
+        // carte « Trame est a jour » se posera une fois l'interface prete (`app/nouveautes.rs`).
+        if !avant.is_empty() && crate::maj::plus_recente(version, &avant) {
+            self.annonce_version = Some(version.to_string());
+        }
         let reparees = self.profil.verifier_extensions_livrees(&self.racine_extensions_livrees(), false);
         self.profil.sauver_reglages(&self.reglages);
         info!(
@@ -77,6 +82,7 @@ impl App {
 
     /// Au battement : dit, une fois l'interface prête, ce que la vérification a réparé.
     pub(super) fn depannage_tick(&mut self, now: u64) {
+        self.annoncer_version(now);
         if now.saturating_sub(self.demarrage_ms) < 4_000 {
             return;
         }

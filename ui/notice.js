@@ -287,7 +287,8 @@ window.NOTICE = {
         { "titre": "Rangement", "texte": "Réglages → Téléchargements → « Ranger les téléchargements » : chaque fichier arrive directement dans son sous-dossier (Images, Vidéos, Documents…), selon son type ou selon une règle (« tout ce qui vient de pronote.fr → École »). Les règles passent avant les types ; « Essayer » montre où irait un fichier. Sur la page des téléchargements, « Remettre à la racine » annule un rangement." },
         { "titre": "Doublons", "texte": "Quand un fichier arrive alors qu'un identique (même contenu, octet par octet) est déjà là, la page des téléchargements affiche « Déjà là » : « Garder les deux », ou « Mettre celui-ci à la Corbeille » (récupérable). Se coupe dans Réglages → Téléchargements → Options." },
         { "titre": "Ranger ce qui est déjà en vrac", "texte": "Réglages → Téléchargements → « Voir l'aperçu… » : Trame montre où irait chaque fichier déjà à la racine, puis range sur « Ranger ». Les noms ne changent pas. « Défaire » remet tout en place pendant 30 jours." },
-        { "titre": "Mises à jour", "texte": "Trame propose seul une nouvelle version (fenêtre en bas à droite) : « Installer » suffit." }
+        { "titre": "Mises à jour", "texte": "Trame propose seul une nouvelle version (fenêtre en bas à droite), avec ce qu'elle apporte : « Installer » suffit, « Tout lire… » montre les notes complètes. Au premier démarrage d'une nouvelle version, une carte dit « Trame est à jour »." },
+        { "titre": "Nouveautés", "texte": "Menu ⋯ → Nouveautés, ou Réglages → Général : ce qui a changé, version par version, lu sur GitHub (une copie reste sur le PC pour le hors ligne). La version installée porte une pastille." }
       ],
       "conseils": [
         "Les favoris s'exportent et s'importent au format de Chrome, Edge et Firefox, dossiers compris.",
@@ -296,9 +297,10 @@ window.NOTICE = {
       ],
       "actions": [
         { "libelle": "Téléchargements", "commande": "telechargements" },
+        { "libelle": "Nouveautés", "commande": "nouveautes" },
         { "libelle": "Réglages", "commande": "reglages" }
       ],
-      "mots": ["sauvegarde", "sauvegarder", "restaurer", "exporter", "importer", "téléchargement", "téléchargements", "fichier", "ranger", "rangement", "trier", "classer", "vrac", "doublon", "doublons", "double", "corbeille", "défaire", "folderfresh", "mise à jour", "version", "réglages", "paramètres", "options"],
+      "mots": ["sauvegarde", "sauvegarder", "restaurer", "exporter", "importer", "téléchargement", "téléchargements", "fichier", "ranger", "rangement", "trier", "classer", "vrac", "doublon", "doublons", "double", "corbeille", "défaire", "folderfresh", "mise à jour", "version", "nouveautés", "nouveauté", "changements", "journal des changements", "changelog", "quoi de neuf", "réglages", "paramètres", "options"],
       "voir": ["rail-acces", "extensions"]
     },
     {

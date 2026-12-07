@@ -26,6 +26,7 @@ mod log;
 mod maj;
 mod mandataire;
 mod model;
+mod nouveautes;
 mod ombre;
 mod moteur_ext;
 mod moteur;
