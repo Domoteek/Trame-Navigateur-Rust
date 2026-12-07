@@ -13,6 +13,9 @@
  *                        jaune #FFC629, étiquette teintée, carte ajoutée après coup comme React) ;
  *   - wiki             : imite Wikipédia (body blanc, conteneurs SANS fond, infobox #f8f9fa) :
  *                        aucun élément sans fond ne doit en recevoir un (les « carrés sombres ») ;
+ *   - boutique         : imite Amazon (2026-12-07) : photo à fond blanc et carte ENTIÈRE en
+ *                        `mix-blend-mode: multiply` sur une tuile gris clair, étiquette rouge à
+ *                        texte blanc dans la carte, titre au `!important` plus spécifique ;
  *   - sombre           : page déjà sombre par body -> Nuit douce se retire ;
  *   - sombre-conteneur : page sombre par un conteneur (body transparent) -> se retire aussi ;
  *   - le vrai Wikipédia (réseau), si joignable.
@@ -69,6 +72,18 @@ const PAGES = {
     <p>Un paragraphe <b>gras</b> et un <a href="#">lien</a>.</p><div class="bandeau" data-origine="clair">Bandeau bleu pâle (fond à lui, assombri)</div><div style="background:#fc3;padding:4px">Accent jaune (gardé)</div>
     <ul><li>Une liste</li></ul><pre>du code</pre></div></main></div></body></html>`,
   sombre: `<!doctype html><title>sombre</title><body style="background:#111;color:#ddd"><h1>Déjà sombre</h1><p>Rien à faire.</p></body>`,
+  boutique: `<!doctype html><html><head><title>boutique</title><style>
+    body { margin: 0; background: #fff; color: #0f1111; font-family: sans-serif }
+    .tuile { background: #f7f8f8; width: 220px; padding: 10px; display: inline-block; margin: 10px }
+    .tuile img { mix-blend-mode: multiply; width: 200px; height: 120px; display: block }
+    .carte { mix-blend-mode: multiply; background: #f7f8f8; width: 220px; padding: 10px; display: inline-block; margin: 10px }
+    .etiquette { background: #cc0c39; color: #fff; padding: 2px 6px }
+    .a-carousel-heading.a-inline-block { color: #333 !important }
+  </style></head><body data-origine="clair">
+    <h2 class="a-carousel-heading a-inline-block">Offres recommandées pour vous</h2>
+    <div class="tuile" data-origine="clair"><img id="photo" alt="" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="200" height="120" fill="white"/><circle cx="100" cy="60" r="40" fill="%23e0a030"/></svg>')}"><div>Aspirateur balai</div></div>
+    <div class="carte" id="carte" data-origine="clair"><div>Souris sans fil</div><span class="etiquette">Prix plus bas 30j</span></div>
+  </body></html>`,
   "sombre-conteneur": `<!doctype html><title>sombre-conteneur</title><body style="margin:0">
     <div style="min-height:100vh;background:#1a1a18;color:#f2f0ea"><h1>Sombre par un conteneur</h1><p>Rien à faire.</p></div></body>`,
 };
@@ -147,6 +162,8 @@ const MESURE = `(() => {
     marquesSansFondDOrigine: marques.filter((el) => !el.hasAttribute("data-origine") && !el.closest("[data-origine-reel]")).map((el) => el.tagName.toLowerCase() + "." + el.className).slice(0, 10),
     fondH1: getComputedStyle(document.querySelector("h1") || document.body).color,
     jaune: document.getElementById("jaune") ? getComputedStyle(document.getElementById("jaune")).backgroundColor : null,
+    // Un élément en mélange qui assombrit, posé sur un fond sombre : il devient sombre lui-même.
+    melangesSurSombre: [...document.querySelectorAll("body *")].filter((el) => ["multiply", "darken", "color-burn"].includes(getComputedStyle(el).mixBlendMode) && el.getClientRects().length && L(fond(el.parentElement || el)) < 0.2).map((el) => el.tagName.toLowerCase() + "." + String(el.className).slice(0, 30)).slice(0, 8),
     fondVu: (() => { const c = fond(document.elementFromPoint(innerWidth / 2, innerHeight / 2) || document.body); return L(c).toFixed(2); })(),
   };
 })()`;
@@ -176,6 +193,13 @@ try {
   ok(m.jaune === "rgb(255, 198, 41)", "le bouton jaune reste jaune");
   ok(m.marques >= 3, `conteneur et cartes assombris, la carte tardive comprise (${m.marques} marques)`);
 
+  await aller(`${ICI}/boutique`);
+  m = await mesurer("/boutique");
+  console.log("\nboutique (multiply, étiquette rouge, titre en !important)\n  ", JSON.stringify(m));
+  ok(m.feuille, "Nuit douce s'applique");
+  ok(m.illisibles.length === 0, `tout le texte est lisible (${m.textes} éléments) ${m.illisibles.join(" | ")}`);
+  ok(m.melangesSurSombre.length === 0, `aucun élément en multiply sur un fond sombre ${m.melangesSurSombre.join(" ")}`);
+
   await aller(`${ICI}/wiki`);
   m = await mesurer("/wiki");
   console.log("\nwiki (conteneurs sans fond, infobox claire)\n  ", JSON.stringify(m));
@@ -192,6 +216,36 @@ try {
   }
 
   if (!SANS_RESEAU) {
+    // Une vraie fiche Amazon (premier résultat d'une recherche) : carrousels en multiply.
+    await aller("https://www.amazon.fr/s?k=aspirateur+balai");
+    await pause(7000);
+    const rech = (await cibles(PORT_CDP)).find((t) => t.type === "page" && t.url.includes("amazon.fr/s"));
+    if (rech) {
+      const r = await connecter(rech.webSocketDebuggerUrl);
+      await r.envoyer("Runtime.enable");
+      const fiche = await r.evaluer(`(() => { const x = document.querySelector("#sp-cc-rejectall-link"); if (x) x.click(); const a = document.querySelector("a[href*='/dp/']"); return a ? a.href : null; })()`);
+      r.fermer();
+      if (fiche) {
+        await aller(fiche);
+        await pause(8000);
+        const f = (await cibles(PORT_CDP)).find((t) => t.type === "page" && t.url.includes("/dp/"));
+        const pf = await connecter(f.webSocketDebuggerUrl);
+        await pf.envoyer("Runtime.enable");
+        for (let y = 1000; y <= 7000; y += 1000) {
+          await pf.evaluer(`scrollTo(0, ${y}); true`);
+          await pause(900);
+        }
+        pf.fermer();
+        m = await mesurer("/dp/", 2500);
+        const part = m.textes ? m.illisibles.length / m.textes : 1;
+        console.log("\nvraie fiche Amazon\n  ", JSON.stringify({ ...m, illisibles: m.illisibles.slice(0, 10) }));
+        console.log(`   ${m.illisibles.length} élément(s) sous 4,5 sur ${m.textes}`);
+        ok(m.feuille, "Nuit douce s'applique");
+        ok(part <= 0.02, `au plus 2 % de texte sous 4,5 (${(part * 100).toFixed(1)} %)`);
+        ok(m.melangesSurSombre.length === 0, `aucun élément en multiply sur un fond sombre ${m.melangesSurSombre.join(" ")}`);
+      } else ok(false, "fiche Amazon introuvable dans la recherche");
+    } else ok(false, "recherche Amazon injoignable");
+
     await aller("https://fr.wikipedia.org/wiki/Marie_Curie");
     m = await mesurer("wikipedia.org/wiki/Marie_Curie", 8000);
     const part = m.textes ? m.illisibles.length / m.textes : 1;
