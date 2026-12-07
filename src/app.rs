@@ -519,11 +519,28 @@ fn rect_physique(r: wry::Rect) -> (i32, i32, i32, i32) {
 /// fuite restait) et n'obéit qu'à `--webrtc-ip-handling-policy`.
 pub fn arguments_navigateur_tunnel(port: u16) -> String {
     format!(
-        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-         --proxy-server=socks5://127.0.0.1:{port} \
-         --webrtc-ip-handling-policy=disable_non_proxied_udp"
+        "{} --proxy-server=socks5://127.0.0.1:{port} \
+         --webrtc-ip-handling-policy=disable_non_proxied_udp",
+        ARGUMENTS_NAVIGATEUR
     )
 }
+
+/// Les arguments du moteur, toujours (avec ou sans tunnel) : ceux de wry par défaut, plus
+/// `--disable-direct-composition-video-overlays`.
+///
+/// Constat de Clément (2026-12-07, RTX 4060, deux écrans) : en plein écran, sur une vidéo
+/// d'anime-sama, une IMAGE FIGÉE du curseur restait quelques secondes sur la vidéo alors que le
+/// vrai pointeur partait ailleurs (jusqu'à l'autre écran). La vidéo plein écran passe par une
+/// couche matérielle de la carte graphique (« overlay » DirectComposition / MPO), qui garde
+/// l'image du curseur sur certaines cartes NVIDIA à plusieurs écrans — défaut connu de Chromium et
+/// d'Edge. Couper ces couches pour la vidéo (le moteur la compose comme le reste de la page) a fait
+/// disparaître l'image figée : essai de Clément sur son Trame le 2026-12-07. Coût : un peu plus de
+/// travail pour la carte graphique, sans effet visible.
+///
+/// Ces arguments valent pour tout l'environnement WebView2 : chaque webview doit passer les mêmes
+/// (`habiller`), sinon la création échoue.
+pub const ARGUMENTS_NAVIGATEUR: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-direct-composition-video-overlays";
 
 /// Delai avant la mise en pause d'un onglet cache (5 min ; `TRAME_PAUSE_APRES_S` pour les tests).
 fn pause_apres_ms() -> u64 {
@@ -1411,7 +1428,7 @@ impl App {
                 info!("tunnel : exigé mais absent, le moteur est coupé d'Internet (port fermé {port})");
                 builder.with_additional_browser_args(&arguments_navigateur_tunnel(port))
             }
-            None => builder,
+            None => builder.with_additional_browser_args(ARGUMENTS_NAVIGATEUR),
         }
     }
 
@@ -8838,6 +8855,14 @@ mod tests {
         assert!(a.contains(" --webrtc-ip-handling-policy=disable_non_proxied_udp"), "le nom que WebView2 écoute");
         assert!(!a.contains("--force-webrtc"), "le nom de Chrome est ignoré par WebView2");
         assert!(a.contains("msSmartScreenProtection"), "les arguments par défaut de wry restent");
+        assert!(a.contains("--disable-direct-composition-video-overlays"), "même sous tunnel : pas de curseur figé sur la vidéo");
+    }
+
+    /// Sans tunnel aussi : les arguments de wry, plus la vidéo sans couche matérielle.
+    #[test]
+    fn la_video_plein_ecran_n_a_pas_de_couche_materielle() {
+        assert!(ARGUMENTS_NAVIGATEUR.contains("--disable-direct-composition-video-overlays"));
+        assert!(ARGUMENTS_NAVIGATEUR.contains("msWebOOUI,msPdfOOUI,msSmartScreenProtection"));
     }
 
     #[test]
