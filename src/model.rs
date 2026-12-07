@@ -894,6 +894,9 @@ fn est_zero(n: &u64) -> bool {
 pub struct PaquetZap {
     pub id: &'static str,
     pub titre: &'static str,
+    /// Mise en garde montree sous le titre ; un paquet qui en a une est livre ETEINT et
+    /// demande une confirmation pour s'allumer (« YouTube sans pub », choix de Clement 2026-12-07).
+    pub avertissement: &'static str,
     pub regles: Vec<RegleZap>,
 }
 
@@ -919,6 +922,7 @@ pub fn paquets_zap() -> Vec<PaquetZap> {
         PaquetZap {
             id: "anime-sama-sans-pub",
             titre: "Anime-Sama sans encarts de pub",
+            avertissement: "",
             regles: vec![
                 as_(".ad-container", "Encarts « Publicité » (côtés, sous le lecteur)"),
                 as_("#pubCollee", "Pub collée en bas de l'écran (petit écran)"),
@@ -926,9 +930,37 @@ pub fn paquets_zap() -> Vec<PaquetZap> {
                 as_("#ctAnnoncePub", "Annonce « Les pubs vous empêchent de regarder ? »"),
             ],
         },
+        // YouTube sans pub : les emplacements retires en 0.4.105 (`REGLES_PUB_RETIREES`, cote
+        // youtube.com) plus deux encarts. LIVRE ETEINT avec un avertissement : YouTube verifie ces
+        // emplacements et peut bloquer la lecture (videos noires chez un fils de Clement le
+        // 2026-11-29). Choix de Clement du 2026-12-07 (« option 2 ») : a chacun de l'allumer.
+        PaquetZap {
+            id: "youtube-sans-pub",
+            titre: "YouTube sans encarts de pub",
+            avertissement: "Risqué : YouTube peut détecter ces encarts masqués et bloquer la lecture \
+                            des vidéos. Si les vidéos restent noires, coupe ce paquet.",
+            regles: [
+                ("#masthead-ad", "Bannière de pub en tête de l'accueil"),
+                ("ytd-ad-slot-renderer", "Annonces dans le fil et les suggestions"),
+                ("ytd-display-ad-renderer", "Encarts publicitaires"),
+                ("ytd-promoted-sparkles-web-renderer", "Annonces sponsorisées"),
+                ("ytd-in-feed-ad-layout-renderer", "Annonces dans le fil"),
+                ("ytd-companion-slot-renderer", "Encart à côté du lecteur pendant une pub"),
+                ("#player-ads", "Zone de pub à côté du lecteur"),
+                ("ytd-merch-shelf-renderer", "Rayon de produits sous la vidéo"),
+            ]
+            .into_iter()
+            .map(|(s, l)| RegleZap {
+                paquet: "youtube-sans-pub".into(),
+                actif: false,
+                ..RegleZap::nouvelle("youtube.com", s, l)
+            })
+            .collect(),
+        },
         PaquetZap {
         id: "youtube-sans-shorts",
         titre: "YouTube sans Shorts",
+        avertissement: "",
         regles: vec![
             yt("ytd-rich-shelf-renderer[is-shorts]", "Rayon Shorts (accueil, abonnements)"),
             yt("ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model)", "Section Shorts de l'accueil"),
@@ -1751,7 +1783,16 @@ mod tests {
         let mut regles = regles_par_defaut();
         let avant = regles.len();
         let (ajoutees, traites) = installer_paquets_zap(&mut regles, &[]);
-        assert_eq!(traites, vec!["anime-sama-sans-pub".to_string(), "youtube-sans-shorts".to_string()]);
+        assert_eq!(traites, vec!["anime-sama-sans-pub", "youtube-sans-pub", "youtube-sans-shorts"]);
+        // « YouTube sans pub » arrive ETEINT (choix de Clement, 2026-12-07) ; les autres allumés.
+        assert!(regles.iter().filter(|r| r.paquet == "youtube-sans-pub").all(|r| !r.actif));
+        assert!(regles.iter().filter(|r| r.paquet == "anime-sama-sans-pub").all(|r| r.actif));
+        // Un profil d'avant 0.4.105 (règles de pub coupées) : rattachées au paquet, toujours coupées.
+        let mut ancien = vec![RegleZap { actif: false, ..RegleZap::nouvelle("youtube.com", "#masthead-ad", "pub") }];
+        installer_paquets_zap(&mut ancien, &[]);
+        let tete = ancien.iter().find(|r| r.selecteur == "#masthead-ad").unwrap();
+        assert!(tete.paquet == "youtube-sans-pub" && !tete.actif);
+        assert_eq!(ancien.iter().filter(|r| r.selecteur == "#masthead-ad").count(), 1);
         // Deux regles du paquet existaient deja a l'identique : rattachees, pas dupliquees.
         assert_eq!(regles.len(), avant + ajoutees);
         for p in paquets_zap() {

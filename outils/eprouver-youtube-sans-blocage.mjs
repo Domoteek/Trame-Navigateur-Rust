@@ -115,9 +115,13 @@ const zap = lire(fichierZap);
 const reglages = lire(fichierReglages);
 const pubAllumees = zap.filter((r) => PUB.some(([d, s]) => r.domaine === d && r.selecteur === s) && r.actif !== false);
 console.log(`      zap.json : ${zap.length} règles, ${zap.filter((r) => r.actif !== false).length} allumées`);
-ok(zap.length === PUB.length + 2, "aucune règle supprimée");
+// Les paquets livrés depuis (Anime-Sama, « YouTube sans encarts de pub » éteint) s'ajoutent : on ne
+// compte que les règles du profil d'avant.
+const avant = zap.filter((r) => !["anime-sama-sans-pub"].includes(r.paquet) && !(r.paquet === "youtube-sans-pub" && !PUB.some(([d, s]) => r.domaine === d && r.selecteur === s)));
+ok(avant.length === PUB.length + 2, "aucune règle supprimée");
 ok(pubAllumees.length === 0, "les 9 règles de pub sont coupées");
-ok(zap.filter((r) => r.actif !== false).length === 2, "Shorts et règle à soi gardées allumées");
+ok(zap.filter((r) => r.paquet === "youtube-sans-pub").every((r) => r.actif === false), "le paquet « YouTube sans encarts de pub » est livré éteint");
+ok(avant.filter((r) => r.actif !== false).length === 2, "Shorts et règle à soi gardées allumées");
 console.log(`      reglages.json : saute-pub=${reglages.extensions_etat?.["saute-pub"]}, pub_youtube_revue=${reglages.pub_youtube_revue}`);
 ok(reglages.extensions_etat?.["saute-pub"] === false && reglages.pub_youtube_revue === true, "saute-pub coupé, passage noté");
 ok(/pub YouTube : saute-pub coupe \(il etait allume\), 9 regle/.test(journal()), "le passage est noté au journal");

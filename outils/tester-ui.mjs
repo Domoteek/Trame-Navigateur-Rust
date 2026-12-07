@@ -1814,6 +1814,27 @@ async function suite() {
     await p.close();
   });
 
+  await cas("zappeur : un paquet risqué montre son avertissement et demande confirmation", async () => {
+    const p = await page("zap.html");
+    const etat = etatDeBase();
+    etat.zap = {
+      ouvert: true,
+      domaine: "youtube.com",
+      regles: [{ index: 0, domaine: "youtube.com", selecteur: "#masthead-ad", libelle: "Banniere", actif: false, paquet: "youtube-sans-pub" }],
+      paquets: [{ id: "youtube-sans-pub", titre: "YouTube sans encarts de pub", avertissement: "Risqué : YouTube peut bloquer la lecture." }],
+    };
+    await pousser(p, etat);
+    const texte = await p.$eval(".paquet .avertissement", (n) => n.textContent).catch(() => "");
+    verifier(texte.includes("Risqué"), `avertissement attendu sous le titre, vu « ${texte} »`);
+    await p.click(".paquet button");
+    verifier((await messages(p)).filter((m) => m.m === "zapPaquet").length === 0, "le premier clic ne doit rien allumer");
+    verifier((await p.$eval(".paquet button", (b) => b.textContent)).includes("quand même"), "le bouton demande confirmation");
+    await p.click(".paquet button");
+    const envoyes = (await messages(p)).filter((m) => m.m === "zapPaquet");
+    verifier(envoyes.length === 1 && envoyes[0].id === "youtube-sans-pub" && envoyes[0].actif === true, `second clic : ${JSON.stringify(envoyes)}`);
+    await p.close();
+  });
+
   // ---------------------------------------------------------------- raccourcis clavier
 
   await cas("raccourcis : le tableau des touches envoie les bonnes commandes", async () => {

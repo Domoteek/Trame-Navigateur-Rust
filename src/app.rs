@@ -3737,6 +3737,7 @@ impl App {
                 "paquets": crate::model::paquets_zap().iter().map(|p| json!({
                     "id": p.id,
                     "titre": p.titre,
+                    "avertissement": p.avertissement,
                 })).collect::<Vec<_>>(),
                 "maintenant": maintenant_ms(),
             },
