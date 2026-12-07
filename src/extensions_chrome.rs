@@ -514,6 +514,7 @@ const ADAPTATEUR: &str = r#"/* trame-adaptateur v2 */
 /// extension non adaptee marche comme avant. Le service worker est relu sur le disque a chaque
 /// demarrage du moteur ; le manifeste n'est pas touche.
 pub fn adapter(dossier: &Path) -> bool {
+    exclure_pages_trame(dossier);
     let Some(chemin) = service_worker(dossier) else {
         return false;
     };
@@ -534,6 +535,63 @@ pub fn adapter(dossier: &Path) -> bool {
             false
         }
     }
+}
+
+/// Les pages de Trame elle-meme (barre, rail, Reglages, Nouvel onglet…) : `http://trame.localhost`.
+const PAGES_TRAME: [&str; 2] = ["http://trame.localhost/*", "https://trame.localhost/*"];
+
+/// Retire les pages de Trame des scripts de contenu de l'extension (`exclude_matches` de chaque
+/// entree de `content_scripts`). Rend vrai si le manifeste a change.
+///
+/// Les pages de Trame sont servies en `http://trame.localhost` : pour Chromium, ce sont des pages
+/// web comme les autres, donc « toutes les pages » d'une extension. Chez un fils de Clement
+/// (2026-12-07), AdBlock tournait ainsi DANS la barre, le rail et les Reglages (mesure en Trame
+/// cachee : monde isole « AdBlock » present dans les trois apres un redemarrage), et le gestionnaire
+/// d'extensions etait devenu inutilisable. Chrome n'injecte jamais une extension dans ses pages
+/// `chrome://` : Trame fait pareil pour les siennes.
+pub fn exclure_pages_trame(dossier: &Path) -> bool {
+    let chemin = dossier.join("manifest.json");
+    let Ok(texte) = std::fs::read_to_string(&chemin) else {
+        return false;
+    };
+    let Ok(mut manifeste) = serde_json::from_str::<Value>(texte.trim_start_matches('\u{feff}')) else {
+        return false; // manifeste a commentaires ou abime : on n'y touche pas
+    };
+    if !manifeste_exclut_trame(&mut manifeste) {
+        return false;
+    }
+    match serde_json::to_string_pretty(&manifeste).map(|t| std::fs::write(&chemin, t)) {
+        Ok(Ok(())) => {
+            info!("manifeste de {} : pages de Trame exclues des scripts de contenu", dossier.display());
+            true
+        }
+        _ => {
+            alerte!("manifeste de {} : exclusion des pages de Trame non ecrite", dossier.display());
+            false
+        }
+    }
+}
+
+/// Ajoute les pages de Trame a `exclude_matches` de chaque script de contenu. Rend vrai si
+/// quelque chose a change.
+fn manifeste_exclut_trame(manifeste: &mut Value) -> bool {
+    let Some(scripts) = manifeste.get_mut("content_scripts").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let mut change = false;
+    for entree in scripts.iter_mut().filter(|e| e.is_object()) {
+        if !entree.get("exclude_matches").is_some_and(Value::is_array) {
+            entree["exclude_matches"] = Value::Array(Vec::new());
+        }
+        let exclus = entree["exclude_matches"].as_array_mut().expect("tableau pose juste avant");
+        for motif in PAGES_TRAME {
+            if !exclus.iter().any(|m| m.as_str() == Some(motif)) {
+                exclus.push(Value::String(motif.to_string()));
+                change = true;
+            }
+        }
+    }
+    change
 }
 
 /// Page relais du clic sur l'icone (voir `ADAPTATEUR` v2), relative au dossier de l'extension.
@@ -817,6 +875,28 @@ mod tests {
         let remplace = avec_adaptateur(&ancien).expect("remplace");
         assert!(!remplace.contains("vieux()"));
         assert!(remplace.ends_with(sw));
+    }
+
+    #[test]
+    fn les_scripts_de_contenu_ne_touchent_pas_les_pages_de_trame() {
+        let mut m: Value = serde_json::from_str(
+            r#"{"content_scripts":[
+                {"matches":["<all_urls>"],"js":["a.js"]},
+                {"matches":["https://*/*"],"js":["b.js"],"exclude_matches":["https://exemple.fr/*"]}
+            ]}"#,
+        )
+        .unwrap();
+        assert!(manifeste_exclut_trame(&mut m));
+        for e in m["content_scripts"].as_array().unwrap() {
+            let ex: Vec<&str> = e["exclude_matches"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+            assert!(ex.contains(&"http://trame.localhost/*") && ex.contains(&"https://trame.localhost/*"));
+        }
+        // l'exclusion d'origine est gardee
+        assert!(m["content_scripts"][1]["exclude_matches"].as_array().unwrap().iter().any(|v| v == "https://exemple.fr/*"));
+        assert!(!manifeste_exclut_trame(&mut m), "deuxieme passage : rien a faire");
+        // pas de scripts de contenu : rien
+        let mut vide: Value = serde_json::from_str(r#"{"manifest_version":3}"#).unwrap();
+        assert!(!manifeste_exclut_trame(&mut vide));
     }
 
     #[test]
