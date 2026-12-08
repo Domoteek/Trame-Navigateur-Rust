@@ -2304,6 +2304,45 @@ l'autre écran), et revenait figée à chaque pause/lecture.
   Clément** sur son Trame relancé avec cette seule option : image figée disparue.
 - Banc anime-sama rejoué avec le nouveau binaire : tous les lecteurs lisent.
 
+## 23. 2026-12-08 — « Masquer des éléments » en clair (variantes 1, 2, 4 et points 5 à 8)
+
+Constat de Clément : le panneau était « imbuvable » — des sélecteurs CSS en premier, des noms qui
+ne voulaient rien dire sans les préréglages, et rien qui semblait dynamique. Lu dans son zap.json :
+ses règles choisies au clic portaient le TEXTE du jour (« Skincare Time: Makeover ASMR ») alors
+qu'elles visaient une POSITION (`ytd-rich-section-renderer:nth-of-type(2)` : « le 2e rayon »).
+Maquette `docs/maquettes/masquer.html` ; choix de Clément : « 1, 2, 4 et 5 à 8 ».
+
+- **1 · En clair** (`ui/zap.html` réécrit) : nom d'abord, petite image, interrupteur, état en direct
+  (« 1 caché ici », « rien sur cette page », « ⚠ repère par position »). Aucun sélecteur dans la
+  liste. Un préréglage = une ligne (ses règles se déplient à la demande) ; ceux d'autres sites
+  sont repliés en bas.
+- **2 · Ce qui est caché ici** : « Cachés sur cette page » en tête ; « Sans effet sur cette page »
+  et « Sur d'autres sites » repliés. Survoler une règle fait réapparaître ce qu'elle cache, entouré
+  (`zapMontrer` → `__trame_zap_vivant.montrer(i, mode)` ; chaque règle du CSS porte
+  `html:not([data-trame-montre~="i"])`) ; l'œil le montre tant qu'on appuie.
+- **4 · Fiche d'une règle** : nom, où (cette page / tout le site / tous les sites : `chemin`,
+  `data-trame-chemin` posé par le script vivant, suivi sans rechargement), ce qu'elle fait,
+  fiabilité du repère, « Rechoisir l'élément » (`__trame_pick_remplace`), sélecteur modifiable dans
+  « Détails techniques », supprimer avec confirmation (`zapModifier`, `zapRechoisir`).
+- **5 · Repère fiable** : « celui-ci » repéré par position devient, quand c'est possible, « les
+  semblables dont le titre est X » (`RegleZap::titre`, caché par le script vivant) : il reste le bon
+  quand le site change l'ordre.
+- **6 · Noms lisibles** : genre de l'élément (`genre_de` en Rust, `genreDe` en JS : Rayon,
+  Vignette, Pub, Menu, Bloc…) + titre ; le toast d'ajout dit le nom, plus le code.
+- **7 · Vignette** : `Page.captureScreenshot` de la zone choisie AVANT d'appliquer la règle
+  (`moteur_ext::capturer_zone`), JPEG ≤ 240 px dans `zap-apercus/`, servi par `/zap-apercu/<f>`
+  (jamais en `data:` dans l'état, poussé plusieurs fois par seconde) ; effacée avec sa règle.
+- **8 · Remise au propre** (passage unique, `zap_noms_revus`) : règles faites à la main et repérées
+  par position renommées « Rayon en 2e position (contenait « … » lors du choix) », rien coupé ni
+  supprimé. Sur une copie du zap.json de Clément : 3 règles sur 30 renommées.
+- Corrigé au passage : couper la dernière règle d'une page laissait l'ancienne feuille posée ;
+  une règle « par texte/titre » limitée à une page ne rendait pas l'élément sur une autre page.
+
+Bancs : `outils/eprouver-zap-clair.mjs` (page locale à trois rayons, vrai clic, réordonnancement,
+survol depuis le panneau, cette page, rechoisir, remise au propre ; `TRAME_CAPTURE` = captures du
+vrai panneau) ; `tester-ui` : 3 cas de plus (140/140) ; anime-sama, YouTube sans blocage, Nuit
+douce (sélecteur) rejoués : tout passe.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

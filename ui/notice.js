@@ -180,8 +180,10 @@ window.NOTICE = {
       "titre": "Zappeur et saute-pub",
       "chapeau": "Faire disparaître ce qui gêne dans une page, et passer les pubs de YouTube.",
       "etapes": [
-        { "titre": "Le zappeur", "texte": "L'icône œil barré ouvre un panneau à droite : clique sur un élément de la page et il disparaît, sur ce site seulement." },
-        { "titre": "Les règles", "texte": "Chaque règle se relit, se coupe ou se supprime dans le même panneau. Trame en livre pour YouTube (Shorts). Ne masque pas les pubs de YouTube : il le repère et bloque la lecture (vidéo noire)." },
+        { "titre": "Le zappeur", "texte": "L'icône œil barré ouvre un panneau à droite : « Choisir un élément dans la page », clique, et il disparaît, sur ce site seulement. Quand un bloc n'est reconnaissable que par sa place, Trame le repère plutôt par son titre (« le rayon Jeux intégrés »), pour qu'il reste le bon même si le site change l'ordre." },
+        { "titre": "Ce qui est caché ici", "texte": "En haut du panneau, les règles qui cachent quelque chose sur la page ouverte, avec une petite image et un nom en clair. Survole une règle : ce qu'elle cache réapparaît, entouré. L'œil le montre tant que tu appuies. Les règles sans effet ici et celles des autres sites sont repliées." },
+        { "titre": "La fiche d'une règle", "texte": "Un clic sur une règle ouvre sa fiche : son nom, où elle vaut (cette page, tout le site, tous les sites), ce qu'elle fait (cacher, replier, élargir…), et si son repère est fiable. « Rechoisir l'élément » la refait au clic ; le sélecteur CSS reste dans « Détails techniques »." },
+        { "titre": "Les préréglages", "texte": "Tout prêts : YouTube sans Shorts, Anime-Sama sans encarts de pub, YouTube sans encarts de pub (coupé : YouTube peut le repérer et bloquer la lecture, vidéo noire)." },
         { "titre": "Le saute-pub", "texte": "Extension livrée, coupée par défaut : rend les pubs de YouTube muettes, les passe en accéléré et clique « Passer », et saute les passages sponsorisés. YouTube peut le repérer et bloquer la lecture." }
       ],
       "conseils": [],

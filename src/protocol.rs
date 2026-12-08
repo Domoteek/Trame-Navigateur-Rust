@@ -14,6 +14,25 @@ use http::{header, Response};
 /// Dossier des extensions Chrome actives du profil (les desactivees sont a cote).
 static EXTENSIONS_CHROME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
+/// Dossier des vignettes du zappeur (`zap-apercus/` du profil).
+static APERCUS_ZAP: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Declare ou vivent les vignettes du zappeur, pour les montrer dans son panneau.
+pub fn definir_apercus_zap(dossier: PathBuf) {
+    let _ = APERCUS_ZAP.set(dossier);
+}
+
+/// `/zap-apercu/<fichier>.jpg` : une vignette du zappeur, et rien d'autre de ce dossier.
+fn apercu_zap(chemin: &str) -> Option<PathBuf> {
+    let nom = chemin.strip_prefix("/zap-apercu/")?;
+    let valide = nom.ends_with(".jpg") && nom.len() <= 64 && nom.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') && !nom.contains("..");
+    if !valide {
+        return None;
+    }
+    let fichier = APERCUS_ZAP.get()?.join(nom);
+    fichier.is_file().then_some(fichier)
+}
+
 /// Declare ou vivent les extensions Chrome, pour servir leurs icones a la barre.
 pub fn definir_extensions_chrome(dossier: PathBuf) {
     let _ = EXTENSIONS_CHROME.set(dossier);
@@ -51,6 +70,8 @@ pub fn repondre(racine_ui: &Path, uri: &str) -> Response<Cow<'static, [u8]>> {
     let chemin = chemin_demande(uri);
     let trouve = if chemin.starts_with("/ext-icone/") {
         icone_extension(&chemin)
+    } else if chemin.starts_with("/zap-apercu/") {
+        apercu_zap(&chemin)
     } else {
         resoudre(racine_ui, &chemin)
     };

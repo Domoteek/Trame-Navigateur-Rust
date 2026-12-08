@@ -86,6 +86,11 @@ pub enum UserEvent {
         onglet: TabId,
         donnees: String,
     },
+    /// Vignette d'un element choisi au zappeur (`moteur_ext::capturer_zone`), `None` si ratee.
+    ZapApercu {
+        cle: u64,
+        octets: Option<Vec<u8>>,
+    },
     /// Bilan de « Effacer les cookies de ce site » (`moteur_ext::effacer_cookies_site`).
     CookiesEffaces {
         onglet: TabId,
@@ -244,6 +249,11 @@ pub struct App {
     /// Regles ajoutees pendant cette session, dans l'ordre (domaine, selecteur, action, texte) :
     /// le bouton « Annuler » retire la derniere.
     zap_ajouts: Vec<(String, String, String, String)>,
+    /// Choix du zappeur en attente de leur vignette (cle de capture -> regle a poser, index a
+    /// remplacer pour « Rechoisir »). La regle n'est appliquee qu'apres la capture : sinon la
+    /// vignette montrerait l'element deja cache.
+    zap_captures: std::collections::HashMap<u64, (RegleZap, Option<usize>)>,
+    zap_capture_suivante: u64,
     /// Onglets qui jouent du son en ce moment (releve chaque seconde) : haut-parleur dans le rail.
     sonores: std::collections::HashSet<TabId>,
     /// Onglets dont l'utilisateur a coupe le son. Garde a travers la veille : un onglet reveille
@@ -865,6 +875,8 @@ impl App {
             zap_regles: Vec::new(),
             zap_comptes: std::collections::HashMap::new(),
             zap_ajouts: Vec::new(),
+            zap_captures: std::collections::HashMap::new(),
+            zap_capture_suivante: 1,
             sonores: std::collections::HashSet::new(),
             muets: std::collections::HashSet::new(),
             telechargements: Vec::new(),
@@ -1197,6 +1209,7 @@ impl App {
         }
         self.extensions_chrome = self.profil.racine().join("extensions-chrome");
         protocol::definir_extensions_chrome(self.extensions_chrome.clone());
+        protocol::definir_apercus_zap(self.profil.racine().join("zap-apercus"));
         // Avant que le moteur ne lance les service workers : `chrome.windows.create` rendu
         // conforme (passkey de Bitwarden). N'ecrit que ce qui manque, ne reinstalle rien.
         extensions_chrome::adapter_toutes(&self.dossiers_extensions_chrome());
@@ -1251,6 +1264,21 @@ impl App {
                     "Saute-pub et règles de pub du zappeur coupés : YouTube bloquait la lecture \
                      (vidéo noire). On peut les rallumer, à ses risques.",
                 );
+            }
+        }
+        // 0.4.121 : les regles choisies par position portaient le texte du jour (« Skincare
+        // Time… ») ; elles prennent un nom qui dit ce qu'elles visent, une fois.
+        if !self.reglages.zap_noms_revus {
+            self.reglages.zap_noms_revus = true;
+            self.profil.sauver_reglages(&self.reglages);
+            let n = crate::model::revoir_noms_zap(&mut self.zap_regles);
+            if n > 0 {
+                self.profil.sauver_zap(&self.zap_regles);
+                info!("zappeur : {n} regle(s) reperee(s) par position renommee(s)");
+                self.ajouter_message_demarrage(&format!(
+                    "Masquer des éléments : {n} règle(s) visaient une position (« le 2e rayon ») sous le nom \
+                     d'une vidéo. Elles sont renommées et marquées ⚠ : ouvrez leur fiche pour les rechoisir."
+                ));
             }
         }
         self.extensions = extensions::charger(&self.profil.dossier_extensions());
@@ -3734,6 +3762,12 @@ impl App {
             "zap": {
                 "ouvert": self.zap_ouvert,
                 "domaine": self.domaine_actif(),
+                // La page ouverte (chemin, sans `?…`) : « seulement sur cette page » dans la fiche.
+                "chemin": self.actif
+                    .and_then(|id| self.trouver(id))
+                    .and_then(|o| url::Url::parse(&o.url).ok())
+                    .map(|u| u.path().to_string())
+                    .unwrap_or_default(),
                 "regles": self.zap_regles.iter().enumerate().map(|(index, r)| json!({
                     "index": index,
                     "domaine": r.domaine,
@@ -3745,6 +3779,13 @@ impl App {
                     "nomAction": r.nom_action(),
                     "valeur": r.valeur,
                     "paquet": r.paquet,
+                    "titre": r.titre,
+                    "chemin": r.chemin,
+                    "genre": crate::model::genre_selecteur(&r.selecteur),
+                    "fragile": r.fragile(),
+                    // Servie par le protocole (`/zap-apercu/<fichier>`), jamais en `data:` dans
+                    // l'etat : il part plusieurs fois par seconde vers chaque surface.
+                    "apercu": if r.apercu.is_empty() { String::new() } else { format!("/zap-apercu/{}", r.apercu) },
                     "vuLe": r.vu_le,
                     // Nombre d'elements attrapes dans l'onglet affiche (absent : pas mesure).
                     "n": self.actif
@@ -4084,6 +4125,7 @@ impl App {
             }
             UserEvent::IconeImage { onglet, donnees } => self.icone_capturee(onglet, donnees),
             UserEvent::CookiesEffaces { onglet, site, nombre, erreur } => self.cookies_effaces(onglet, &site, nombre, erreur),
+            UserEvent::ZapApercu { cle, octets } => self.zap_apercu_recu(cle, octets),
             UserEvent::PleinEcran { onglet, actif } => self.sur_plein_ecran(onglet, actif),
             UserEvent::NouvelleFenetre { onglet, url } => {
                 // Une fenêtre demandée SANS adresse (`window.open()` ou `about:blank`) ne donne pas
@@ -5454,9 +5496,68 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     .filter(|c| !c.is_control())
                     .take(200)
                     .collect();
-                self.ajouter_regle_zap_action(domaine, selecteur, libelle, texte, action, valeur);
+                let titre: String = v["titre"]
+                    .as_str()
+                    .unwrap_or("")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .chars()
+                    .take(80)
+                    .collect();
+                let selecteur = selecteur.trim().to_string();
+                if selecteur.is_empty() {
+                    return;
+                }
+                let regle = RegleZap {
+                    texte,
+                    titre,
+                    action,
+                    valeur,
+                    ..RegleZap::nouvelle(&domaine, &selecteur, &libelle)
+                };
+                let remplace = v["remplace"].as_u64().map(|n| n as usize).filter(|i| *i < self.zap_regles.len());
+                // La vignette d'abord (l'element est encore visible), la regle ensuite.
+                let zone = v["zone"].as_object().and_then(|z| {
+                    let lire = |k: &str| z.get(k).and_then(Value::as_f64).filter(|n| n.is_finite() && *n >= 0.0);
+                    Some((lire("x")?, lire("y")?, lire("l")?, lire("h")?))
+                });
+                let webview = match source {
+                    Source::Onglet(id) => self.webviews.get(&id),
+                    _ => None,
+                };
+                match (zone, webview) {
+                    (Some(zone), Some(w)) if zone.2 >= 4.0 && zone.3 >= 4.0 => {
+                        let cle = self.zap_capture_suivante;
+                        self.zap_capture_suivante += 1;
+                        self.zap_captures.insert(cle, (regle, remplace));
+                        crate::moteur_ext::capturer_zone(w, self.proxy.clone(), cle, zone);
+                    }
+                    _ => self.poser_regle_choisie(regle, remplace, None),
+                }
             }
             "zapAnnuler" => self.annuler_derniere_regle_zap(),
+            // ---- panneau du zappeur : fiche d'une regle, survol, œil
+            "zapModifier" => self.modifier_regle_zap(&v),
+            "zapMontrer" => {
+                let index = v["index"].as_u64();
+                let mode = v["mode"].as_str().filter(|m| matches!(*m, "survol" | "oeil")).unwrap_or("");
+                if let Some(id) = self.actif {
+                    let js = match index {
+                        Some(i) if !mode.is_empty() => format!("window.__trame_zap_vivant && window.__trame_zap_vivant.montrer({i}, \"{mode}\")"),
+                        _ => "window.__trame_zap_vivant && window.__trame_zap_vivant.montrer(null, \"\")".to_string(),
+                    };
+                    self.eval_sur(Source::Onglet(id), &js);
+                }
+            }
+            "zapRechoisir" => {
+                if let Some(i) = v["index"].as_u64().filter(|i| (*i as usize) < self.zap_regles.len()) {
+                    if let Some(id) = self.actif {
+                        self.eval_sur(Source::Onglet(id), &format!("window.__trame_pick_remplace = {i};"));
+                    }
+                    self.demarrer_selecteur();
+                }
+            }
             "telechargementPause" | "telechargementReprendre" | "telechargementAnnuler"
             | "telechargementOuvrir" | "telechargementDossier" | "telechargementRelancer"
             | "telechargementRetirer" | "telechargementsEffacer" | "telechargementsDossier"
@@ -5592,6 +5693,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     if index < self.zap_regles.len() {
                         let retiree = self.zap_regles.remove(index);
                         self.profil.sauver_zap(&self.zap_regles);
+                        self.effacer_apercu_zap(&retiree.apercu);
                         info!("zappeur : regle supprimee {}", retiree.selecteur);
                         self.pousser_etat();
                         if let Some(id) = self.actif {
@@ -6355,14 +6457,18 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
     /// CSS a appliquer sur une page : les regles de son domaine, plus les regles globales.
     fn css_zap_pour(&self, domaine: &str) -> Option<String> {
         let mut css = String::new();
-        for r in self
+        for (i, r) in self
             .zap_regles
             .iter()
-            .filter(|r| r.actif && !r.selecteur.trim().is_empty())
+            .enumerate()
+            .filter(|(_, r)| r.actif && !r.selecteur.trim().is_empty())
         {
             if r.domaine.is_empty() || r.domaine == domaine {
-                css.push_str(&r.css());
-                css.push('\n');
+                let bloc = r.css_indexe(i);
+                if !bloc.is_empty() {
+                    css.push_str(&bloc);
+                    css.push('\n');
+                }
             }
         }
         if css.is_empty() {
@@ -6389,16 +6495,32 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             .enumerate()
             .filter(|(_, r)| r.actif && (r.domaine.is_empty() || r.domaine == domaine))
             .filter(|(_, r)| !r.selecteur_sur().is_empty())
-            .map(|(i, r)| json!({ "i": i, "s": r.selecteur_sur(), "t": r.texte, "a": r.action, "v": if r.action == "texte" { r.valeur.as_str() } else { "" } }))
+            .map(|(i, r)| json!({
+                "i": i,
+                "s": r.selecteur_sur(),
+                "t": r.texte,
+                "h": r.titre,
+                "c": crate::model::chemin_sur(&r.chemin).unwrap_or_default(),
+                "a": r.action,
+                "v": if r.action == "texte" { r.valeur.as_str() } else { "" },
+            }))
             .collect();
         if css.is_empty() && regles.is_empty() {
+            // Plus aucune regle ici (la derniere vient d'etre coupee) : on retire ce qui a pu etre
+            // pose, sans rien installer sur une page qui n'en a jamais eu.
+            self.eval_sur(
+                Source::Onglet(id),
+                "(function(){var s=document.querySelector('style[data-trame-zap]');if(s)s.textContent='';\
+                 if(window.__trame_zap_vivant){window.__trame_zap_vivant.montrer(null,'');window.__trame_zap_vivant.arreter();delete window.__trame_zap_vivant;}\
+                 document.querySelectorAll('[data-trame-zap-texte]').forEach(function(e){e.removeAttribute('data-trame-zap-texte');e.style.removeProperty('display');});})();",
+            );
             return;
         }
         let js = format!(
             r#"(function(){{var s=document.querySelector('style[data-trame-zap]');if(!s){{s=document.createElement('style');s.setAttribute('data-trame-zap','1');(document.head||document.documentElement).appendChild(s);}}s.textContent={css};}})();
 {vivant}({regles});"#,
             css = serde_json::to_string(&css).unwrap_or_else(|_| "\"\"".to_string()),
-            vivant = ZAP_VIVANT_JS,
+            vivant = crate::teinte::injecter(ZAP_VIVANT_JS, &self.palette()),
             regles = Value::Array(regles),
         );
         self.eval_sur(Source::Onglet(id), &js);
@@ -7069,30 +7191,192 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         if selecteur.is_empty() {
             return;
         }
-        if self.zap_regles.iter().any(|r| {
-            r.domaine == domaine && r.selecteur == selecteur && r.texte == texte && r.action == action && r.valeur == valeur
-        }) {
-            self.signaler("Cette règle existe déjà.");
-            return;
-        }
-        self.zap_ajouts.push((domaine.clone(), selecteur.clone(), action.clone(), texte.clone()));
-        self.zap_regles.push(RegleZap {
+        self.inserer_regle_zap(RegleZap {
             texte,
             action,
             valeur,
             ..RegleZap::nouvelle(&domaine, &selecteur, &libelle)
         });
+    }
+
+    /// Ajoute une regle (sans doublon), l'applique a l'onglet affiche et le dit.
+    fn inserer_regle_zap(&mut self, regle: RegleZap) {
+        if self.zap_regles.iter().any(|r| {
+            r.domaine == regle.domaine
+                && r.selecteur == regle.selecteur
+                && r.texte == regle.texte
+                && r.titre == regle.titre
+                && r.action == regle.action
+                && r.valeur == regle.valeur
+        }) {
+            self.effacer_apercu_zap(&regle.apercu);
+            self.signaler("Cette règle existe déjà.");
+            return;
+        }
+        let (domaine, libelle) = (regle.domaine.clone(), regle.libelle.clone());
+        self.zap_ajouts.push((domaine.clone(), regle.selecteur.clone(), regle.action.clone(), regle.texte.clone()));
+        self.zap_regles.push(regle);
         self.profil.sauver_zap(&self.zap_regles);
         let etiquette = if domaine.is_empty() {
             "tous les sites".to_string()
         } else {
             domaine
         };
+        let selecteur = self.zap_regles.last().map(|r| r.selecteur.clone()).unwrap_or_default();
         info!("zappeur : regle ajoutee ({etiquette}) {selecteur}");
         let nom = self.zap_regles.last().map(|r| r.nom_action()).unwrap_or("masqué");
         let mut lettres = nom.chars();
         let nom_maj: String = lettres.next().map(|c| c.to_uppercase().chain(lettres).collect()).unwrap_or_default();
-        self.signaler(&format!("{nom_maj} sur {etiquette} : {selecteur}"));
+        let quoi = if libelle.is_empty() { selecteur } else { libelle };
+        self.signaler(&format!("{nom_maj} sur {etiquette} : {quoi}"));
+        if let Some(id) = self.actif {
+            self.appliquer_zap(id);
+        }
+        self.pousser_etat();
+    }
+
+    /// La vignette d'un choix est arrivee (ou la capture a echoue) : on pose la regle.
+    fn zap_apercu_recu(&mut self, cle: u64, octets: Option<Vec<u8>>) {
+        if let Some((regle, remplace)) = self.zap_captures.remove(&cle) {
+            self.poser_regle_choisie(regle, remplace, octets);
+        }
+    }
+
+    /// Ecrit une vignette dans `zap-apercus/` du profil et rend son nom de fichier.
+    fn ecrire_apercu_zap(&self, octets: &[u8]) -> Option<String> {
+        let dossier = self.profil.racine().join("zap-apercus");
+        std::fs::create_dir_all(&dossier).ok()?;
+        let nom = format!("{}-{}.jpg", maintenant_ms(), self.zap_capture_suivante);
+        match std::fs::write(dossier.join(&nom), octets) {
+            Ok(()) => Some(nom),
+            Err(e) => {
+                alerte!("zappeur : vignette non ecrite ({e})");
+                None
+            }
+        }
+    }
+
+    /// Retire la vignette d'une regle (supprimee, ou remplacee par une nouvelle).
+    fn effacer_apercu_zap(&self, nom: &str) {
+        if !nom.is_empty() && nom.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') {
+            let _ = std::fs::remove_file(self.profil.racine().join("zap-apercus").join(nom));
+        }
+    }
+
+    /// Pose la regle choisie dans la page : nouvelle, ou a la place de la regle `remplace`
+    /// (« Rechoisir l'élément » de la fiche). Un rechoix change ce qui est vise (repere, nom,
+    /// vignette) et garde ce qui a ete regle dans la fiche : action, page, site.
+    fn poser_regle_choisie(&mut self, mut regle: RegleZap, remplace: Option<usize>, octets: Option<Vec<u8>>) {
+        if let Some(o) = octets.as_deref() {
+            if let Some(nom) = self.ecrire_apercu_zap(o) {
+                regle.apercu = nom;
+            }
+        }
+        let Some(i) = remplace.filter(|i| *i < self.zap_regles.len()) else {
+            self.inserer_regle_zap(regle);
+            return;
+        };
+        let ancienne = self.zap_regles[i].apercu.clone();
+        let r = &mut self.zap_regles[i];
+        r.selecteur = regle.selecteur;
+        r.titre = regle.titre;
+        r.texte = regle.texte;
+        r.libelle = regle.libelle;
+        r.apercu = regle.apercu;
+        r.vu_le = 0;
+        r.actif = true;
+        let nom = r.libelle.clone();
+        if ancienne != self.zap_regles[i].apercu {
+            self.effacer_apercu_zap(&ancienne);
+        }
+        self.profil.sauver_zap(&self.zap_regles);
+        info!("zappeur : regle {i} rechoisie ({nom})");
+        self.signaler(&format!("Règle mise à jour : {nom}"));
+        if let Some(id) = self.actif {
+            self.appliquer_zap(id);
+        }
+        self.pousser_etat();
+    }
+
+    /// Fiche d'une regle (panneau du zappeur) : nom, ou elle vaut (cette page, ce site, partout),
+    /// ce qu'elle fait, et pour les curieux son selecteur. Chaque champ est controle comme a
+    /// l'import (`regles_importees`).
+    fn modifier_regle_zap(&mut self, v: &Value) {
+        let Some(i) = v["index"].as_u64().map(|n| n as usize).filter(|i| *i < self.zap_regles.len()) else {
+            return;
+        };
+        let domaine_actif = self.domaine_actif();
+        let r = &mut self.zap_regles[i];
+        let mut change = false;
+        if let Some(nom) = v["libelle"].as_str() {
+            let nom: String = nom.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(80).collect();
+            if !nom.is_empty() && nom != r.libelle {
+                r.libelle = nom;
+                change = true;
+            }
+        }
+        // Portee : « page » (le chemin donne), « site » (le domaine de la regle, ou celui de la
+        // page ouverte pour une regle « partout »), « partout ».
+        match v["portee"].as_str() {
+            Some("page") => {
+                if let Some(c) = v["chemin"].as_str().and_then(crate::model::chemin_sur) {
+                    if r.domaine.is_empty() {
+                        r.domaine = domaine_actif.clone();
+                    }
+                    r.chemin = c;
+                    change = true;
+                }
+            }
+            Some("site") => {
+                if r.domaine.is_empty() && !domaine_actif.is_empty() {
+                    r.domaine = domaine_actif.clone();
+                }
+                r.chemin.clear();
+                change = true;
+            }
+            Some("partout") => {
+                r.domaine.clear();
+                r.chemin.clear();
+                change = true;
+            }
+            _ => {}
+        }
+        let mut refus = None;
+        if let Some(action) = v["action"].as_str() {
+            // Les actions qui demandent une valeur (texte, style) ne se choisissent pas ici.
+            if matches!(action, "" | "elargir" | "replier" | "garder" | "haut" | "bas") && action != r.action {
+                if action == "garder" && r.selecteur.contains(":has(") {
+                    refus = Some("« Garder seul » ne marche pas avec ce repère : rechoisissez l'élément.");
+                } else {
+                    r.action = action.to_string();
+                    r.valeur.clear();
+                    change = true;
+                }
+            }
+        }
+        if let Some(sel) = v["selecteur"].as_str() {
+            let sel: String = sel.chars().filter(|c| !c.is_control()).take(400).collect::<String>().trim().to_string();
+            if !sel.is_empty() && sel != r.selecteur {
+                r.selecteur = sel;
+                r.titre.clear();
+                r.vu_le = 0;
+                change = true;
+            }
+        }
+        if let Some(actif) = v["actif"].as_bool() {
+            if actif != r.actif {
+                r.actif = actif;
+                change = true;
+            }
+        }
+        if let Some(message) = refus {
+            self.signaler(message);
+        }
+        if !change {
+            return;
+        }
+        self.profil.sauver_zap(&self.zap_regles);
+        info!("zappeur : regle {i} modifiee depuis sa fiche");
         if let Some(id) = self.actif {
             self.appliquer_zap(id);
         }
