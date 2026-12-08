@@ -170,7 +170,7 @@
       <div class="resume" id="resume"></div>
       <button class="principal" id="choisir" title="Survolez, la molette agrandit au bloc parent, cliquez pour choisir">Choisir un élément dans la page</button>
       <div class="outils">
-        <button id="annuler" title="Retire la dernière règle ajoutée">Annuler la dernière</button>
+        <button id="annuler" title="Défait le dernier changement : une règle ajoutée, une règle coupée ou rallumée, un préréglage">Annuler la dernière</button>
         <button id="origine" title="Gardez le bouton appuyé : la page s'affiche sans vos règles">Voir la page d'origine</button>
       </div>
     </header>
@@ -214,6 +214,13 @@
         const ouvertes = new Set(["ici"]); // sections depliees (persistent pendant la session)
         const paquetsOuverts = new Set();
         let montree = null; // index montre dans la page (survol / œil)
+        // Regles touchees depuis « Cachés sur cette page » : elles y restent, meme coupees, tant
+        // qu'on reste sur ce site. Avant, une regle coupee filait dans « Sans effet » (replie) et
+        // Clement ne la retrouvait plus pour la rallumer (2026-12-08).
+        const restent = new Set();
+        let dansIci = new Set();
+        let domaineVu = null;
+        const retenir = (index) => { if (dansIci.has(index)) restent.add(index); };
 
         function elem(tag, classe, texte) {
           const d = document.createElement(tag);
@@ -302,9 +309,9 @@
           }
           const bascule = elem("button", "inter" + (r.actif ? " on" : ""));
           bascule.title = r.actif ? "Couper cette règle" : "Activer cette règle";
-          bascule.onclick = (e) => { e.stopPropagation(); ipc({ m: "zapBasculer", index: r.index }); };
+          bascule.onclick = (e) => { e.stopPropagation(); retenir(r.index); ipc({ m: "zapBasculer", index: r.index }); };
           ligne.appendChild(bascule);
-          ligne.addEventListener("click", () => ouvrirFiche(r.index));
+          ligne.addEventListener("click", () => { retenir(r.index); ouvrirFiche(r.index); });
           return ligne;
         }
 
@@ -335,6 +342,13 @@
           if (!etat || !etat.zap) return;
           const domaine = etat.zap.domaine || "";
           const regles = etat.zap.regles || [];
+          if (domaine !== domaineVu) {
+            domaineVu = domaine;
+            restent.clear();
+          }
+          // Une regle supprimee decale les index : on ne retient plus rien.
+          if (regles.length !== (rendre.nombre ?? regles.length)) restent.clear();
+          rendre.nombre = regles.length;
           document.getElementById("domaine").textContent = domaine || "aucun site ouvert";
           const caches = regles.filter((r) => r.actif && ici(r)).reduce((s, r) => s + (r.n || 0), 0);
           const mesure = regles.some((r) => r.actif && ici(r) && r.n !== null && r.n !== undefined);
@@ -366,8 +380,9 @@
 
           // Mes regles : ce qui est cache ici d'abord, le reste replie.
           const miennes = regles.filter((r) => !r.paquet);
-          const cachentIci = miennes.filter((r) => r.actif && ici(r) && r.n > 0);
-          const sansEffet = miennes.filter((r) => ici(r) && !(r.actif && r.n > 0));
+          const cachentIci = miennes.filter((r) => ici(r) && ((r.actif && r.n > 0) || restent.has(r.index)));
+          const sansEffet = miennes.filter((r) => ici(r) && !cachentIci.includes(r));
+          dansIci = new Set(cachentIci.map((r) => r.index));
           const ailleurs = miennes.filter((r) => !ici(r));
 
           {

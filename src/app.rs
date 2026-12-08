@@ -50,6 +50,28 @@ pub enum Source {
     Onglet(TabId),
 }
 
+/// Ce que « Annuler la dernière » du zappeur sait defaire, dans l'ordre de la session. Une regle
+/// est retrouvee par ce qui la definit (pas par son index, qui bouge quand on en supprime une).
+#[derive(Clone, Debug)]
+pub enum RetourZap {
+    /// Une regle ajoutee : on la retire.
+    Ajout(CleRegleZap),
+    /// Une regle allumee ou coupee : on lui rend son etat d'avant.
+    Bascule(CleRegleZap, bool),
+    /// Un prereglage allume ou coupe : chaque regle reprend son etat d'avant.
+    Paquet(String, Vec<(CleRegleZap, bool)>),
+}
+
+/// Ce qui identifie une regle du zappeur : site, repere, condition, titre, action.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CleRegleZap(String, String, String, String, String);
+
+impl CleRegleZap {
+    fn de(r: &RegleZap) -> Self {
+        CleRegleZap(r.domaine.clone(), r.selecteur.clone(), r.texte.clone(), r.titre.clone(), r.action.clone())
+    }
+}
+
 #[derive(Debug)]
 pub enum UserEvent {
     Ipc {
@@ -248,7 +270,7 @@ pub struct App {
     zap_comptes: std::collections::HashMap<TabId, Vec<(usize, u32)>>,
     /// Regles ajoutees pendant cette session, dans l'ordre (domaine, selecteur, action, texte) :
     /// le bouton « Annuler » retire la derniere.
-    zap_ajouts: Vec<(String, String, String, String)>,
+    zap_ajouts: Vec<RetourZap>,
     /// Choix du zappeur en attente de leur vignette (cle de capture -> regle a poser, index a
     /// remplacer pour « Rechoisir »). La regle n'est appliquee qu'apres la capture : sinon la
     /// vignette montrerait l'element deja cache.
@@ -5705,12 +5727,20 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             "zapBasculer" => {
                 if let Some(index) = v["index"].as_u64().map(|n| n as usize) {
                     if let Some(regle) = self.zap_regles.get_mut(index) {
+                        self.zap_ajouts.push(RetourZap::Bascule(CleRegleZap::de(regle), regle.actif));
                         regle.actif = !regle.actif;
                         let actif = regle.actif;
+                        // Couper un texte reecrit ou un repli doit rendre la page d'origine : la, il
+                        // faut recharger. Sinon reappliquer suffit (pas de video relancee a zero).
+                        let recharger = !actif && matches!(regle.action.as_str(), "texte" | "replier");
                         self.profil.sauver_zap(&self.zap_regles);
                         self.pousser_etat();
                         if let Some(id) = self.actif {
-                            self.recharger_onglet(id);
+                            if recharger {
+                                self.recharger_onglet(id);
+                            } else {
+                                self.appliquer_zap(id);
+                            }
                         }
                         info!("zappeur : regle {} {}", index, if actif { "activee" } else { "coupee" });
                     }
@@ -5778,6 +5808,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 // supprimees), le paquet est remis en entier.
                 let id = v["id"].as_str().unwrap_or("").to_string();
                 let actif = v["actif"].as_bool().unwrap_or(true);
+                let avant: Vec<(CleRegleZap, bool)> =
+                    self.zap_regles.iter().filter(|r| r.paquet == id).map(|r| (CleRegleZap::de(r), r.actif)).collect();
                 let mut touchees = 0;
                 for r in self.zap_regles.iter_mut().filter(|r| r.paquet == id) {
                     r.actif = actif;
@@ -5790,11 +5822,12 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     }
                 }
                 if touchees > 0 {
+                    self.zap_ajouts.push(RetourZap::Paquet(id.clone(), avant));
                     self.profil.sauver_zap(&self.zap_regles);
                     info!("zappeur : paquet {id} {} ({touchees} regle(s))", if actif { "active" } else { "coupe" });
                     self.pousser_etat();
                     if let Some(onglet) = self.actif {
-                        self.recharger_onglet(onglet);
+                        self.appliquer_zap(onglet);
                     }
                 }
             }
@@ -7155,25 +7188,66 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         self.ajouter_regle_zap_action(domaine, selecteur, libelle, texte, String::new(), String::new());
     }
 
-    /// Retire la derniere regle ajoutee pendant cette session (bouton « Annuler »).
+    /// Bouton « Annuler la dernière » : defait le dernier changement de la session — une regle
+    /// ajoutee, une regle coupee ou rallumee, un prereglage coupe ou allume. Avant la 0.4.122, il ne
+    /// defaisait qu'un ajout : Clement avait coupe une regle par megarde et ne savait pas la
+    /// remettre (2026-12-08).
     fn annuler_derniere_regle_zap(&mut self) {
-        let Some((domaine, selecteur, action, texte)) = self.zap_ajouts.pop() else {
-            self.signaler("Rien à annuler.");
-            return;
+        let position = |regles: &[RegleZap], cle: &CleRegleZap| regles.iter().rposition(|r| CleRegleZap::de(r) == *cle);
+        let mut recharger = false;
+        let message = loop {
+            let Some(retour) = self.zap_ajouts.pop() else {
+                self.signaler("Rien à annuler.");
+                return;
+            };
+            match retour {
+                RetourZap::Ajout(cle) => {
+                    if let Some(i) = position(&self.zap_regles, &cle) {
+                        let retiree = self.zap_regles.remove(i);
+                        self.effacer_apercu_zap(&retiree.apercu);
+                        recharger = matches!(retiree.action.as_str(), "texte" | "replier");
+                        break format!("Ajout annulé : {}", retiree.libelle);
+                    }
+                }
+                RetourZap::Bascule(cle, etait) => {
+                    if let Some(i) = position(&self.zap_regles, &cle) {
+                        let r = &mut self.zap_regles[i];
+                        recharger = !etait && matches!(r.action.as_str(), "texte" | "replier");
+                        r.actif = etait;
+                        break format!("{} : {}", if etait { "Règle rallumée" } else { "Règle recoupée" }, r.libelle);
+                    }
+                }
+                RetourZap::Paquet(id, etats) => {
+                    let mut n = 0;
+                    // Le prereglage n'avait plus de regle : il vient d'etre reinstalle, on le retire.
+                    if etats.is_empty() {
+                        let avant = self.zap_regles.len();
+                        self.zap_regles.retain(|r| r.paquet != id);
+                        n = avant - self.zap_regles.len();
+                    }
+                    for (cle, etait) in etats {
+                        if let Some(i) = position(&self.zap_regles, &cle) {
+                            self.zap_regles[i].actif = etait;
+                            n += 1;
+                        }
+                    }
+                    if n > 0 {
+                        let titre = crate::model::paquets_zap().into_iter().find(|p| p.id == id).map(|p| p.titre).unwrap_or("préréglage");
+                        break format!("Préréglage remis comme avant : {titre}");
+                    }
+                }
+            }
+            // La regle visee n'existe plus (supprimee entre-temps) : on passe au retour precedent.
         };
-        let avant = self.zap_regles.len();
-        if let Some(pos) = self.zap_regles.iter().rposition(|r| {
-            r.domaine == domaine && r.selecteur == selecteur && r.action == action && r.texte == texte
-        }) {
-            self.zap_regles.remove(pos);
-        }
-        if self.zap_regles.len() < avant {
-            self.profil.sauver_zap(&self.zap_regles);
-            info!("zappeur : derniere regle annulee ({selecteur})");
-            self.signaler("Dernière modification annulée.");
-            self.pousser_etat();
-            if let Some(id) = self.actif {
+        self.profil.sauver_zap(&self.zap_regles);
+        info!("zappeur : annulation ({message})");
+        self.signaler(&message);
+        self.pousser_etat();
+        if let Some(id) = self.actif {
+            if recharger {
                 self.recharger_onglet(id);
+            } else {
+                self.appliquer_zap(id);
             }
         }
     }
@@ -7214,7 +7288,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             return;
         }
         let (domaine, libelle) = (regle.domaine.clone(), regle.libelle.clone());
-        self.zap_ajouts.push((domaine.clone(), regle.selecteur.clone(), regle.action.clone(), regle.texte.clone()));
+        self.zap_ajouts.push(RetourZap::Ajout(CleRegleZap::de(&regle)));
         self.zap_regles.push(regle);
         self.profil.sauver_zap(&self.zap_regles);
         let etiquette = if domaine.is_empty() {

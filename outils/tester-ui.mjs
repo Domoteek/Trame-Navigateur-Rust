@@ -1899,6 +1899,27 @@ async function suite() {
     await p.close();
   });
 
+  await cas("zappeur : une règle coupée reste à sa place pour être rallumée", async () => {
+    const p = await page("zap.html");
+    const e = etatZapClair();
+    await pousser(p, e);
+    await vider(p);
+    await p.click('.regle[data-index="1"] button.inter');
+    verifier((await messages(p)).some((m) => m.m === "zapBasculer" && m.index === 1), "coupure envoyée");
+    // l'hote renvoie la regle coupee, qui ne compte plus rien
+    e.zap.regles[1] = { ...e.zap.regles[1], actif: false, n: null };
+    await pousser(p, e);
+    const ou = await p.$eval('.regle[data-index="1"]', (l) => ({ section: l.closest(".section").querySelector(".titre-section").textContent, off: l.classList.contains("off"), visible: l.offsetParent !== null }));
+    verifier(ou.section.startsWith("Cachés sur cette page") && ou.off && ou.visible, `toujours là, grisée : ${JSON.stringify(ou)}`);
+    // changer de site oublie ce souvenir
+    e.zap.domaine = "anime-sama.to";
+    await pousser(p, e);
+    e.zap.domaine = "youtube.com";
+    await pousser(p, e);
+    verifier(await p.$eval('.regle[data-index="1"]', (l) => l.closest(".section").querySelector(".titre-section").textContent.startsWith("Sans effet")), "après un autre site, rangée dans « Sans effet »");
+    await p.close();
+  });
+
   await cas("zappeur : la fiche d'une règle règle nom, portée, action, repère", async () => {
     const p = await page("zap.html");
     await pousser(p, etatZapClair());
