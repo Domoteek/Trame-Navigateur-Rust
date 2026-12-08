@@ -10,6 +10,10 @@
      sont injectees dans une balise <style>). Ils privilegient les noms stables du site (balises
      personnalisees, attributs aria/title/role, classes lisibles) plutot que les positions. */
   if (window.__trame_pick_fin) { window.__trame_pick_fin(); return; }
+  // « Rechoisir l'élément » depuis la fiche d'une regle : Trame pose l'index a remplacer avant
+  // d'injecter ce script. On garde alors l'action de la regle : pas de deuxieme menu.
+  const remplace = typeof window.__trame_pick_remplace === "number" ? window.__trame_pick_remplace : null;
+  delete window.__trame_pick_remplace;
   // La teinte de Trame, posee par Rust a l'injection (src/teinte.rs remplace __TRAME_TEINTE__) ;
   // sans elle (banc d'essai), l'aspect d'origine.
   const T = (typeof __TRAME_TEINTE__ !== "undefined" && __TRAME_TEINTE__) ||
@@ -112,14 +116,56 @@
     return tete;
   };
   const texteDe = (el) => (el.textContent || "").replace(/\s+/g, " ").trim();
-  const libelleDe = (el) => {
-    const titre = el.querySelector && el.querySelector("h1, h2, h3, #video-title, [title]");
-    const t =
-      el.getAttribute("aria-label") ||
-      el.getAttribute("title") ||
-      (titre && (titre.getAttribute("title") || texteDe(titre))) ||
-      texteDe(el);
-    return t.slice(0, 60) || el.tagName.toLowerCase();
+  // Le titre visible d'un bloc (meme lecture que `titreDe` du script vivant, zap-vivant.js).
+  const titreDe = (el) => {
+    const t = el.querySelector && el.querySelector("h1, h2, h3, #title, #title-text, [id$='-title'], [class*='title']");
+    const brut = (t && (t.getAttribute("title") || t.textContent)) || el.getAttribute("aria-label") || "";
+    return brut.replace(/\s+/g, " ").trim().slice(0, 80);
+  };
+  // Le genre d'element, en francais. Meme table que `genre_de` (src/model.rs), qui nomme les
+  // anciennes regles.
+  const PUB = ["ad", "ads", "pub", "pubs", "advert", "advertisement", "sponsor", "sponsored", "promo", "banner", "publicite"];
+  const genreDe = (el) => {
+    const tag = el.tagName.toLowerCase();
+    const mots = `${tag} ${el.id} ${typeof el.className === "string" ? el.className : ""}`.toLowerCase();
+    if (mots.split(/[^a-z0-9]+/).some((m) => PUB.includes(m))) return "Pub";
+    const cas = [
+      [["shelf", "section-renderer", "carousel", "rayon"], "Rayon"],
+      [["video-renderer", "lockup", "rich-item", "grid-video", "thumbnail"], "Vignette"],
+      [["guide-entry"], "Entrée du menu"],
+      [["chip"], "Filtre"],
+      [["tab"], "Onglet"],
+      [["comment"], "Commentaires"],
+      [["masthead", "header"], "En-tête"],
+    ];
+    // La balise (YouTube : `ytd-rich-shelf-renderer`), sinon les classes et l'identifiant de
+    // l'element lui-meme (un site ordinaire : `<section class="rayon">`).
+    for (const [motifs, nom] of cas) if (motifs.some((m) => tag.includes(m))) return nom;
+    for (const [motifs, nom] of cas) if (motifs.some((m) => mots.split(/[^a-z0-9-]+/).some((w) => w.includes(m)))) return nom;
+    return {
+      nav: "Menu", aside: "Colonne", footer: "Pied de page", header: "En-tête", img: "Image", picture: "Image", svg: "Image",
+      video: "Vidéo", iframe: "Cadre", button: "Bouton", a: "Lien", form: "Formulaire", ul: "Liste", ol: "Liste",
+      li: "Élément de liste", h1: "Titre", h2: "Titre", h3: "Titre", h4: "Titre", p: "Paragraphe", span: "Texte",
+    }[tag] || "Bloc";
+  };
+  const nomDe = (el) => {
+    const t = titreDe(el);
+    return t ? `${genreDe(el)} « ${t.slice(0, 50)} »` : genreDe(el);
+  };
+  // « Celui-ci seulement » avec un repere qui tienne : si le seul moyen de le distinguer est sa
+  // position (« le 2e rayon »), on prefere son titre quand il est unique parmi ses semblables
+  // (« le rayon intitule Jeux integres ») — demande de Clement, 2026-12-07.
+  const celuiCi = (el) => {
+    const sel = unique(el);
+    if (!/:nth-(of-type|child)\(/.test(sel)) return { s: sel, h: "" };
+    const t = titreDe(el);
+    const sem = semblable(el);
+    if (t) {
+      let memes = 0;
+      try { for (const e of document.querySelectorAll(sem)) if (titreDe(e) === t) memes++; } catch (e) { memes = 0; }
+      if (memes === 1) return { s: sem, h: t };
+    }
+    return { s: sel, h: "" };
   };
   // Garde-fou : un element qui couvre presque toute la fenetre est la page elle-meme
   // (`ytd-app`, le conteneur principal) — le masquer viderait le site.
@@ -137,10 +183,10 @@
     const n = compter(sel);
     etiquette.textContent = "";
     const l1 = document.createElement("div");
-    l1.style.cssText = `font:11px Consolas,monospace;color:${T.clair}`;
-    l1.textContent = sel;
+    l1.style.cssText = `font-weight:600;color:${T.clair}`;
+    l1.textContent = nomDe(el);
     const l2 = document.createElement("div");
-    l2.textContent = `${n} semblable${n > 1 ? "s" : ""} sur la page · molette : bloc parent / enfant · clic : choisir · Échap`;
+    l2.textContent = `${n > 1 ? `${n} semblables sur la page · ` : ""}molette : bloc plus grand / plus petit · clic : choisir · Échap`;
     l2.style.color = "#8fa3bd";
     etiquette.append(l1, l2);
     const haut = r.top > 70 ? r.top - 52 : Math.min(innerHeight - 56, r.bottom + 6);
@@ -166,15 +212,30 @@
   };
 
   // ------------------------------------------------------------ menu de choix
+  // La partie VISIBLE de l'element, en coordonnees de la page : Trame en fait la vignette de la
+  // regle (capture du moteur) AVANT de l'appliquer.
+  const zone = (el) => {
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    const x0 = Math.max(0, b.left), y0 = Math.max(0, b.top);
+    const x1 = Math.min(innerWidth, b.right), y1 = Math.min(innerHeight, b.bottom);
+    if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+    return { x: x0 + scrollX, y: y0 + scrollY, l: x1 - x0, h: y1 - y0 };
+  };
+  let titreVise = "";
   const poster = (selecteur, libelle, texte, action, valeur) => {
+    const message = { m: "zapChoisi", selecteur, libelle, texte: texte || "", titre: titreVise, action: action || "", valeur: valeur || "", zone: zone(cible) };
+    if (remplace !== null) message.remplace = remplace;
     try {
-      window.ipc.postMessage(JSON.stringify({ m: "zapChoisi", selecteur, libelle, texte: texte || "", action: action || "", valeur: valeur || "" }));
+      window.ipc.postMessage(JSON.stringify(message));
     } catch (e) {}
     fin();
   };
   // Deuxieme etape : que faire de ce qu'on a designe. Une condition de texte ne sait que masquer.
-  const envoyer = (selecteur, libelle, texte) => {
-    if (texte) return poster(selecteur, libelle, texte, "", "");
+  // `titre` : repere par le titre visible (voir `celuiCi`).
+  const envoyer = (selecteur, libelle, texte, titre) => {
+    titreVise = titre || "";
+    if (texte || titreVise || remplace !== null) return poster(selecteur, libelle, texte, "", "");
     const x = parseFloat(menu.style.left), y = parseFloat(menu.style.top);
     menu.remove();
     menu = null;
@@ -239,18 +300,22 @@
       options.push(["Annuler", fin]);
       return afficherMenu(x, y, options);
     }
-    options.push([`Masquer celui-ci seulement`, () => envoyer(unique(el), libelleDe(el))]);
-    if (n > 1) options.push([`Masquer les ${n} semblables (${sel})`, () => envoyer(sel, `${libelleDe(el)} et semblables`)]);
+    const verbe = remplace !== null ? "Viser" : "Masquer";
+    const genre = genreDe(el);
+    const seul = celuiCi(el);
+    const nomSeul = seul.h ? `${genre} « ${seul.h.slice(0, 50)} »` : nomDe(el);
+    options.push([`${verbe} celui-ci seulement${seul.h ? ` (repéré par son titre)` : ""}`, () => envoyer(seul.s, nomSeul, "", seul.h)]);
+    if (n > 1) options.push([`${verbe} les ${n} semblables`, () => envoyer(sel, `${genre} — tous les semblables`)]);
     const tete = rubrique(el);
     if (tete) {
       const selR = `${sel}:has(a[href^="/${tete}/"])`;
       const nR = compter(selR);
-      if (nR > 0) options.push([`Masquer ceux qui mènent à /${tete}/ (${nR})`, () => envoyer(selR, `${sel} vers /${tete}/`)]);
+      if (nR > 0) options.push([`${verbe} ceux qui mènent à /${tete}/ (${nR})`, () => envoyer(selR, `${genre} menant à /${tete}/`)]);
     }
     const t = texteDe(el);
     if (t && t.length <= 30 && n > 1) {
       const pareils = Array.from(document.querySelectorAll(sel)).filter((e) => texteDe(e) === t).length;
-      if (pareils < n) options.push([`Masquer seulement ceux dont le texte est « ${t} » (${pareils})`, () => envoyer(sel, `« ${t} »`, t)]);
+      if (pareils < n) options.push([`${verbe} seulement ceux dont le texte est « ${t} » (${pareils})`, () => envoyer(sel, `${genre} « ${t} »`, t)]);
     }
     options.push(["Annuler", fin]);
     afficherMenu(x, y, options);

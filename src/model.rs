@@ -418,6 +418,9 @@ pub struct Reglages {
     /// du zappeur coupees) : ce qui est rallume ensuite le reste.
     #[serde(default)]
     pub pub_youtube_revue: bool,
+    /// Le passage unique de la 0.4.121 (`revoir_noms_zap`) est fait.
+    #[serde(default)]
+    pub zap_noms_revus: bool,
     /// Portier « tunnel obligatoire » : quand il est allume et qu'aucun tunnel (VPN) n'est monte,
     /// Trame refuse d'ouvrir un site et affiche une page qui explique. Choix de Clement (2026-11-27)
     /// pour ne jamais laisser passer du trafic en clair a son insu.
@@ -701,6 +704,8 @@ impl Default for Reglages {
             pistage_revu: true,
             // Ni regle de pub ni saute-pub allume dans un profil neuf.
             pub_youtube_revue: true,
+            // Un profil neuf n'a pas de regle choisie avant la 0.4.121.
+            zap_noms_revus: true,
         tunnel_oblige: false,
             pause_onglets: true,
             memoire_lecture: true,
@@ -756,6 +761,90 @@ pub struct RegleZap {
     /// Parametre de l'action : le nouveau texte (`texte`), ou les declarations (`style`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub valeur: String,
+    /// Repere par le TITRE (2026-12-07, demande de Clement) : seuls les elements du selecteur dont
+    /// le titre visible vaut ceci sont caches (« le rayon intitule Jeux integres »), au lieu d'une
+    /// position (« le 2e rayon ») qui designe autre chose des que le site change l'ordre. Comme
+    /// `texte`, le CSS ne sait pas le lire : c'est le script vivant qui cache.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub titre: String,
+    /// Seulement sur cette page du site (chemin exact, sans `?…`), vide = tout le site.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chemin: String,
+    /// Vignette de l'element au moment du choix : nom du fichier dans `zap-apercus/` du profil.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub apercu: String,
+}
+
+/// Un chemin de page utilisable dans un attribut CSS (`html[data-trame-chemin="…"]`) : il commence
+/// par `/`, sans guillemet ni caractere qui fermerait le selecteur. `None` sinon.
+pub fn chemin_sur(chemin: &str) -> Option<String> {
+    let c = chemin.trim();
+    let ok = c.starts_with('/')
+        && c.len() <= 200
+        && c.chars().all(|ch| ch.is_ascii_alphanumeric() || "/_-.~%+@!$&*,;:=".contains(ch));
+    ok.then(|| c.to_string())
+}
+
+/// Le genre d'element que designe un selecteur, en francais : « Rayon », « Vignette », « Pub »…
+/// Meme table que `genreDe` dans `ui/zap-choisir.js` (qui nomme les nouvelles regles).
+pub fn genre_selecteur(selecteur: &str) -> &'static str {
+    // L'element vise est le dernier maillon ; le plus parlant est la derniere balise du site
+    // (`ytd-rich-shelf-renderer`), sinon la derniere balise tout court.
+    let balises: Vec<String> = selecteur
+        .split_whitespace()
+        .map(|m| m.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>().to_ascii_lowercase())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let tag = balises
+        .iter()
+        .rev()
+        .find(|t| t.contains('-'))
+        .or_else(|| balises.last())
+        .map(String::as_str)
+        .unwrap_or("");
+    genre_de(tag, &selecteur.to_ascii_lowercase())
+}
+
+/// Table des genres : la balise, puis les mots de ses classes et identifiants.
+pub fn genre_de(tag: &str, mots: &str) -> &'static str {
+    // Mots entiers seulement : « pub » ne doit pas attraper « public », ni « ad » « header ».
+    const PUB: [&str; 11] = ["ad", "ads", "pub", "pubs", "advert", "advertisement", "sponsor", "sponsored", "promo", "banner", "publicite"];
+    let est_pub = |texte: &str| texte.split(|c: char| !c.is_ascii_alphanumeric()).any(|m| PUB.contains(&m));
+    if est_pub(tag) || est_pub(mots) {
+        return "Pub";
+    }
+    let cas: &[(&[&str], &str)] = &[
+        (&["shelf", "section-renderer", "carousel", "rayon"], "Rayon"),
+        (&["video-renderer", "lockup", "rich-item", "grid-video", "thumbnail"], "Vignette"),
+        (&["guide-entry"], "Entrée du menu"),
+        (&["chip"], "Filtre"),
+        (&["tab"], "Onglet"),
+        (&["comment"], "Commentaires"),
+        (&["masthead", "header"], "En-tête"),
+    ];
+    for (motifs, nom) in cas {
+        if motifs.iter().any(|m| tag.contains(m)) {
+            return nom;
+        }
+    }
+    match tag {
+        "nav" => "Menu",
+        "aside" => "Colonne",
+        "footer" => "Pied de page",
+        "header" => "En-tête",
+        "img" | "picture" | "svg" => "Image",
+        "video" => "Vidéo",
+        "iframe" => "Cadre",
+        "button" => "Bouton",
+        "a" => "Lien",
+        "form" => "Formulaire",
+        "ul" | "ol" => "Liste",
+        "li" => "Élément de liste",
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => "Titre",
+        "p" => "Paragraphe",
+        "span" => "Texte",
+        _ => "Bloc",
+    }
 }
 
 /// Les actions qu'une regle sait faire, avec leur nom affiche.
@@ -839,6 +928,10 @@ pub fn regles_importees(texte: &str, par_defaut: &str) -> Result<Vec<RegleZap>, 
             libelle: borne(&r.libelle, 80),
             texte: borne(&r.texte, 80),
             valeur: borne(&r.valeur, 200),
+            titre: borne(&r.titre, 80),
+            chemin: chemin_sur(&r.chemin).unwrap_or_default(),
+            // Une vignette importee designerait un fichier d'un autre profil.
+            apercu: String::new(),
             vu_le: 0,
             paquet: String::new(),
             ..r
@@ -1025,6 +1118,44 @@ impl RegleZap {
             vu_le: 0,
             action: String::new(),
             valeur: String::new(),
+            titre: String::new(),
+            chemin: String::new(),
+            apercu: String::new(),
+        }
+    }
+
+    /// Repere par position (`:nth-of-type`, `:nth-child`) et sans titre : la regle vise « le 2e
+    /// bloc », qui contiendra autre chose si le site change l'ordre.
+    pub fn fragile(&self) -> bool {
+        self.titre.is_empty() && (self.selecteur.contains(":nth-of-type(") || self.selecteur.contains(":nth-child("))
+    }
+
+    /// Le CSS de la regle numero `index` dans la page. Deux conditions posees par le script
+    /// vivant sur `<html>` : `data-trame-montre` (la regle est montree le temps d'un survol ou
+    /// d'un appui sur l'œil du panneau) et `data-trame-chemin` (la page ouverte, pour une regle
+    /// limitee a une page).
+    pub fn css_indexe(&self, index: usize) -> String {
+        if !self.titre.is_empty() {
+            return String::new(); // le script vivant s'en charge
+        }
+        let mut pre = format!("html:not([data-trame-montre~=\"{index}\"])");
+        if let Some(c) = chemin_sur(&self.chemin) {
+            pre.push_str(&format!("[data-trame-chemin=\"{c}\"]"));
+        }
+        let brut = self.css();
+        if brut.is_empty() {
+            return brut;
+        }
+        // `css()` commence par le selecteur (ou par `body …` pour « garder ») : on le place sous
+        // `pre`. `:is()` garde une liste de selecteurs (`a, b`) entiere sous la condition.
+        let (tete, corps) = match brut.find(" {") {
+            Some(p) => brut.split_at(p),
+            None => return brut,
+        };
+        if self.action == "garder" {
+            format!("{pre} {tete}{corps}")
+        } else {
+            format!("{pre} :is({tete}){corps}")
         }
     }
 
@@ -1131,6 +1262,40 @@ pub const REGLES_PUB_RETIREES: [(&str, &str); 9] = [
     ("", "[id^=\"div-gpt-ad\"]"),
     ("", "[class*=\"-ad-slot\"]"),
 ];
+
+/// Remise au propre des noms, une seule fois (2026-12-07, point 8 de la maquette « masquer ») :
+/// une regle choisie au clic avant la 0.4.121 porte le TEXTE que l'element avait ce jour-la
+/// (« Skincare Time: Makeover ASMR »), alors qu'elle vise une position (« le 2e rayon ») qui en
+/// contient un autre depuis. Ces regles-la (faites a la main, reperees par position) recoivent un
+/// nom qui dit ce qu'elles visent vraiment ; l'ancien texte reste lisible. Rien n'est supprime ni
+/// coupe. Rend le nombre de regles renommees.
+pub fn revoir_noms_zap(regles: &mut [RegleZap]) -> usize {
+    let mut n = 0;
+    for r in regles.iter_mut().filter(|r| r.paquet.is_empty() && r.fragile()) {
+        let genre = genre_selecteur(&r.selecteur);
+        // La position la plus haute dans le selecteur : celle du bloc qui compte.
+        let rang = r
+            .selecteur
+            .split(":nth-of-type(")
+            .nth(1)
+            .or_else(|| r.selecteur.split(":nth-child(").nth(1))
+            .and_then(|s| s.split(')').next())
+            .and_then(|s| s.trim().parse::<u32>().ok());
+        let ancien: String = r.libelle.chars().take(40).collect();
+        let base = match rang {
+            Some(1) => format!("{genre} en 1re position"),
+            Some(k) => format!("{genre} en {k}e position"),
+            None => genre.to_string(),
+        };
+        r.libelle = if ancien.trim().is_empty() || ancien.contains("position") {
+            base
+        } else {
+            format!("{base} (contenait « {} » lors du choix)", ancien.trim())
+        };
+        n += 1;
+    }
+    n
+}
 
 /// Coupe (sans les supprimer : on peut les rallumer) les regles de [`REGLES_PUB_RETIREES`]
 /// encore allumees. Rend le nombre de regles coupees.
@@ -1326,6 +1491,63 @@ pub fn placer_cote(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_genre_d_un_element_se_dit_en_francais() {
+        assert_eq!(genre_selecteur("ytd-rich-section-renderer:nth-of-type(2) div ytd-rich-shelf-renderer div div:nth-of-type(2)"), "Rayon");
+        assert_eq!(genre_selecteur("ytd-rich-item-renderer:has(a[href^=\"/shorts\"])"), "Vignette");
+        assert_eq!(genre_selecteur("#masthead-ad"), "Pub");
+        assert_eq!(genre_selecteur("div.ad-container"), "Pub");
+        assert_eq!(genre_selecteur("aside.colonne"), "Colonne");
+        // « pub » en mot entier seulement
+        assert_eq!(genre_de("div", "div.public-notes"), "Bloc");
+        assert_eq!(genre_de("header", "header.site-header"), "En-tête");
+    }
+
+    #[test]
+    fn une_regle_se_montre_seule_et_peut_se_limiter_a_une_page() {
+        let r = RegleZap::nouvelle("youtube.com", "ytd-reel-shelf-renderer, #x", "Shorts");
+        let css = r.css_indexe(4);
+        assert!(css.starts_with("html:not([data-trame-montre~=\"4\"]) :is(ytd-reel-shelf-renderer, #x) {"), "{css}");
+        assert!(css.contains("display: none !important"));
+        let page = RegleZap { chemin: "/".into(), ..r.clone() };
+        assert!(page.css_indexe(0).starts_with("html:not([data-trame-montre~=\"0\"])[data-trame-chemin=\"/\"] :is("));
+        // un chemin dangereux est ignore (toute la page)
+        let mauvais = RegleZap { chemin: "/\"] body {".into(), ..r.clone() };
+        assert!(!mauvais.css_indexe(0).contains("data-trame-chemin"));
+        // « garder » : la condition precede tout le selecteur compose
+        let garder = RegleZap { action: "garder".into(), ..RegleZap::nouvelle("x.fr", "#lecteur", "") };
+        assert!(garder.css_indexe(1).starts_with("html:not([data-trame-montre~=\"1\"]) body :not(:has(#lecteur))"));
+        // un repere par titre passe par le script vivant
+        let titre = RegleZap { titre: "Jeux intégrés".into(), ..r };
+        assert!(titre.css_indexe(0).is_empty());
+    }
+
+    #[test]
+    fn les_noms_figes_sont_remis_au_propre_une_fois() {
+        let mut regles = vec![
+            RegleZap::nouvelle("youtube.com", "ytd-rich-section-renderer:nth-of-type(2) div ytd-rich-shelf-renderer", "Skincare Time: Makeover ASMR"),
+            RegleZap::nouvelle("youtube.com", "ytd-reel-shelf-renderer", "Etageres de Shorts"),
+            RegleZap { paquet: "youtube-sans-shorts".into(), ..RegleZap::nouvelle("youtube.com", "a:nth-of-type(3)", "du paquet") },
+        ];
+        assert!(regles[0].fragile() && !regles[1].fragile());
+        assert_eq!(revoir_noms_zap(&mut regles), 1);
+        assert_eq!(regles[0].libelle, "Rayon en 2e position (contenait « Skincare Time: Makeover ASMR » lors du choix)");
+        assert_eq!(regles[1].libelle, "Etageres de Shorts", "repere stable : nom garde");
+        assert_eq!(regles[2].libelle, "du paquet", "regle d'un paquet : jamais touchee");
+        // repere par titre : plus fragile
+        let t = RegleZap { titre: "Jeux".into(), ..RegleZap::nouvelle("y", "a:nth-of-type(2)", "") };
+        assert!(!t.fragile());
+    }
+
+    #[test]
+    fn un_chemin_de_page_est_filtre() {
+        assert_eq!(chemin_sur("/watch").as_deref(), Some("/watch"));
+        assert_eq!(chemin_sur("/").as_deref(), Some("/"));
+        assert!(chemin_sur("watch").is_none());
+        assert!(chemin_sur("/a\"b").is_none());
+        assert!(chemin_sur("/a]b").is_none());
+    }
 
     /// Une session privee ne laisse rien sur le disque : c'est la regle, et elle se verifie ici
     /// plutot qu'en esperant qu'aucun chemin de code ne l'oublie.

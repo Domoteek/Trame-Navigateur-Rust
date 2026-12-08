@@ -12,14 +12,16 @@
         --surface-3: #1b2434;
         --accent-rgb: 96, 165, 250;
         --accent-2-rgb: 167, 139, 250;
-      --accent-clair: color-mix(in srgb, var(--accent) 40%, #ffffff);
+        --accent-clair: color-mix(in srgb, var(--accent) 40%, #ffffff);
         --bord: rgba(255, 255, 255, 0.08);
+        --bord-fort: rgba(255, 255, 255, 0.16);
         --texte: #e9eefa;
         --texte-2: #97a4bb;
         --texte-3: #616e85;
         --accent: #60a5fa;
         --danger: #f87171;
         --vif: #5eead4;
+        --ambre: #fbbf24;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -28,139 +30,137 @@
         color: var(--texte);
         font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
         font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
         display: flex;
         flex-direction: column;
       }
-      header {
-        padding: 14px 14px 10px;
-        border-bottom: 1px solid var(--bord);
-        flex: 0 0 auto;
-      }
-      h1 {
-        margin: 0;
-        font-size: 11px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--texte-3);
-        font-weight: 600;
-      }
-      .domaine {
-        margin-top: 6px;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--texte);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .domaine span { color: var(--texte-3); font-size: 11px; font-weight: 400; }
+      header { padding: 14px 14px 10px; border-bottom: 1px solid var(--bord); flex: 0 0 auto; }
+      h1 { margin: 0; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--texte-3); font-weight: 600; }
+      .domaine { margin-top: 6px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .resume { font-size: 11.5px; color: var(--texte-3); margin-top: 3px; }
+      .resume b { color: var(--vif); font-weight: 600; }
       button {
-        font: inherit;
-        color: var(--texte-2);
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid var(--bord);
-        border-radius: 8px;
-        padding: 7px 10px;
-        cursor: pointer;
-        transition: all 0.15s;
+        font: inherit; color: var(--texte-2); background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--bord); border-radius: 8px; padding: 7px 10px; cursor: pointer; transition: all 0.15s;
       }
       button:hover { background: rgba(255, 255, 255, 0.10); color: var(--texte); }
       button.principal {
-        width: 100%;
-        margin-top: 10px;
-        background: rgba(var(--accent-rgb), 0.14);
-        border-color: rgba(var(--accent-rgb), 0.35);
-        color: var(--accent-clair);
-        font-weight: 600;
+        width: 100%; margin-top: 10px; background: rgba(var(--accent-rgb), 0.14);
+        border-color: rgba(var(--accent-rgb), 0.35); color: var(--accent-clair); font-weight: 600;
       }
       button.principal:hover { background: rgba(var(--accent-rgb), 0.24); }
-      .liste { flex: 1 1 auto; overflow-y: auto; padding: 10px 12px 16px; scrollbar-width: thin; }
-      .groupe { margin-bottom: 14px; }
-      .groupe-titre {
-        font-size: 10px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--texte-3);
-        margin: 0 2px 6px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .groupe-titre .ici { color: var(--vif); text-transform: none; letter-spacing: 0; font-size: 10px; }
-      .regle {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        padding: 8px;
-        border: 1px solid var(--bord);
-        border-radius: 9px;
-        margin-bottom: 6px;
-        background: rgba(255, 255, 255, 0.02);
-      }
-      .regle.coupee { opacity: 0.45; }
-      .corps { flex: 1; min-width: 0; }
-      .selecteur {
-        font-family: ui-monospace, Consolas, monospace;
-        font-size: 10.5px;
-        color: var(--accent-clair);
-        word-break: break-all;
-        line-height: 1.35;
-      }
-      .libelle { font-size: 10.5px; color: var(--texte-3); margin-top: 2px; }
-      .actions { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
-      .actions button { padding: 3px 6px; font-size: 10px; border-radius: 6px; }
-      .actions button.suppr:hover { background: rgba(248, 113, 113, 0.18); color: #ffb4b4; border-color: rgba(248,113,113,.4); }
-      .bas { border-top: 1px solid var(--bord); padding: 10px 12px 12px; flex: 0 0 auto; }
-      .bas input {
-        width: 100%;
-        font: inherit;
-        font-family: ui-monospace, Consolas, monospace;
-        font-size: 11px;
-        color: var(--texte);
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid var(--bord);
-        border-radius: 7px;
-        padding: 7px 9px;
-        outline: none;
-      }
-      .bas input:focus { border-color: rgba(var(--accent-rgb), 0.5); }
-      .bas .rangee { display: flex; gap: 6px; margin-top: 7px; }
-      .bas .rangee button { flex: 1; }
-      .vide { color: var(--texte-3); font-size: 11.5px; line-height: 1.5; padding: 6px 2px; }
-      .note { color: var(--texte-3); font-size: 10.5px; line-height: 1.5; margin: 10px 2px 0; }
-      .resume { font-size: 11px; color: var(--texte-3); margin-top: 6px; font-variant-numeric: tabular-nums; }
-      .resume b { color: var(--vif); font-weight: 600; }
-      .paquet {
-        display: flex; align-items: center; gap: 8px; padding: 8px 9px; margin-bottom: 6px;
-        border: 1px solid rgba(var(--accent-rgb), 0.28); border-radius: 9px; background: rgba(var(--accent-rgb), 0.06);
-      }
-      .paquet .titre { flex: 1; font-size: 12px; font-weight: 600; }
-      .paquet .detail { font-size: 10.5px; color: var(--texte-3); font-weight: 400; }
-      .paquet .avertissement { font-size: 10.5px; color: #fbbf24; font-weight: 400; line-height: 1.4; margin-top: 3px; }
-      .paquet button.confirmer { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); }
-      .compte { font-size: 10.5px; margin-top: 3px; font-variant-numeric: tabular-nums; color: var(--texte-3); }
-      .compte.actif { color: #86efac; }
-      .compte.casse { color: #fbbf24; }
-      .texte-cond { font-size: 10.5px; color: var(--accent-clair); margin-top: 2px; }
-      .groupe-titre .mini { margin-left: auto; padding: 1px 6px; font-size: 9.5px; border-radius: 6px; letter-spacing: 0; text-transform: none; }
-      .groupe-titre .mini + .mini { margin-left: 4px; }
-      .formulaire { display: flex; gap: 6px; margin: 0 0 8px; }
-      .formulaire input { flex: 1; min-width: 0; font: inherit; font-size: 11px; color: var(--texte); background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 7px; padding: 5px 8px; outline: none; }
-      .echange { display: none; margin-top: 8px; }
-      .echange.ouvert { display: block; }
-      .echange textarea {
-        width: 100%; height: 110px; resize: vertical; font: 10.5px/1.4 ui-monospace, Consolas, monospace;
-        color: var(--texte); background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 7px; padding: 7px 9px; outline: none;
-      }
-      .echange .rangee { display: flex; gap: 6px; margin-top: 6px; }
-      .echange .rangee button { flex: 1; }
       .outils { display: flex; gap: 6px; margin-top: 6px; }
       .outils button { flex: 1; font-size: 10.5px; padding: 5px 6px; }
       #origine.appuye { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
-      .action {
-        display: inline-block; font-size: 9.5px; letter-spacing: .04em; padding: 1px 6px; margin-bottom: 3px;
-        border-radius: 999px; background: rgba(var(--accent-rgb), 0.14); color: var(--accent-clair);
+
+      .defile { flex: 1 1 auto; overflow-y: auto; padding: 8px 12px 16px; }
+      .defile::-webkit-scrollbar { width: 8px; }
+      .defile::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 4px; }
+
+      .titre-section {
+        font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texte-3);
+        margin: 12px 2px 6px; display: flex; align-items: center; gap: 6px; user-select: none;
       }
+      .titre-section .n { letter-spacing: 0; text-transform: none; color: var(--texte-2); }
+      .titre-section.pliable { cursor: pointer; }
+      .titre-section.pliable::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+      .section.ouverte > .titre-section.pliable::before { transform: rotate(90deg); }
+      .section.pliee > .contenu { display: none; }
+      .resume-plie { color: var(--texte-3); font-size: 11px; line-height: 1.45; padding: 0 2px 2px; cursor: pointer; }
+      .section.ouverte > .resume-plie { display: none; }
+      .sous-titre { font-size: 10.5px; color: var(--texte-2); margin: 8px 2px 5px; display: flex; gap: 6px; align-items: center; }
+      .sous-titre .mini { margin-left: auto; padding: 1px 6px; font-size: 10px; border-radius: 6px; }
+      .vide { color: var(--texte-3); font-size: 11.5px; line-height: 1.5; padding: 4px 2px; }
+
+      /* interrupteur */
+      button.inter { width: 30px; height: 17px; border-radius: 9px; background: #2a3346; position: relative; flex: none; padding: 0; border: 0; }
+      button.inter::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #8a96ab; transition: left .15s; }
+      button.inter.on { background: rgba(var(--accent-rgb), .6); }
+      button.inter.on::after { left: 15px; background: #fff; }
+      button.inter.confirmer { box-shadow: 0 0 0 2px rgba(251,191,36,.6); }
+
+      /* une regle */
+      .regle {
+        display: flex; gap: 9px; align-items: center; padding: 7px 8px; border-radius: 9px;
+        border: 1px solid var(--bord); background: rgba(255,255,255,.02); margin-bottom: 5px; cursor: pointer;
+      }
+      .regle:hover { border-color: rgba(var(--accent-rgb), .45); background: rgba(var(--accent-rgb), .05); }
+      .regle.off { opacity: .5; }
+      .apercu {
+        width: 52px; height: 32px; border-radius: 5px; flex: none; overflow: hidden; border: 1px solid var(--bord);
+        background: linear-gradient(135deg, #22304a, #151c2b); display: flex; align-items: center; justify-content: center;
+        color: var(--texte-3); font-size: 9px; text-align: center; line-height: 1.1;
+      }
+      .apercu img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .apercu.pub { background: repeating-linear-gradient(45deg, #2b2418, #2b2418 5px, #221c13 5px, #221c13 10px); }
+      .quoi { flex: 1; min-width: 0; }
+      .nom { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .etat { font-size: 10.5px; color: var(--texte-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .etat .vu { color: var(--vif); }
+      .etat .fragile, .etat .casse { color: var(--ambre); }
+      button.oeil { background: transparent; border: 0; padding: 3px 4px; color: var(--texte-3); font-size: 13px; line-height: 1; }
+      button.oeil:hover { color: var(--accent-clair); background: transparent; }
+
+      /* prereglage */
+      .paquet { border: 1px solid rgba(var(--accent-rgb), .28); border-radius: 10px; background: rgba(var(--accent-rgb), .05); margin-bottom: 6px; }
+      .paquet.risque { border-color: rgba(251,191,36,.35); background: rgba(251,191,36,.04); }
+      .paquet .ligne { display: flex; align-items: center; gap: 9px; padding: 8px 9px; }
+      .paquet .titre { font-weight: 600; font-size: 12px; }
+      .paquet .detail { font-size: 10.5px; color: var(--texte-3); margin-top: 2px; }
+      .paquet .detail .voir { color: var(--accent-clair); cursor: pointer; margin-left: 4px; }
+      .paquet .avertissement { font-size: 10.5px; color: var(--ambre); line-height: 1.4; margin-top: 3px; }
+      .paquet .confirmation { font-size: 10.5px; color: var(--ambre); padding: 0 9px 8px; display: none; }
+      .paquet.confirme .confirmation { display: block; }
+      .paquet .regles { padding: 0 7px 4px; }
+
+      /* fiche */
+      .fiche { padding: 4px 0 10px; }
+      .retour { padding: 4px 8px; font-size: 11px; margin: 2px 0 10px; }
+      .grand-apercu {
+        height: 110px; border-radius: 9px; overflow: hidden; border: 1px solid var(--bord); margin-bottom: 12px;
+        background: linear-gradient(135deg, #22304a, #151c2b); display: flex; align-items: center; justify-content: center; color: var(--texte-3);
+      }
+      .grand-apercu img { width: 100%; height: 100%; object-fit: contain; background: #05070b; }
+      .champ { margin-bottom: 12px; }
+      .champ > label { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-3); margin-bottom: 5px; }
+      .champ input {
+        width: 100%; font: inherit; color: var(--texte); background: rgba(255,255,255,.05);
+        border: 1px solid var(--bord-fort); border-radius: 7px; padding: 6px 9px; outline: none;
+      }
+      .champ input:focus { border-color: rgba(var(--accent-rgb), .6); }
+      .choix { display: flex; flex-wrap: wrap; gap: 5px; }
+      .choix button { font-size: 11.5px; padding: 4px 10px; border-radius: 999px; border-color: var(--bord-fort); }
+      .choix button.oui { background: rgba(var(--accent-rgb), .22); border-color: rgba(var(--accent-rgb), .6); color: #fff; }
+      .choix button:disabled { opacity: .4; cursor: default; }
+      .repere { display: flex; gap: 8px; align-items: flex-start; padding: 8px 9px; border-radius: 8px; font-size: 11.5px; line-height: 1.45; }
+      .repere.fragile { background: rgba(251,191,36,.07); border: 1px solid rgba(251,191,36,.3); color: #f5deb0; }
+      .repere.bon { background: rgba(94,234,212,.06); border: 1px solid rgba(94,234,212,.28); color: #c5f5ea; }
+      .repere button { margin-top: 6px; font-size: 11px; padding: 4px 9px; }
+      .ici-ligne { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--texte-2); }
+      .ici-ligne .vu { color: var(--vif); }
+      .ici-ligne button { margin-left: auto; font-size: 11px; padding: 4px 9px; }
+      details.technique { margin-top: 6px; font-size: 11px; color: var(--texte-3); }
+      details.technique summary { cursor: pointer; }
+      details.technique input { font-family: Consolas, ui-monospace, monospace; font-size: 10.5px; margin-top: 6px; }
+      details.technique .rangee { display: flex; gap: 6px; margin-top: 6px; }
+      .supprimer { margin-top: 14px; width: 100%; }
+      .supprimer:hover, .supprimer.confirmer { background: rgba(248,113,113,.16); color: #ffb4b4; border-color: rgba(248,113,113,.45); }
+
+      /* avance */
+      .avance { margin-top: 16px; border-top: 1px solid var(--bord); padding-top: 10px; }
+      .avance summary { cursor: pointer; color: var(--texte-3); font-size: 11px; }
+      .avance input, .echange textarea {
+        width: 100%; font: 11px/1.4 Consolas, ui-monospace, monospace; color: var(--texte);
+        background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 7px; padding: 7px 9px; outline: none; margin-top: 8px;
+      }
+      .echange textarea { height: 110px; resize: vertical; }
+      .rangee { display: flex; gap: 6px; margin-top: 6px; }
+      .rangee button { flex: 1; font-size: 11px; padding: 5px 6px; }
+      .echange { display: none; }
+      .echange.ouvert { display: block; }
+      .note { color: var(--texte-3); font-size: 10.5px; line-height: 1.5; margin: 10px 2px 0; }
+      .formulaire { display: flex; gap: 6px; margin: 0 2px 6px; }
+      .formulaire input { flex: 1; font: inherit; color: var(--texte); background: rgba(255,255,255,.05); border: 1px solid var(--bord); border-radius: 7px; padding: 5px 8px; }
     </style>
   </head>
   <body>
@@ -175,28 +175,31 @@
       </div>
     </header>
 
-    <div class="liste" id="liste"></div>
+    <div class="defile" id="defile">
+      <div id="liste"></div>
+      <div id="fiche" class="fiche" hidden></div>
 
-    <div class="bas">
-      <input id="selecteur" type="text" spellcheck="false" placeholder="ou coller un sélecteur CSS : #shorts, ytd-ad-slot-renderer…" />
-      <div class="rangee">
-        <button id="ajouter">Ajouter pour ce domaine</button>
-        <button id="ajouter-partout" title="La règle s'appliquera sur tous les sites">Partout</button>
-        <button id="importer-ouvrir" title="Coller des règles exportées (d'ici ou d'un autre Trame)">Importer…</button>
-      </div>
-      <div class="echange" id="echange">
-        <textarea id="echange-texte" spellcheck="false" placeholder="Collez ici des règles exportées, puis « Importer »."></textarea>
+      <details class="avance" id="avance">
+        <summary>Avancé : coller un sélecteur, importer des règles</summary>
+        <input id="selecteur" type="text" spellcheck="false" placeholder="sélecteur CSS : #shorts, ytd-ad-slot-renderer…" />
         <div class="rangee">
-          <button id="echange-action">Importer</button>
-          <button id="echange-fermer">Fermer</button>
+          <button id="ajouter">Ajouter pour ce site</button>
+          <button id="ajouter-partout" title="La règle s'appliquera sur tous les sites">Partout</button>
+          <button id="importer-ouvrir" title="Coller des règles exportées (d'ici ou d'un autre Trame)">Importer…</button>
         </div>
-      </div>
-      <p class="note">
-        Une règle cache l'élément repéré par son sélecteur CSS, sur ce site, à chaque visite — y
-        compris dans ce que la page charge en défilant. Pour choisir : survolez, la molette agrandit
-        au bloc parent, cliquez. Les règles vivent dans <b>zap.json</b> du profil : rien n'est
-        envoyé sur Internet.
-      </p>
+        <div class="echange" id="echange">
+          <textarea id="echange-texte" spellcheck="false" placeholder="Collez ici des règles exportées, puis « Importer »."></textarea>
+          <div class="rangee">
+            <button id="echange-action">Importer</button>
+            <button id="echange-fermer">Fermer</button>
+          </div>
+        </div>
+        <p class="note">
+          Chaque règle repère un élément de la page (par son titre quand c'est possible) et le cache à chaque
+          visite, y compris dans ce que la page charge en défilant. Survolez une règle pour voir ce qu'elle
+          cache, cliquez-la pour la régler. Tout reste dans <b>zap.json</b> du profil : rien n'est envoyé sur Internet.
+        </p>
+      </details>
     </div>
 
     <script src="teintes.js"></script>
@@ -207,6 +210,10 @@
           try { window.ipc.postMessage(JSON.stringify(o)); } catch (e) {}
         };
         let etat = null;
+        let ficheIndex = null; // regle dont la fiche est ouverte
+        const ouvertes = new Set(["ici"]); // sections depliees (persistent pendant la session)
+        const paquetsOuverts = new Set();
+        let montree = null; // index montre dans la page (survol / œil)
 
         function elem(tag, classe, texte) {
           const d = document.createElement(tag);
@@ -223,133 +230,393 @@
           focusCouture() {},
         };
 
+        // ------------------------------------------------------------ montrer dans la page
+        const montrer = (index, mode) => {
+          const cle = mode ? `${index}:${mode}` : null;
+          if (cle === montree) return;
+          montree = cle;
+          ipc({ m: "zapMontrer", index: mode ? index : null, mode: mode || "" });
+        };
+        const lacher = () => montrer(null, "");
+        window.addEventListener("blur", lacher);
+
+        // ------------------------------------------------------------ morceaux
+        const ici = (r) => r.domaine === (etat.zap.domaine || "") || !r.domaine;
+        const nomDe = (r) => r.libelle || r.genre || r.selecteur;
+        const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+        function apercu(r, classe) {
+          const a = elem("div", classe || "apercu");
+          if (r.apercu) {
+            const img = document.createElement("img");
+            img.src = r.apercu;
+            img.alt = "";
+            img.onerror = () => { img.remove(); a.textContent = r.genre || ""; };
+            a.appendChild(img);
+          } else {
+            if (r.genre === "Pub") a.classList.add("pub");
+            a.textContent = r.genre || "";
+          }
+          return a;
+        }
+
+        // L'etat d'une regle en une ligne : ce qu'elle fait ici, et ses alertes.
+        function etatDe(r) {
+          const e = elem("div", "etat");
+          const morceaux = [];
+          if (!r.actif) morceaux.push(["coupée", ""]);
+          else if (ici(r) && r.n !== null && r.n !== undefined) {
+            morceaux.push(r.n ? [`${r.n} ${r.n > 1 ? "cachés" : "caché"} ici`, "vu"] : ["rien sur cette page", ""]);
+          }
+          if (r.action) morceaux.push([r.nomAction, ""]);
+          if (r.chemin) morceaux.push([`seulement sur ${r.chemin}`, ""]);
+          if (r.titre) morceaux.push(["repéré par son titre", ""]);
+          if (r.fragile) morceaux.push(["⚠ repère par position", "fragile"]);
+          const jours = r.vuLe ? Math.floor((etat.zap.maintenant - r.vuLe) / 86400000) : null;
+          if (r.actif && jours !== null && jours >= 30) morceaux.push([`rien depuis ${jours} jours`, "casse"]);
+          morceaux.forEach(([t, c], i) => {
+            if (i) e.appendChild(document.createTextNode(" · "));
+            e.appendChild(elem("span", c, t));
+          });
+          return e;
+        }
+
+        function ligneRegle(r) {
+          const ligne = elem("div", "regle" + (r.actif ? "" : " off"));
+          ligne.dataset.index = r.index;
+          ligne.appendChild(apercu(r));
+          const quoi = elem("div", "quoi");
+          quoi.appendChild(elem("div", "nom", nomDe(r)));
+          quoi.appendChild(etatDe(r));
+          ligne.appendChild(quoi);
+          const visible = r.actif && ici(r) && r.n > 0;
+          if (visible) {
+            const oeil = elem("button", "oeil", "👁");
+            oeil.title = "Montrer ce qui est caché, tant que vous appuyez";
+            oeil.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); montrer(r.index, "oeil"); });
+            for (const ev of ["pointerup", "pointerleave", "pointercancel"]) oeil.addEventListener(ev, () => montrer(r.index, "survol"));
+            oeil.addEventListener("click", (e) => e.stopPropagation());
+            ligne.appendChild(oeil);
+            ligne.addEventListener("mouseenter", () => montrer(r.index, "survol"));
+            ligne.addEventListener("mouseleave", lacher);
+          }
+          const bascule = elem("button", "inter" + (r.actif ? " on" : ""));
+          bascule.title = r.actif ? "Couper cette règle" : "Activer cette règle";
+          bascule.onclick = (e) => { e.stopPropagation(); ipc({ m: "zapBasculer", index: r.index }); };
+          ligne.appendChild(bascule);
+          ligne.addEventListener("click", () => ouvrirFiche(r.index));
+          return ligne;
+        }
+
+        function section(cle, titre, n, resume, pliable) {
+          const s = elem("div", "section");
+          const ouverte = !pliable || ouvertes.has(cle);
+          s.classList.add(ouverte ? "ouverte" : "pliee");
+          const t = elem("div", "titre-section" + (pliable ? " pliable" : ""));
+          t.appendChild(document.createTextNode(titre));
+          if (n !== null) t.appendChild(elem("span", "n", `· ${n}`));
+          s.appendChild(t);
+          if (pliable) {
+            const basculer = () => { ouvertes.has(cle) ? ouvertes.delete(cle) : ouvertes.add(cle); rendre(); };
+            t.onclick = basculer;
+            if (resume) {
+              const r = elem("div", "resume-plie", resume);
+              r.onclick = basculer;
+              s.appendChild(r);
+            }
+          }
+          const contenu = elem("div", "contenu");
+          s.appendChild(contenu);
+          return [s, contenu];
+        }
+
+        // ------------------------------------------------------------ liste
         function rendre() {
           if (!etat || !etat.zap) return;
           const domaine = etat.zap.domaine || "";
-          const zone = document.getElementById("domaine");
-          zone.textContent = "";
-          zone.appendChild(document.createTextNode(domaine || "aucun site ouvert"));
-          if (domaine) zone.appendChild(elem("span", null, `  ·  ${etat.zap.regles.filter((r) => r.domaine === domaine || !r.domaine).length} règle(s) ici`));
-
-          // Ce que les regles attrapent dans la page affichee (remonte par le script vivant).
-          const ici = etat.zap.regles.filter((r) => r.actif && (r.domaine === domaine || !r.domaine));
-          const masques = ici.reduce((s, r) => s + (r.n || 0), 0);
-          const mesure = ici.some((r) => r.n !== null && r.n !== undefined);
+          const regles = etat.zap.regles || [];
+          document.getElementById("domaine").textContent = domaine || "aucun site ouvert";
+          const caches = regles.filter((r) => r.actif && ici(r)).reduce((s, r) => s + (r.n || 0), 0);
+          const mesure = regles.some((r) => r.actif && ici(r) && r.n !== null && r.n !== undefined);
           const resume = document.getElementById("resume");
           resume.textContent = "";
           if (domaine && mesure) {
-            resume.append(elem("b", null, String(ici.length)), ` règle(s) active(s) ici · `, elem("b", null, String(masques)), ` élément(s) masqué(s) sur cette page`);
+            resume.append(caches ? elem("b", null, caches > 1 ? `${caches} éléments cachés` : "1 élément caché") : "Rien de caché", " sur cette page");
           }
-
+          if (ficheIndex !== null && regles[ficheIndex]) return rendreFiche(regles[ficheIndex]);
+          ficheIndex = null;
+          document.getElementById("fiche").hidden = true;
           const liste = document.getElementById("liste");
+          liste.hidden = false;
           liste.textContent = "";
 
-          // Paquets tout faits : un interrupteur pour l'ensemble.
-          for (const p of etat.zap.paquets || []) {
-            const siennes = etat.zap.regles.filter((r) => r.paquet === p.id);
-            const actives = siennes.filter((r) => r.actif).length;
-            const ligne = elem("div", "paquet");
-            const titre = elem("div", "titre", p.titre);
-            titre.appendChild(elem("div", "detail", siennes.length ? `${actives} / ${siennes.length} règles actives` : "retiré"));
-            if (p.avertissement) titre.appendChild(elem("div", "avertissement", "⚠ " + p.avertissement));
-            ligne.appendChild(titre);
-            const allume = actives > 0;
-            const b = elem("button", null, allume ? "couper" : "activer");
-            // Paquet risqué : un premier clic demande confirmation, le second allume.
-            b.onclick = () => {
-              if (!allume && p.avertissement && !b.classList.contains("confirmer")) {
-                b.classList.add("confirmer");
-                b.textContent = "Activer quand même ?";
-                setTimeout(() => { b.classList.remove("confirmer"); b.textContent = "activer"; }, 5000);
-                return;
-              }
-              ipc({ m: "zapPaquet", id: p.id, actif: !allume });
-            };
-            ligne.appendChild(b);
-            liste.appendChild(ligne);
-          }
-
-          const groupes = new Map();
-          for (const r of etat.zap.regles) {
-            const cle = r.domaine || "";
-            if (!groupes.has(cle)) groupes.set(cle, []);
-            groupes.get(cle).push(r);
-          }
-          // Le domaine courant d'abord, puis « tous les sites », puis le reste.
-          const ordre = [...groupes.keys()].sort((a, b) => {
-            const poids = (d) => (d === domaine ? 0 : d === "" ? 1 : 2);
-            return poids(a) - poids(b) || a.localeCompare(b);
+          // Prereglages : une ligne chacun ; leurs regles se deplient a la demande.
+          const paquets = (etat.zap.paquets || []).map((p) => {
+            const siennes = regles.filter((r) => r.paquet === p.id);
+            return { ...p, siennes, actives: siennes.filter((r) => r.actif), pertinent: siennes.some(ici) };
           });
-
-          if (!etat.zap.regles.length) {
-            liste.appendChild(elem("div", "vide", "Aucune règle. Clique « Choisir un élément dans la page », puis désigne ce que tu ne veux plus voir."));
+          // En haut, seulement ceux qui servent sur ce site ; les autres, repliés en bas.
+          const utiles = paquets.filter((p) => p.pertinent);
+          if (utiles.length) {
+            const [s, c] = section("paquets", "Préréglages", null, null, false);
+            for (const p of utiles) c.appendChild(lignePaquet(p));
+            liste.appendChild(s);
           }
+          const autresPaquets = paquets.filter((p) => !p.pertinent);
 
-          for (const cle of ordre) {
-            const bloc = elem("div", "groupe");
-            const titre = elem("div", "groupe-titre");
-            titre.appendChild(elem("span", null, cle || "tous les sites"));
-            if (cle === domaine) titre.appendChild(elem("span", "ici", "· ici"));
-            if (cle) {
-              // Copier les regles de ce site vers un autre, ou les exporter en texte.
+          // Mes regles : ce qui est cache ici d'abord, le reste replie.
+          const miennes = regles.filter((r) => !r.paquet);
+          const cachentIci = miennes.filter((r) => r.actif && ici(r) && r.n > 0);
+          const sansEffet = miennes.filter((r) => ici(r) && !(r.actif && r.n > 0));
+          const ailleurs = miennes.filter((r) => !ici(r));
+
+          {
+            const [s, c] = section("ici", "Cachés sur cette page", cachentIci.length, null, false);
+            if (!cachentIci.length) {
+              c.appendChild(elem("div", "vide", domaine
+                ? "Aucune de vos règles ne cache quelque chose ici. « Choisir un élément dans la page » pour en créer une."
+                : "Ouvrez un site pour voir et régler ce qui y est caché."));
+            }
+            for (const r of cachentIci) c.appendChild(ligneRegle(r));
+            liste.appendChild(s);
+          }
+          if (sansEffet.length) {
+            const noms = sansEffet.map(nomDe).slice(0, 3).join(", ") + (sansEffet.length > 3 ? "…" : "");
+            const [s, c] = section("sans-effet", "Sans effet sur cette page", sansEffet.length, noms, true);
+            for (const r of sansEffet) c.appendChild(ligneRegle(r));
+            liste.appendChild(s);
+          }
+          if (ailleurs.length) {
+            const sites = [...new Set(ailleurs.map((r) => r.domaine))];
+            const [s, c] = section("ailleurs", "Sur d'autres sites", ailleurs.length, sites.join(" · "), true);
+            for (const site of sites) {
+              const t = elem("div", "sous-titre");
+              t.appendChild(elem("span", null, site));
               const copier = elem("button", "mini", "copier vers…");
               const exporter = elem("button", "mini", "exporter");
-              titre.append(copier, exporter);
-              copier.onclick = () => {
-                if (bloc.querySelector(".formulaire")) return;
-                const f = elem("div", "formulaire");
-                const champ = document.createElement("input");
-                champ.placeholder = "autre site, ex. youtube-nocookie.com";
-                const ok = elem("button", null, "copier");
-                const envoyer = () => { if (champ.value.trim()) ipc({ m: "zapCopier", de: cle, vers: champ.value.trim() }); f.remove(); };
-                ok.onclick = envoyer;
-                champ.addEventListener("keydown", (e) => { if (e.key === "Enter") envoyer(); if (e.key === "Escape") f.remove(); });
-                f.append(champ, ok);
-                titre.after(f);
-                champ.focus();
-              };
-              exporter.onclick = () => montrerExport(cle);
+              copier.onclick = () => formulaireCopie(t, site);
+              exporter.onclick = () => montrerExport(site);
+              t.append(copier, exporter);
+              c.appendChild(t);
+              for (const r of ailleurs.filter((x) => x.domaine === site)) c.appendChild(ligneRegle(r));
             }
-            bloc.appendChild(titre);
-
-            for (const regle of groupes.get(cle)) {
-              const ligne = elem("div", "regle" + (regle.actif ? "" : " coupee"));
-              const corps = elem("div", "corps");
-              if (regle.action) {
-                const detail = regle.action === "texte" ? ` → « ${regle.valeur} »` : regle.action === "style" ? ` (${regle.valeur})` : "";
-                corps.appendChild(elem("div", "action", regle.nomAction + detail));
-              }
-              corps.appendChild(elem("div", "selecteur", regle.selecteur));
-              if (regle.texte) corps.appendChild(elem("div", "texte-cond", `seulement si le texte est « ${regle.texte} »`));
-              if (regle.libelle) corps.appendChild(elem("div", "libelle", regle.libelle));
-              // Compte dans la page affichee, ou alerte si la regle n'attrape plus rien depuis longtemps.
-              if (regle.actif && cle === domaine && regle.n !== null && regle.n !== undefined) {
-                corps.appendChild(elem("div", "compte" + (regle.n ? " actif" : ""), regle.n ? `${regle.n} masqué(s) sur cette page` : "rien sur cette page"));
-              }
-              const jours = regle.vuLe ? Math.floor((etat.zap.maintenant - regle.vuLe) / 86400000) : null;
-              if (regle.actif && jours !== null && jours >= 30) {
-                const c = elem("div", "compte casse", `n'a rien attrapé depuis ${jours} jours : le site a peut-être changé`);
-                corps.appendChild(c);
-              }
-              ligne.appendChild(corps);
-
-              const actions = elem("div", "actions");
-              const bascule = elem("button", null, regle.actif ? "couper" : "activer");
-              bascule.onclick = () => ipc({ m: "zapBasculer", index: regle.index });
-              actions.appendChild(bascule);
-              const suppr = elem("button", "suppr", "supprimer");
-              suppr.onclick = () => ipc({ m: "zapSupprimer", index: regle.index });
-              actions.appendChild(suppr);
-              ligne.appendChild(actions);
-
-              bloc.appendChild(ligne);
-            }
-            liste.appendChild(bloc);
+            liste.appendChild(s);
           }
+          if (autresPaquets.length) {
+            const [s, c] = section("autres-paquets", "Préréglages d'autres sites", autresPaquets.length, autresPaquets.map((p) => p.titre).join(" · "), true);
+            for (const p of autresPaquets) c.appendChild(lignePaquet(p));
+            liste.appendChild(s);
+          }
+        }
+
+        function lignePaquet(p) {
+          const bloc = elem("div", "paquet" + (p.avertissement ? " risque" : ""));
+          const ligne = elem("div", "ligne");
+          const quoi = elem("div", "quoi");
+          quoi.appendChild(elem("div", "titre", p.titre));
+          const detail = elem("div", "detail");
+          if (!p.siennes.length) detail.textContent = "retiré";
+          else {
+            const n = p.actives.filter(ici).reduce((s, r) => s + (r.n || 0), 0);
+            const mesure = p.actives.some((r) => ici(r) && r.n !== null && r.n !== undefined);
+            detail.textContent = !p.actives.length ? "coupé" : mesure ? (n ? `${n} ${n > 1 ? "cachés" : "caché"} ici` : "rien ici") : "actif";
+            const voir = elem("span", "voir", paquetsOuverts.has(p.id) ? "· replier" : `· ${pluriel(p.siennes.length, "règle")}`);
+            voir.onclick = () => { paquetsOuverts.has(p.id) ? paquetsOuverts.delete(p.id) : paquetsOuverts.add(p.id); rendre(); };
+            detail.appendChild(voir);
+          }
+          quoi.appendChild(detail);
+          if (p.avertissement) quoi.appendChild(elem("div", "avertissement", "⚠ " + p.avertissement));
+          ligne.appendChild(quoi);
+          const allume = p.actives.length > 0;
+          const b = elem("button", "inter" + (allume ? " on" : ""));
+          b.title = allume ? "Couper ce préréglage" : "Activer ce préréglage";
+          // Prereglage risque : un premier clic demande confirmation, le second allume.
+          b.onclick = () => {
+            if (!allume && p.avertissement && !bloc.classList.contains("confirme")) {
+              bloc.classList.add("confirme");
+              b.classList.add("confirmer");
+              b.title = "Activer quand même ?";
+              setTimeout(() => { bloc.classList.remove("confirme"); b.classList.remove("confirmer"); b.title = "Activer ce préréglage"; }, 5000);
+              return;
+            }
+            ipc({ m: "zapPaquet", id: p.id, actif: !allume });
+          };
+          ligne.appendChild(b);
+          bloc.appendChild(ligne);
+          bloc.appendChild(elem("div", "confirmation", "Activer quand même ? Cliquez de nouveau l'interrupteur."));
+          if (paquetsOuverts.has(p.id)) {
+            const c = elem("div", "regles");
+            for (const r of p.siennes) c.appendChild(ligneRegle(r));
+            bloc.appendChild(c);
+          }
+          return bloc;
+        }
+
+        function formulaireCopie(apres, site) {
+          if (apres.nextElementSibling && apres.nextElementSibling.classList.contains("formulaire")) return;
+          const f = elem("div", "formulaire");
+          const champ = document.createElement("input");
+          champ.placeholder = "autre site, ex. youtube-nocookie.com";
+          const ok = elem("button", "mini", "copier");
+          const envoyer = () => { if (champ.value.trim()) ipc({ m: "zapCopier", de: site, vers: champ.value.trim() }); f.remove(); };
+          ok.onclick = envoyer;
+          champ.addEventListener("keydown", (e) => { if (e.key === "Enter") envoyer(); if (e.key === "Escape") f.remove(); });
+          f.append(champ, ok);
+          apres.after(f);
+          champ.focus();
+        }
+
+        // ------------------------------------------------------------ fiche
+        function ouvrirFiche(index) {
+          lacher();
+          ficheIndex = index;
+          rendre();
+          document.getElementById("defile").scrollTop = 0;
+        }
+        function fermerFiche() {
+          lacher();
+          ficheIndex = null;
+          rendre();
+        }
+
+        function choix(options, actuel, envoyer) {
+          const c = elem("div", "choix");
+          for (const [valeur, texte, actif] of options) {
+            const b = elem("button", valeur === actuel ? "oui" : "", texte);
+            if (actif === false) b.disabled = true;
+            b.onclick = () => { if (valeur !== actuel) envoyer(valeur); };
+            c.appendChild(b);
+          }
+          return c;
+        }
+
+        function champ(titre, contenu) {
+          const c = elem("div", "champ");
+          c.appendChild(elem("label", null, titre));
+          c.appendChild(contenu);
+          return c;
+        }
+
+        function rendreFiche(r) {
+          const fiche = document.getElementById("fiche");
+          document.getElementById("liste").hidden = true;
+          fiche.hidden = false;
+          // On ne reecrit pas un champ en cours de saisie (l'etat arrive plusieurs fois par seconde).
+          const saisie = fiche.contains(document.activeElement) && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
+          if (saisie && fiche.dataset.index === String(r.index)) {
+            const nom = document.getElementById("fiche-nom");
+            if (saisie !== "fiche-nom" && nom) nom.value = r.libelle;
+            return;
+          }
+          fiche.dataset.index = r.index;
+          fiche.textContent = "";
+          const domaine = etat.zap.domaine || "";
+          const chemin = etat.zap.chemin || "/";
+
+          const retour = elem("button", "retour", "← Toutes les règles");
+          retour.onclick = fermerFiche;
+          fiche.appendChild(retour);
+
+          fiche.appendChild(apercu(r, "grand-apercu"));
+
+          const nom = document.createElement("input");
+          nom.id = "fiche-nom";
+          nom.value = r.libelle;
+          nom.placeholder = r.genre || "Nom de la règle";
+          const valider = () => { if (nom.value.trim() && nom.value.trim() !== r.libelle) ipc({ m: "zapModifier", index: r.index, libelle: nom.value.trim() }); };
+          nom.addEventListener("change", valider);
+          nom.addEventListener("keydown", (e) => { if (e.key === "Enter") { valider(); nom.blur(); } });
+          fiche.appendChild(champ("Nom", nom));
+
+          // Ou : cette page, ce site, partout.
+          const portee = r.chemin ? "page" : r.domaine ? "site" : "partout";
+          const siteRegle = r.domaine || domaine;
+          const memeSite = !r.domaine || r.domaine === domaine;
+          fiche.appendChild(champ("Où", choix([
+            ["page", r.chemin ? `seulement ${r.chemin}` : `cette page (${chemin})`, memeSite && !!domaine],
+            ["site", siteRegle ? `tout ${siteRegle}` : "ce site", !!siteRegle],
+            ["partout", "tous les sites"],
+          ], portee, (v) => ipc({ m: "zapModifier", index: r.index, portee: v, chemin: r.chemin || chemin }))));
+
+          // Ce qu'on en fait.
+          const actions = [["", "cacher"], ["replier", "replier"], ["elargir", "élargir"], ["garder", "garder seul"], ["haut", "remonter"], ["bas", "descendre"]];
+          if (r.action && !actions.some(([a]) => a === r.action)) actions.push([r.action, r.nomAction, false]);
+          const blocActions = choix(actions, r.action || "", (v) => ipc({ m: "zapModifier", index: r.index, action: v }));
+          if (r.titre || r.texte) for (const b of blocActions.children) if (b.textContent !== "cacher") b.disabled = true;
+          fiche.appendChild(champ("Ce qu'on en fait", blocActions));
+
+          // Le repere : fiable ou fragile, et de quoi le refaire.
+          const repere = elem("div", "repere " + (r.fragile ? "fragile" : "bon"));
+          const texte = elem("div");
+          if (r.fragile) {
+            texte.append(elem("b", null, "Repère par position. "), "Si le site change l'ordre de ses blocs, la règle cachera autre chose.");
+          } else if (r.titre) {
+            texte.append(elem("b", null, "Repéré par son titre "), `« ${r.titre} » : la règle suit ce bloc où qu'il soit.`);
+          } else if (r.texte) {
+            texte.append(elem("b", null, "Seulement si le texte est "), `« ${r.texte} ».`);
+          } else {
+            texte.append(elem("b", null, "Repère stable : "), "le nom que le site donne à cet élément.");
+          }
+          const rechoisir = elem("button", null, "Rechoisir l'élément dans la page");
+          rechoisir.onclick = () => ipc({ m: "zapRechoisir", index: r.index });
+          rechoisir.disabled = !memeSite || !domaine;
+          texte.appendChild(document.createElement("br"));
+          texte.appendChild(rechoisir);
+          repere.append(r.fragile ? "⚠" : "✓", texte);
+          fiche.appendChild(champ("Repère", repere));
+
+          // Sur cette page, maintenant.
+          const ligneIci = elem("div", "ici-ligne");
+          const interrupteur = elem("button", "inter" + (r.actif ? " on" : ""));
+          interrupteur.title = r.actif ? "Couper cette règle" : "Activer cette règle";
+          interrupteur.onclick = () => ipc({ m: "zapBasculer", index: r.index });
+          ligneIci.appendChild(interrupteur);
+          ligneIci.appendChild(elem("span", null, r.actif ? "active" : "coupée"));
+          if (r.actif && memeSite && r.n !== null && r.n !== undefined) {
+            ligneIci.appendChild(elem("span", r.n ? "vu" : "", r.n ? `· ${r.n} ${r.n > 1 ? "cachés" : "caché"} ici` : "· rien sur cette page"));
+            if (r.n) {
+              const reperer = elem("button", null, "👁 Repérer");
+              reperer.title = "Montre et entoure dans la page ce que cache la règle, tant que vous appuyez";
+              reperer.addEventListener("pointerdown", (e) => { e.preventDefault(); montrer(r.index, "oeil"); });
+              for (const ev of ["pointerup", "pointerleave", "pointercancel"]) reperer.addEventListener(ev, lacher);
+              ligneIci.appendChild(reperer);
+            }
+          }
+          fiche.appendChild(champ("Sur cette page", ligneIci));
+
+          // Pour les curieux : le selecteur, modifiable.
+          const tech = document.createElement("details");
+          tech.className = "technique";
+          tech.appendChild(elem("summary", null, "Détails techniques"));
+          tech.appendChild(elem("div", null, `Sélecteur CSS${r.titre ? ` (et titre « ${r.titre} »)` : ""} · ${r.domaine || "tous les sites"}${r.paquet ? ` · préréglage ${r.paquet}` : ""}`));
+          const sel = document.createElement("input");
+          sel.id = "fiche-selecteur";
+          sel.value = r.selecteur;
+          sel.spellcheck = false;
+          const rangee = elem("div", "rangee");
+          const appliquer = elem("button", null, "Appliquer ce sélecteur");
+          appliquer.onclick = () => { if (sel.value.trim() && sel.value.trim() !== r.selecteur) ipc({ m: "zapModifier", index: r.index, selecteur: sel.value.trim() }); };
+          rangee.appendChild(appliquer);
+          tech.append(sel, rangee);
+          fiche.appendChild(tech);
+
+          const suppr = elem("button", "supprimer", "Supprimer la règle");
+          suppr.onclick = () => {
+            if (!suppr.classList.contains("confirmer")) {
+              suppr.classList.add("confirmer");
+              suppr.textContent = "Supprimer pour de bon ?";
+              setTimeout(() => { suppr.classList.remove("confirmer"); suppr.textContent = "Supprimer la règle"; }, 4000);
+              return;
+            }
+            ipc({ m: "zapSupprimer", index: r.index });
+            ficheIndex = null;
+          };
+          fiche.appendChild(suppr);
         }
 
         document.getElementById("choisir").onclick = () => ipc({ m: "zapChoisir" });
         document.getElementById("annuler").onclick = () => ipc({ m: "zapAnnuler" });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ficheIndex !== null && document.activeElement.tagName !== "INPUT") fermerFiche(); });
 
         // Echange de regles en texte : export (copie) et import (collage).
         const echange = document.getElementById("echange");
@@ -358,6 +625,7 @@
         let mode = "importer";
         const ouvrirEchange = (m) => {
           mode = m;
+          document.getElementById("avance").open = true;
           echange.classList.add("ouvert");
           bouton.textContent = m === "importer" ? "Importer" : "Copier";
         };
@@ -366,9 +634,7 @@
             .filter((r) => r.domaine === site)
             .map((r) => {
               const o = { domaine: r.domaine, selecteur: r.selecteur, libelle: r.libelle, actif: r.actif };
-              if (r.texte) o.texte = r.texte;
-              if (r.action) o.action = r.action;
-              if (r.valeur) o.valeur = r.valeur;
+              for (const k of ["texte", "titre", "chemin", "action", "valeur"]) if (r[k]) o[k] = r[k];
               return o;
             });
           zone.value = JSON.stringify(regles, null, 2);
@@ -400,23 +666,16 @@
         origine.addEventListener("pointerdown", (e) => { e.preventDefault(); voir(true); });
         for (const ev of ["pointerup", "pointerleave", "pointercancel"]) origine.addEventListener(ev, () => voir(false));
         window.addEventListener("blur", () => voir(false));
-        document.getElementById("ajouter").onclick = () => {
+        const ajouter = (partout) => {
           const champ = document.getElementById("selecteur");
           if (champ.value.trim()) {
-            ipc({ m: "zapAjouter", selecteur: champ.value.trim(), domaine: (etat && etat.zap && etat.zap.domaine) || "" });
+            ipc({ m: "zapAjouter", selecteur: champ.value.trim(), domaine: partout ? "" : (etat && etat.zap && etat.zap.domaine) || "" });
             champ.value = "";
           }
         };
-        document.getElementById("ajouter-partout").onclick = () => {
-          const champ = document.getElementById("selecteur");
-          if (champ.value.trim()) {
-            ipc({ m: "zapAjouter", selecteur: champ.value.trim(), domaine: "" });
-            champ.value = "";
-          }
-        };
-        document.getElementById("selecteur").addEventListener("keydown", (e) => {
-          if (e.key === "Enter") document.getElementById("ajouter").click();
-        });
+        document.getElementById("ajouter").onclick = () => ajouter(false);
+        document.getElementById("ajouter-partout").onclick = () => ajouter(true);
+        document.getElementById("selecteur").addEventListener("keydown", (e) => { if (e.key === "Enter") ajouter(false); });
 
         ipc({ m: "pret", surface: "zap" });
         setInterval(() => { if (!etat) ipc({ m: "pret", surface: "zap" }); }, 900);

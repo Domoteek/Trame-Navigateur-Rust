@@ -78,6 +78,41 @@ pub fn base64(octets: &[u8]) -> String {
     s
 }
 
+/// Decodage base64 standard (ce que rend le protocole DevTools pour une capture). `None` si le
+/// texte n'est pas du base64.
+pub fn debase64(texte: &str) -> Option<Vec<u8>> {
+    let valeur = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let propre: Vec<u8> = texte.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+    let utile = propre.iter().rposition(|&c| c != b'=').map(|p| &propre[..=p]).unwrap_or(&[]);
+    let mut out = Vec::with_capacity(utile.len() * 3 / 4);
+    for bloc in utile.chunks(4) {
+        let mut n = 0u32;
+        for (i, &c) in bloc.iter().enumerate() {
+            n |= valeur(c)? << (18 - 6 * i);
+        }
+        out.push((n >> 16) as u8);
+        if bloc.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if bloc.len() > 3 {
+            out.push(n as u8);
+        }
+        if bloc.len() == 1 {
+            return None;
+        }
+    }
+    Some(out)
+}
+
 /// L'icone est-elle deja gardee en image (et non en adresse a recharger) ?
 pub fn icone_locale(icone: &Option<String>) -> bool {
     icone.as_deref().map(|i| i.starts_with("data:")).unwrap_or(false)
@@ -454,6 +489,14 @@ pub fn script_guet(selecteur: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_aller_retour() {
+        for octets in [&b""[..], b"a", b"ab", b"abc", b"abcd", &[0u8, 255, 128, 7, 9]] {
+            assert_eq!(debase64(&base64(octets)).as_deref(), Some(octets));
+        }
+        assert!(debase64("@@@@").is_none());
+    }
 
     fn dossier() -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!(

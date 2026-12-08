@@ -1826,12 +1826,103 @@ async function suite() {
     await pousser(p, etat);
     const texte = await p.$eval(".paquet .avertissement", (n) => n.textContent).catch(() => "");
     verifier(texte.includes("Risqué"), `avertissement attendu sous le titre, vu « ${texte} »`);
-    await p.click(".paquet button");
+    await p.click(".paquet button.inter");
     verifier((await messages(p)).filter((m) => m.m === "zapPaquet").length === 0, "le premier clic ne doit rien allumer");
-    verifier((await p.$eval(".paquet button", (b) => b.textContent)).includes("quand même"), "le bouton demande confirmation");
-    await p.click(".paquet button");
+    verifier(await p.$eval(".paquet", (b) => b.classList.contains("confirme") && b.textContent.includes("quand même")), "le préréglage demande confirmation");
+    await p.click(".paquet button.inter");
     const envoyes = (await messages(p)).filter((m) => m.m === "zapPaquet");
     verifier(envoyes.length === 1 && envoyes[0].id === "youtube-sans-pub" && envoyes[0].actif === true, `second clic : ${JSON.stringify(envoyes)}`);
+    await p.close();
+  });
+
+  // Panneau « en clair » (2026-12-07, variantes 1, 2 et 4 de docs/maquettes/masquer.html).
+  const etatZapClair = () => {
+    const e = etatDeBase();
+    e.zap = {
+      ouvert: true,
+      domaine: "youtube.com",
+      chemin: "/",
+      maintenant: Date.now(),
+      paquets: [{ id: "youtube-sans-shorts", titre: "YouTube sans Shorts", avertissement: "" }],
+      regles: [
+        { index: 0, domaine: "youtube.com", selecteur: "ytd-reel-shelf-renderer", libelle: "Etageres de Shorts", actif: true, paquet: "youtube-sans-shorts", genre: "Rayon", n: 3 },
+        { index: 1, domaine: "youtube.com", selecteur: "ytd-rich-section-renderer:nth-of-type(2)", libelle: "Rayon en 2e position", actif: true, paquet: "", genre: "Rayon", fragile: true, n: 1, apercu: "" },
+        { index: 2, domaine: "youtube.com", selecteur: "ytd-rich-section-renderer", titre: "Jeux intégrés", libelle: "Rayon « Jeux intégrés »", actif: true, paquet: "", genre: "Rayon", n: 0 },
+        { index: 3, domaine: "anime-sama.to", selecteur: ".ad-container", libelle: "Encarts", actif: true, paquet: "", genre: "Pub" },
+      ],
+    };
+    return e;
+  };
+
+  await cas("zappeur : en clair — noms d'abord, ce qui est caché ici en tête, le code replié", async () => {
+    const p = await page("zap.html");
+    await pousser(p, etatZapClair());
+    const lu = await p.evaluate(() => {
+      const sections = [...document.querySelectorAll("#liste .section")].map((s) => ({
+        titre: s.querySelector(".titre-section").textContent,
+        ouverte: s.classList.contains("ouverte"),
+        noms: [...s.querySelectorAll(".regle .nom")].map((n) => n.textContent),
+      }));
+      return { sections, code: document.querySelector("#liste").textContent.includes("nth-of-type"), resume: document.getElementById("resume").textContent };
+    });
+    const ici = lu.sections.find((s) => s.titre.startsWith("Cachés sur cette page"));
+    verifier(ici && ici.ouverte && ici.noms.join("|") === "Rayon en 2e position", `section « ici » : ${JSON.stringify(ici)}`);
+    const sans = lu.sections.find((s) => s.titre.startsWith("Sans effet"));
+    verifier(sans && !sans.ouverte && sans.noms.includes("Rayon « Jeux intégrés »"), `section « sans effet » repliée : ${JSON.stringify(sans)}`);
+    const ailleurs = lu.sections.find((s) => s.titre.startsWith("Sur d'autres sites"));
+    verifier(ailleurs && !ailleurs.ouverte && ailleurs.noms.includes("Encarts"), "les autres sites, repliés");
+    verifier(!lu.code, "aucun sélecteur CSS dans la liste");
+    verifier(/4 éléments cachés/.test(lu.resume), `résumé : ${lu.resume}`);
+    verifier(await p.$eval('.regle[data-index="1"] .etat', (e) => e.textContent.includes("repère par position")), "le repère fragile est signalé");
+    // la regle du prereglage ne s'etale pas dans la liste
+    verifier(!(await p.$('#liste > .section .contenu > .regle[data-index="0"]')), "les règles du préréglage restent repliées sous lui");
+    await p.close();
+  });
+
+  await cas("zappeur : survol et œil montrent ce que cache la règle dans la page", async () => {
+    const p = await page("zap.html");
+    await pousser(p, etatZapClair());
+    await vider(p);
+    await p.hover('.regle[data-index="1"] .nom');
+    await p.mouse.move(2, 2);
+    let recus = (await messages(p)).filter((m) => m.m === "zapMontrer");
+    verifier(recus.length >= 2 && recus[0].index === 1 && recus[0].mode === "survol" && recus.at(-1).index === null, `survol : ${JSON.stringify(recus)}`);
+    await vider(p);
+    const oeil = await p.$('.regle[data-index="1"] .oeil');
+    const b = await oeil.boundingBox();
+    await p.mouse.move(b.x + 4, b.y + 4);
+    await p.mouse.down();
+    recus = (await messages(p)).filter((m) => m.m === "zapMontrer");
+    verifier(recus.some((m) => m.index === 1 && m.mode === "oeil"), `œil appuyé : ${JSON.stringify(recus)}`);
+    await p.mouse.up();
+    verifier((await messages(p)).filter((m) => m.m === "zapBasculer").length === 0, "l'œil ne coupe pas la règle");
+    await p.close();
+  });
+
+  await cas("zappeur : la fiche d'une règle règle nom, portée, action, repère", async () => {
+    const p = await page("zap.html");
+    await pousser(p, etatZapClair());
+    await p.click('.regle[data-index="1"] .nom');
+    verifier(await p.$eval("#fiche", (f) => !f.hidden && document.getElementById("liste").hidden), "la fiche remplace la liste");
+    verifier((await p.$eval("#fiche-nom", (i) => i.value)) === "Rayon en 2e position", "le nom est modifiable");
+    verifier(await p.$eval("#fiche .repere", (r) => r.classList.contains("fragile")), "repère fragile expliqué");
+    await vider(p);
+    await p.fill("#fiche-nom", "Rayon du moment");
+    await p.press("#fiche-nom", "Enter");
+    await p.click("#fiche .choix button:text('tous les sites')");
+    await p.click("#fiche .choix button:text('replier')");
+    await p.click("#fiche .repere button");
+    const recus = await messages(p);
+    verifier(recus.some((m) => m.m === "zapModifier" && m.index === 1 && m.libelle === "Rayon du moment"), `renommer : ${JSON.stringify(recus)}`);
+    verifier(recus.some((m) => m.m === "zapModifier" && m.portee === "partout"), "portée « tous les sites »");
+    verifier(recus.some((m) => m.m === "zapModifier" && m.action === "replier"), "action « replier »");
+    verifier(recus.some((m) => m.m === "zapRechoisir" && m.index === 1), "rechoisir l'élément");
+    // un nouvel etat ne doit pas effacer une saisie en cours
+    await p.fill("#fiche-nom", "en cours");
+    await pousser(p, etatZapClair());
+    verifier((await p.$eval("#fiche-nom", (i) => i.value)) === "en cours", "saisie gardée pendant la mise à jour");
+    await p.click("#fiche .retour");
+    verifier(await p.$eval("#liste", (l) => !l.hidden), "retour à la liste");
     await p.close();
   });
 

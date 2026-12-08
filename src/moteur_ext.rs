@@ -399,6 +399,42 @@ pub fn effacer_cookies_site(webview: &WebView, proxy: EventLoopProxy<UserEvent>,
     }
 }
 
+/// Vignette d'une zone de la page (`x`, `y`, largeur, hauteur en pixels CSS de la page), en JPEG
+/// d'au plus 240 px de large, par le protocole DevTools de la webview (`Page.captureScreenshot`).
+/// Sert de petite image a une regle du zappeur (2026-12-07). Le resultat revient en
+/// `UserEvent::ZapApercu`, avec `None` si la capture echoue : la regle s'applique quand meme.
+pub fn capturer_zone(webview: &WebView, proxy: EventLoopProxy<UserEvent>, cle: u64, zone: (f64, f64, f64, f64)) {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    let (x, y, l, h) = zone;
+    let hauteur = h.min(900.0);
+    let echelle = (240.0 / l.max(1.0)).min(1.0);
+    let params = serde_json::json!({
+        "format": "jpeg",
+        "quality": 72,
+        "clip": { "x": x, "y": y, "width": l, "height": hauteur, "scale": echelle },
+    });
+    let retour = proxy.clone();
+    let fin = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |resultat, json: String| {
+        let octets = resultat
+            .ok()
+            .and_then(|_| serde_json::from_str::<serde_json::Value>(&json).ok())
+            .and_then(|v| v["data"].as_str().and_then(crate::carnet::debase64))
+            .filter(|o| !o.is_empty() && o.len() < 400 * 1024);
+        let _ = retour.send_event(UserEvent::ZapApercu { cle, octets });
+        Ok(())
+    }));
+    let appel = unsafe {
+        webview.webview().CallDevToolsProtocolMethod(
+            &HSTRING::from("Page.captureScreenshot"),
+            &HSTRING::from(params.to_string()),
+            &fin,
+        )
+    };
+    if appel.is_err() {
+        let _ = proxy.send_event(UserEvent::ZapApercu { cle, octets: None });
+    }
+}
+
 /// Lit l'image de l'icone de la page (PNG), telle que WebView2 l'a deja chargee pour l'onglet :
 /// aucune requete de plus, et rien que l'anti-pistage puisse bloquer (l'adresse de l'icone,
 /// rechargee depuis l'interface de Trame, est un tiers : celle d'Amazon y etait refusee).
