@@ -2343,6 +2343,23 @@ survol depuis le panneau, cette page, rechoisir, remise au propre ; `TRAME_CAPTU
 vrai panneau) ; `tester-ui` : 3 cas de plus (140/140) ; anime-sama, YouTube sans blocage, Nuit
 douce (sélecteur) rejoués : tout passe.
 
+## 24. 2026-12-08 — Une règle coupée ne s'échappe plus, « Annuler » défait tout (0.4.122)
+
+Constat de Clément, juste après la 0.4.121 : « sur YouTube j'ai décoché un encart, il est parti, je
+ne sais pas comment le remettre ». Journal : « regle 21 coupee » (une ancienne règle « restylée »).
+Coupée, elle quittait « Cachés sur cette page » pour « Sans effet sur cette page », repliée : hors
+de vue. Et « Annuler la dernière » ne défaisait qu'un ajout.
+
+- Une règle touchée depuis « Cachés sur cette page » y reste (grisée, interrupteur à portée) tant
+  qu'on reste sur ce site (`restent` dans `ui/zap.html`).
+- « Annuler la dernière » défait le dernier changement : ajout, règle coupée/rallumée, préréglage
+  coupé/allumé (`RetourZap`, règles retrouvées par `CleRegleZap`, pas par index).
+- Couper une règle ou un préréglage ne recharge plus l'onglet (vidéo relancée à zéro) : on
+  réapplique, sauf pour un texte réécrit ou un repli, qui exigent la page d'origine.
+
+Bancs : `eprouver-zap-clair.mjs` étendu (coupure sans rechargement — marque posée dans la page —,
+annulation d'une coupure et d'un préréglage) ; `tester-ui` 141/141.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

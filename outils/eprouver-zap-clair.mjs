@@ -189,6 +189,28 @@ try {
   ok(JSON.stringify(await visibles(page)) === "[true,true,false]", "« Jeux intégrés » revient, « Nouveautés » est caché");
   ok(!existsSync(fichier) && readdirSync(join(profil, "zap-apercus")).length === 1, "l'ancienne vignette est remplacée, pas accumulée");
 
+  console.log("\nAnnuler la dernière : coupure et préréglage (0.4.122)");
+  const etatDe = () => lireJson("zap.json")[index].actif;
+  await page.evaluer(`window.__marqueEssai = 1; true`);
+  await panneau.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapBasculer", index: ${index} })); true`);
+  await pause(1200);
+  ok(etatDe() === false && (await visibles(page))[2], "règle coupée : « Nouveautés » revient (sans recharger la page)");
+  ok(await page.evaluer(`window.__marqueEssai === 1`), "la page n'a pas été rechargée (marque posée avant, toujours là)");
+  await panneau.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapAnnuler" })); true`);
+  await pause(1200);
+  ok(etatDe() === true && !(await visibles(page))[2], "« Annuler la dernière » rallume la règle coupée");
+  const paquet = () => lireJson("zap.json").filter((r) => r.paquet === "anime-sama-sans-pub").map((r) => r.actif).join();
+  await panneau.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapPaquet", id: "anime-sama-sans-pub", actif: true })); true`);
+  await pause(800);
+  ok(paquet() === "true,true,true,true", "préréglage allumé");
+  await panneau.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapPaquet", id: "anime-sama-sans-pub", actif: false })); true`);
+  await pause(800);
+  ok(paquet() === "false,false,false,false", "préréglage coupé");
+  await panneau.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "zapAnnuler" })); true`);
+  await pause(800);
+  ok(paquet() === "true,true,true,true", "« Annuler la dernière » le rallume comme avant");
+  ok(/annulation \(Préréglage remis comme avant/.test(journal()), "et le dit");
+
   page.fermer();
   panneau.fermer();
   barre.fermer();
