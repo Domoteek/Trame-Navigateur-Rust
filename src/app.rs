@@ -330,6 +330,10 @@ pub struct App {
     /// arguments valent pour tout l'environnement WebView2, une webview créée ensuite avec
     /// d'autres arguments échouerait. Un changement du réglage ne vaut qu'au redémarrage.
     acceleration_moteur: Option<bool>,
+    /// Ce que « Réparer Trame » a fait et n'a pas touché, montré sous le bouton.
+    compte_rendu_reparation: Option<String>,
+    /// Restauration lue, en attente de confirmation : ce que l'archive propose à la carte.
+    restauration_choix: Option<crate::sauvegarde::Choix>,
     /// Dossier des extensions Chrome (decompressees) chargees par WebView2.
     extensions_chrome: PathBuf,
     /// Le chemin n'est transmis qu'a la PREMIERE webview creee : les extensions sont
@@ -944,6 +948,8 @@ impl App {
             ext_storage: Value::Object(serde_json::Map::new()),
             reglages: Reglages::default(),
             acceleration_moteur: None,
+            compte_rendu_reparation: None,
+            restauration_choix: None,
             extensions_chrome: PathBuf::new(),
             extensions_chrome_amorcees: false,
             moteur_extensions: None,
@@ -1465,7 +1471,8 @@ impl App {
         // desactive — les raccourcis de Trame sont geres par le script d'amorce de l'onglet.
         // `TRAME_SANS_EXTENSIONS_CHROME` (diagnostic) : demarrer sans le moteur d'extensions, pour
         // comparer — rien n'est desinstalle, les dossiers restent en place.
-        let sans_ext = std::env::var("TRAME_SANS_EXTENSIONS_CHROME").is_ok();
+        // Le mode sans échec (`sans_echec.rs`) fait la même chose, pour toute la session.
+        let sans_ext = std::env::var("TRAME_SANS_EXTENSIONS_CHROME").is_ok() || crate::sans_echec::actif().is_some();
         let builder = builder
             .with_browser_extensions_enabled(!sans_ext)
             .with_browser_accelerator_keys(false);
@@ -1542,6 +1549,27 @@ impl App {
             crate::moteur_ext::ajouter(barre, self.proxy.clone(), &self.extensions_chrome.join(&c.id), &c.id);
             extensions_chrome::noter_rechargee(&dossiers, &c.id);
         }
+        self.reinstaller_apres_restauration();
+    }
+
+    /// Après une restauration : les extensions de la sauvegarde qui manquaient sont reprises au
+    /// Chrome Web Store, une par une (leurs réglages, eux, sont déjà en place).
+    fn reinstaller_apres_restauration(&mut self) {
+        if crate::sans_echec::actif().is_some() {
+            return;
+        }
+        let liste = crate::sauvegarde_ext::prendre_a_reinstaller(self.profil.racine());
+        if liste.is_empty() {
+            return;
+        }
+        let noms: Vec<String> = liste.iter().filter_map(|e| e["nom"].as_str().map(str::to_string)).collect();
+        info!("restauration : reinstallation de {} extension(s) depuis le magasin", liste.len());
+        for e in &liste {
+            if let Some(id) = e["id"].as_str() {
+                self.lancer_installation(installation::Demande::Magasin { id: id.to_string(), source: "magasin".into() });
+            }
+        }
+        self.signaler(&format!("Restauration : réinstallation depuis le magasin de {}.", noms.join(", ")));
     }
 
     /// Garde-fou de navigation : refuse les adresses internes de Chromium.
@@ -3711,6 +3739,8 @@ impl App {
                 "pauseOnglets": self.reglages.pause_onglets,
                 "memoireLecture": self.reglages.memoire_lecture,
                 "astuces": self.reglages.astuces,
+                "sansEchec": self.etat_sans_echec(),
+                "reparation": self.compte_rendu_reparation.clone(),
                 "accelerationMaterielle": self.reglages.acceleration_materielle,
                 "accelerationEnCours": self.acceleration_moteur.unwrap_or(self.reglages.acceleration_materielle),
                 "rangement": self.etat_rangement(),
@@ -3783,7 +3813,9 @@ impl App {
                     "fichier": chemin.display().to_string(),
                     "resume": resume,
                     "contenus": contenus,
+                    "choix": self.restauration_choix,
                 })),
+                "motDePasseMin": crate::coffre::LONGUEUR_MIN,
             },
             "historique": self.historique.len(),
             "telechargements": self.telechargements_json(),
@@ -5379,22 +5411,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             // demarrage suivant) et la restauration d'une sauvegarde. On lance le nouveau Trame
             // — il attendra la fin de celui-ci — puis on quitte PROPREMENT : la session est
             // ecrite comme a la fermeture, et les onglets reviennent.
-            "redemarrerTrame" => {
-                match crate::chien_de_garde::preparer_relance() {
-                    Ok(()) => {
-                        info!(
-                            "redemarrage demande : nouveau Trame lance, ce processus ({}) s'arrete",
-                            std::process::id()
-                        );
-                        self.quitter = true;
-                    }
-                    Err(e) => {
-                        alerte!("redemarrage impossible : {e}");
-                        self.signaler(&format!("Redémarrage impossible : {e}"));
-                    }
-                }
-                self.pousser_etat();
-            }
+            "redemarrerTrame" => self.redemarrer_trame(),
             "veilleAuto" => {
                 self.reglages.veille_auto = v["actif"].as_bool().unwrap_or(true);
                 self.profil.sauver_reglages(&self.reglages);
@@ -5883,16 +5900,73 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     })
                     .unwrap_or_else(crate::sauvegarde::cles_par_defaut);
                 self.lancer_sauvegarde(crate::sauvegarde::Demande::Sauver {
-                    chemin: None,
+                    // `chemin` : seulement pour les bancs d'essai (sinon le sélecteur de Windows).
+                    chemin: v["chemin"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
                     contenus,
+                    options: crate::sauvegarde::Options {
+                        mot_de_passe: v["motDePasse"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
+                        extensions: None,
+                    },
+                    nom: None,
+                });
+            }
+            // Exporter les réglages d'UNE extension Chrome dans son propre fichier (chiffré).
+            // On le remet par « Restaurer », comme une sauvegarde.
+            "extensionExporter" => {
+                let id = v["id"].as_str().unwrap_or("").to_string();
+                let mdp = v["motDePasse"].as_str().unwrap_or("").to_string();
+                if id.is_empty() {
+                    return;
+                }
+                if mdp.chars().count() < crate::coffre::LONGUEUR_MIN {
+                    self.signaler(&format!("Mot de passe trop court ({} caractères au moins).", crate::coffre::LONGUEUR_MIN));
+                    return;
+                }
+                let nom = crate::extensions_chrome::slug(&self.nom_extension_chrome(&id));
+                self.lancer_sauvegarde(crate::sauvegarde::Demande::Sauver {
+                    chemin: v["chemin"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+                    contenus: vec![crate::sauvegarde_ext::CLE_LISTE.into(), crate::sauvegarde_ext::CLE_REGLAGES.into()],
+                    options: crate::sauvegarde::Options { mot_de_passe: Some(mdp), extensions: Some(vec![id]) },
+                    nom: Some(format!("trame-extension-{nom}")),
                 });
             }
             "sauvegardeRestaurer" => {
-                self.lancer_sauvegarde(crate::sauvegarde::Demande::Restaurer);
+                self.lancer_sauvegarde(crate::sauvegarde::Demande::Restaurer {
+                    chemin: v["chemin"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+                });
             }
             "sauvegardeRestaurerConfirmer" => {
-                let Some((archive, _, contenus)) = self.restauration.clone() else { return };
-                match crate::sauvegarde::demander(self.profil.racine(), &archive, &contenus) {
+                let Some((archive, _, tous)) = self.restauration.clone() else { return };
+                // À la carte : les contenus et les extensions cochés. Sans liste, tout.
+                let contenus: Vec<String> = v["contenus"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).filter(|c| tous.contains(c)).collect())
+                    .unwrap_or(tous);
+                if contenus.is_empty() {
+                    self.signaler("Rien de coché : rien à restaurer.");
+                    return;
+                }
+                let extensions: Option<Vec<String>> = v["extensions"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect());
+                // Les réglages d'extensions : déchiffrés MAINTENANT (un mauvais mot de passe se
+                // dit tout de suite, Trame reste ouvert), préparés pour le démarrage suivant.
+                if contenus.iter().any(|c| c == crate::sauvegarde_ext::CLE_REGLAGES) {
+                    let mdp = v["motDePasse"].as_str().unwrap_or("");
+                    let prepare = crate::sauvegarde::lire(&archive).and_then(|a| {
+                        let bloc = a.donnees.get(crate::sauvegarde_ext::CLE_REGLAGES).cloned().unwrap_or(Value::Null);
+                        crate::sauvegarde_ext::preparer(self.profil.racine(), &bloc, mdp, extensions.as_deref())
+                    });
+                    match prepare {
+                        Ok(n) => info!("restauration : reglages de {n} extension(s) prepares"),
+                        Err(e) => {
+                            alerte!("restauration : reglages des extensions refuses ({e})");
+                            self.signaler(&format!("Réglages des extensions : {e}."));
+                            return;
+                        }
+                    }
+                }
+                match crate::sauvegarde::demander(self.profil.racine(), &archive, &contenus, extensions) {
                     Ok(()) => {
                         // On ne restaure pas sous les pieds du moteur : la commande ecrit la
                         // demande, Trame se ferme, et le demarrage suivant applique l'archive
@@ -5913,6 +5987,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             }
             "sauvegardeRestaurerAnnuler" => {
                 self.restauration = None;
+                self.restauration_choix = None;
                 self.pousser_etat();
             }
             "favorisExporterHtml" => {
@@ -6415,6 +6490,25 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 }
             }
         }
+    }
+
+    /// Relance Trame : un nouveau processus attend la fin de celui-ci, qui se ferme proprement
+    /// (session écrite, onglets qui reviennent).
+    fn redemarrer_trame(&mut self) {
+        match crate::chien_de_garde::preparer_relance() {
+            Ok(()) => {
+                info!(
+                    "redemarrage demande : nouveau Trame lance, ce processus ({}) s'arrete",
+                    std::process::id()
+                );
+                self.quitter = true;
+            }
+            Err(e) => {
+                alerte!("redemarrage impossible : {e}");
+                self.signaler(&format!("Redémarrage impossible : {e}"));
+            }
+        }
+        self.pousser_etat();
     }
 
     /// Ouvre la page de reglages : dans l'onglet courant s'il est deja interne, sinon
@@ -7613,6 +7707,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         self.lancer_sauvegarde(crate::sauvegarde::Demande::Sauver {
             chemin: Some(chemin),
             contenus: crate::sauvegarde::cles_par_defaut(),
+            options: Default::default(),
+            nom: None,
         });
     }
 
@@ -7632,6 +7728,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         self.lancer_sauvegarde(crate::sauvegarde::Demande::Sauver {
             chemin: Some(chemin),
             contenus: crate::sauvegarde::cles_par_defaut(),
+            options: Default::default(),
+            nom: None,
         });
     }
 
@@ -7874,10 +7972,12 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 chemin,
                 resume,
                 contenus,
+                choix,
             } => {
                 // Rien n'est applique ici : c'est le demarrage suivant qui le fera, une fois
                 // Trame ferme (sinon la sauvegarde de sortie ecraserait `session.json`).
                 self.restauration = Some((chemin, resume, contenus));
+                self.restauration_choix = Some(choix);
                 self.pousser_etat();
             }
             Issue::FavorisExportes { chemin, nombre } => {
@@ -8020,9 +8120,14 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         let dossiers = self.dossiers_extensions_chrome();
         match extensions_chrome::desactiver(&dossiers, id) {
             Ok(()) => {
+                crate::sans_echec::oublier_activation(self.profil.racine(), id);
                 self.fermer_panneau_si_extension(id);
-                self.operer_moteur(id, OperationMoteur::Eteindre);
-                self.recharger_dans_cloisons(id);
+                // En mode sans échec, le moteur tourne sans extensions : le dossier déplacé suffit,
+                // le moteur ne la chargera plus au prochain démarrage.
+                if crate::sans_echec::actif().is_none() {
+                    self.operer_moteur(id, OperationMoteur::Eteindre);
+                    self.recharger_dans_cloisons(id);
+                }
             }
             Err(e) => self.signaler(&format!("Désactivation impossible : {e}")),
         }
@@ -8035,8 +8140,13 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         match extensions_chrome::reactiver(&dossiers, id) {
             Ok(()) => {
                 self.invalider_extensions_chrome();
-                self.operer_moteur(id, OperationMoteur::Allumer);
-                self.recharger_dans_cloisons(id);
+                if crate::sans_echec::actif().is_none() {
+                    // Si Trame plante juste après, le mode sans échec la nommera.
+                    let nom = self.nom_extension_chrome(id);
+                    crate::sans_echec::noter_activation(self.profil.racine(), id, &nom);
+                    self.operer_moteur(id, OperationMoteur::Allumer);
+                    self.recharger_dans_cloisons(id);
+                }
             }
             Err(e) => self.signaler(&format!("Réactivation impossible : {e}")),
         }

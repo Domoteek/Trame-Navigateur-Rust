@@ -14,6 +14,7 @@ mod aide;
 mod app;
 mod carnet;
 mod chien_de_garde;
+mod coffre;
 mod crx;
 mod doublons;
 mod extensions;
@@ -39,6 +40,8 @@ mod reseau;
 mod ressources;
 mod sauvegarde;
 mod sauvegarde_auto;
+mod sauvegarde_ext;
+mod sans_echec;
 mod search;
 mod signature;
 mod shell;
@@ -145,6 +148,11 @@ fn main() {
     // pris (donc sans autre Trame en train d'ecrire le meme profil). L'ancien profil part dans
     // `avant-restauration-<date>\` : on archive, on ne detruit pas.
     sauvegarde::appliquer_restauration_en_attente(profil.racine());
+
+    // Mode sans échec : décidé ici, avant le moteur (deux démarrages interrompus, Maj enfoncée,
+    // ou demande de Dépannage). Le compteur repart de zéro à la sortie propre ou après 30 s.
+    let racine_profil = profil.racine().to_path_buf();
+    sans_echec::au_demarrage(&racine_profil);
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -276,6 +284,7 @@ fn main() {
                 // ferme proprement (la session est ecrite a la sortie, comme d'habitude).
                 if application.a_quitter() {
                     info!("arret demande par l'interface, fermeture propre");
+                    sans_echec::sortie_propre(&racine_profil);
                     *controle = ControlFlow::Exit;
                     return;
                 }
@@ -308,6 +317,7 @@ fn main() {
                 WindowEvent::CloseRequested => {
                     info!("fermeture demandee, sauvegarde de la session");
                     application.sauver();
+                    sans_echec::sortie_propre(&racine_profil);
                     *controle = ControlFlow::Exit;
                 }
                 _ => {}

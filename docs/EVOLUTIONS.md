@@ -2360,6 +2360,37 @@ de vue. Et « Annuler la dernière » ne défaisait qu'un ajout.
 Bancs : `eprouver-zap-clair.mjs` étendu (coupure sans rechargement — marque posée dans la page —,
 annulation d'une coupure et d'un préréglage) ; `tester-ui` 141/141.
 
+## 25. 2026-12-08 — Accélération matérielle (0.4.123), mode sans échec, extensions dans la sauvegarde
+
+Accélération matérielle : interrupteur dans Dépannage (`--disable-gpu`, figé à la 1re webview,
+redémarrage proposé ; banc `eprouver-acceleration.mjs`). Publiée en 0.4.123.
+
+Puis Clément a dû effacer tout son profil sur un autre PC : une extension Chrome faisait planter
+Trame au démarrage, et « Réparer » est dans les Réglages. Choix « tout, de 1 à 7 » :
+
+1. **Mode sans échec** (`src/sans_echec.rs`) : `demarrages.json` compte les démarrages, remis à
+   zéro après 30 s ou à la sortie propre ; 2 interrompus de suite, Maj au lancement, ou
+   « Redémarrer en mode sans échec » (Dépannage) = moteur sans extensions Chrome, Réglages ouverts
+   sur la liste, bandeau, « Tout désactiver ». Désactiver = dossier déplacé (le moteur ne la
+   recharge plus). La dernière extension réactivée sans fermeture propre ensuite est nommée
+   comme piste. Un banc (TRAME_PROFIL) ne compte pas, sauf `TRAME_SONDE_SANS_ECHEC=1`.
+2. **Restauration à la carte** : une case par contenu et par extension (`Archive::choix`).
+3. **Liste des extensions Chrome** dans la sauvegarde ; celles qui manquent et viennent du
+   magasin sont réinstallées une fois le moteur prêt (`extensions-a-reinstaller.json`).
+4. **Réglages des extensions** (`src/sauvegarde_ext.rs`) : `Local/Sync Extension Settings` et
+   IndexedDB de l'extension, chiffrés par mot de passe (`src/coffre.rs` : PBKDF2-SHA256 600 000
+   tours + XChaCha20-Poly1305). Déchiffrés à la confirmation (mauvais mot de passe = rien ne
+   bouge), posés au démarrage suivant avant le moteur, l'ancien dans `avant-restauration-…`.
+   Jamais dans une sauvegarde automatique. Seulement les extensions à identifiant du magasin.
+5. **Exporter les réglages d'une seule extension** (bouton dans Extensions), remis par Restaurer.
+6. **Réparer** : compte rendu sous le bouton (fait / pas touché), bouton mode sans échec.
+7. **Fichier retouché ou abîmé** signalé en tête du résumé (bord rouge), plus seulement au journal.
+
+Bancs : `eprouver-sans-echec-sauvegarde.mjs [--magasin]` (extension d'essai à clé, secret dans
+`chrome.storage.local`, 22/22 avec `--magasin` : Dark Reader réinstallée, la fautive décochée
+non) ; `tester-ui` 143/143 ; `cargo test` 320. Pas éprouvés : la vraie Bitwarden, Maj au
+lancement (impossible sans voler le focus).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

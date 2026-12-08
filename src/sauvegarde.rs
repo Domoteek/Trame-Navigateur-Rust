@@ -125,7 +125,37 @@ pub const CONTENUS: &[Contenu] = &[
         dossier: false,
         defaut: false,
     },
+    // Les deux suivants ne sont pas des fichiers du profil (`nom` vide) : `sauvegarde_ext.rs`.
+    Contenu {
+        cle: crate::sauvegarde_ext::CLE_LISTE,
+        libelle: "Extensions Chrome",
+        detail: "la liste ; celles qui manquent sont réinstallées depuis le magasin",
+        nom: "",
+        dossier: false,
+        defaut: true,
+    },
+    Contenu {
+        cle: crate::sauvegarde_ext::CLE_REGLAGES,
+        libelle: "Réglages des extensions Chrome",
+        detail: "Bitwarden, Joko… chiffrés par un mot de passe à choisir",
+        nom: "",
+        dossier: false,
+        defaut: false,
+    },
 ];
+
+/// Un contenu qui n'est pas un fichier du profil (les extensions Chrome).
+fn special(c: &Contenu) -> bool {
+    c.nom.is_empty()
+}
+
+/// Ce qui accompagne une sauvegarde : le mot de passe des réglages d'extensions (jamais gardé),
+/// et, pour exporter une seule extension, la liste des identifiants retenus.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    pub mot_de_passe: Option<String>,
+    pub extensions: Option<Vec<String>>,
+}
 
 /// Ce qu'une sauvegarde ne contient **jamais**, avec la raison. Ecrit dans le fichier : c'est
 /// la partie que l'utilisateur ne verrait pas autrement.
@@ -197,6 +227,53 @@ pub struct Entete {
 pub struct Archive {
     pub entete: Entete,
     pub donnees: Map<String, Value>,
+    /// L'empreinte ne correspond pas : fichier retouché ou abîmé. Montré avant d'appliquer.
+    pub alteree: bool,
+}
+
+/// Ce qu'une archive lue propose, à la carte, avant d'appliquer.
+#[derive(Clone, Debug, Serialize)]
+pub struct Choix {
+    pub contenus: Vec<Value>,
+    pub extensions: Vec<Value>,
+    /// Les réglages d'extensions sont chiffrés : il faudra le mot de passe.
+    pub chiffre: bool,
+    pub alteree: bool,
+}
+
+impl Archive {
+    pub fn choix(&self) -> Choix {
+        let contenus = CONTENUS
+            .iter()
+            .filter(|c| self.donnees.contains_key(c.cle))
+            .map(|c| json!({ "cle": c.cle, "libelle": c.libelle, "detail": c.detail }))
+            .collect();
+        // Les extensions : celles de la liste, et celles qui n'ont que des réglages (export
+        // d'une seule extension), chacune une fois.
+        let mut extensions: Vec<Value> = Vec::new();
+        let bloc = self.donnees.get(crate::sauvegarde_ext::CLE_REGLAGES).cloned().unwrap_or(Value::Null);
+        let avec_reglages = bloc["extensions"].as_array().cloned().unwrap_or_default();
+        let reglages: Vec<String> = avec_reglages.iter().filter_map(|e| e["id"].as_str().map(str::to_string)).collect();
+        let liste = self.donnees.get(crate::sauvegarde_ext::CLE_LISTE).and_then(Value::as_array).cloned().unwrap_or_default();
+        for e in liste.iter().chain(avec_reglages.iter()) {
+            let Some(id) = e["id"].as_str() else { continue };
+            if extensions.iter().any(|x| x["id"] == id) {
+                continue;
+            }
+            extensions.push(json!({
+                "id": id,
+                "nom": e["nom"].as_str().unwrap_or(id),
+                "source": e["source"],
+                "reglages": reglages.iter().any(|r| r == id),
+            }));
+        }
+        Choix {
+            contenus,
+            extensions,
+            chiffre: self.donnees.contains_key(crate::sauvegarde_ext::CLE_REGLAGES),
+            alteree: self.alteree,
+        }
+    }
 }
 
 /// Lit un fichier texte en retirant un eventuel BOM : un fichier retouche a la main dans le
@@ -250,6 +327,10 @@ pub(crate) fn date_locale() -> (String, String) {
 /// Le contenu d'un contenu, tel qu'il entre dans l'archive. Un fichier absent donne `null` :
 /// la difference entre « vide » et « pas là » doit survivre à un aller-retour.
 fn lire_contenu(racine: &Path, c: &Contenu) -> Result<Value, String> {
+    if special(c) {
+        // Pour le résumé (« actuellement … ») : la liste suffit, jamais les réglages.
+        return Ok(crate::sauvegarde_ext::lire_liste(racine, None));
+    }
     let chemin = chemin(racine, c);
     if !c.dossier {
         if !chemin.exists() {
@@ -288,7 +369,7 @@ fn ecrire_contenu(racine: &Path, cle: &str, valeur: &Value) -> Result<usize, Str
     let Some(c) = contenu(cle) else {
         return Ok(0);
     };
-    if valeur.is_null() {
+    if valeur.is_null() || special(c) {
         return Ok(0);
     }
     if !c.dossier {
@@ -316,20 +397,42 @@ fn ecrire_contenu(racine: &Path, cle: &str, valeur: &Value) -> Result<usize, Str
 }
 
 /// Ecrit une sauvegarde du profil. Rend le nombre d'octets et de contenus emportes.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn sauver(racine: &Path, cible: &Path, cles: &[String]) -> Result<(u64, usize), String> {
+    sauver_avec(racine, cible, cles, &Options::default())
+}
+
+/// La sauvegarde, avec ses options (mot de passe, extensions retenues).
+pub fn sauver_avec(racine: &Path, cible: &Path, cles: &[String], options: &Options) -> Result<(u64, usize), String> {
     let mut donnees = Map::new();
     let mut retenus: Vec<String> = Vec::new();
+    let filtre = options.extensions.as_deref();
     for c in CONTENUS {
         if !cles.iter().any(|k| k == c.cle) {
             continue;
         }
-        match lire_contenu(racine, c) {
+        let lu = match c.cle {
+            crate::sauvegarde_ext::CLE_LISTE => Ok(crate::sauvegarde_ext::lire_liste(racine, filtre)),
+            crate::sauvegarde_ext::CLE_REGLAGES => match options.mot_de_passe.as_deref() {
+                Some(mdp) => crate::sauvegarde_ext::lire_reglages(racine, filtre, mdp),
+                // Sans mot de passe (sauvegarde automatique), jamais emportés : ils peuvent
+                // contenir des jetons de connexion.
+                None => {
+                    info!("sauvegarde : reglages des extensions non emportes (pas de mot de passe)");
+                    continue;
+                }
+            },
+            _ => lire_contenu(racine, c),
+        };
+        match lu {
             Ok(valeur) => {
                 donnees.insert(c.cle.to_string(), valeur);
                 retenus.push(c.cle.to_string());
             }
             // Une partie illisible ne doit pas emporter toute la sauvegarde : on continue et
-            // on le dit, plutôt que d'écrire un fichier amputé en silence.
+            // on le dit, plutôt que d'écrire un fichier amputé en silence. Sauf les réglages
+            // d'extensions demandés avec un mot de passe : l'utilisateur les attend, on refuse.
+            Err(e) if c.cle == crate::sauvegarde_ext::CLE_REGLAGES => return Err(format!("{} : {e}", c.libelle)),
             Err(e) => alerte!("sauvegarde : {} non emporté ({e})", c.libelle),
         }
     }
@@ -411,7 +514,8 @@ pub fn lire(chemin: &Path) -> Result<Archive, String> {
         .cloned()
         .unwrap_or_default();
     let attendue = empreinte(&donnees);
-    if !entete.empreinte.is_empty() && entete.empreinte != attendue {
+    let alteree = !entete.empreinte.is_empty() && entete.empreinte != attendue;
+    if alteree {
         // Ce n'est pas un refus : le fichier est du JSON lisible, et le corriger a la main est
         // legitime. Mais il faut le dire, sinon une alteration passerait pour l'original.
         alerte!(
@@ -419,7 +523,7 @@ pub fn lire(chemin: &Path) -> Result<Archive, String> {
             chemin.display()
         );
     }
-    Ok(Archive { entete, donnees })
+    Ok(Archive { entete, donnees, alteree })
 }
 
 // ------------------------------------------------------------------ restauration
@@ -431,14 +535,20 @@ struct Attente {
     contenus: Vec<String>,
     #[serde(default)]
     quand: u64,
+    /// Extensions Chrome retenues (liste et réglages) ; `None` = toutes.
+    #[serde(default)]
+    extensions: Option<Vec<String>>,
 }
 
-/// Demande l'application d'une archive au prochain demarrage.
-pub fn demander(racine: &Path, archive: &Path, contenus: &[String]) -> Result<(), String> {
+/// Demande l'application d'une archive au prochain demarrage. Les réglages d'extensions, eux,
+/// sont déjà déchiffrés et préparés (`sauvegarde_ext::preparer`) : le mot de passe ne va pas
+/// sur le disque.
+pub fn demander(racine: &Path, archive: &Path, contenus: &[String], extensions: Option<Vec<String>>) -> Result<(), String> {
     let attente = Attente {
         archive: archive.display().to_string(),
         contenus: contenus.to_vec(),
         quand: crate::log::maintenant_ms(),
+        extensions,
     };
     let valeur = serde_json::to_value(&attente).map_err(|e| format!("sérialisation impossible : {e}"))?;
     ecrire_json(&racine.join(FICHIER_ATTENTE), &valeur)
@@ -462,6 +572,9 @@ fn archiver_avant(racine: &Path, cles: &[String], horodatage: &str) -> Result<Pa
     fs::create_dir_all(&dossier).map_err(|e| format!("dossier d'archive impossible : {e}"))?;
     for cle in cles {
         let Some(c) = contenu(cle) else { continue };
+        if special(c) {
+            continue;
+        }
         let source = chemin(racine, c);
         if !source.exists() {
             continue;
@@ -503,12 +616,28 @@ fn appliquer(racine: &Path, attente: &Path) -> Result<String, String> {
     let (_, horodatage) = date_locale();
     let garde = archiver_avant(racine, &cles, &horodatage)?;
     let mut faits = Vec::new();
+    let choisies = demande.extensions.as_deref();
     for cle in &cles {
         let Some(valeur) = archive.donnees.get(cle) else { continue };
         let libelle = contenu(cle).map(|c| c.libelle).unwrap_or(cle.as_str());
-        match ecrire_contenu(racine, cle, valeur) {
-            Ok(n) => faits.push(format!("{libelle} ({n})")),
-            Err(e) => return Err(format!("{libelle} : {e}")),
+        match cle.as_str() {
+            crate::sauvegarde_ext::CLE_LISTE => {
+                let (n, impossibles) = crate::sauvegarde_ext::noter_a_reinstaller(racine, valeur, choisies);
+                let mut t = format!("{libelle} ({n} à réinstaller depuis le magasin)");
+                if !impossibles.is_empty() {
+                    t.push_str(&format!(", à remettre à la main : {}", impossibles.join(", ")));
+                }
+                faits.push(t);
+            }
+            // Préparés (déchiffrés) au moment de la confirmation, posés ici avant le moteur.
+            crate::sauvegarde_ext::CLE_REGLAGES => match crate::sauvegarde_ext::appliquer_preparation(racine, &garde) {
+                Ok(ids) => faits.push(format!("{libelle} ({})", ids.len())),
+                Err(e) => return Err(format!("{libelle} : {e}")),
+            },
+            _ => match ecrire_contenu(racine, cle, valeur) {
+                Ok(n) => faits.push(format!("{libelle} ({n})")),
+                Err(e) => return Err(format!("{libelle} : {e}")),
+            },
         }
     }
     Ok(format!(
@@ -644,11 +773,27 @@ pub fn resume_restauration(racine: &Path, archive: &Archive) -> String {
             "reglages" => diff_reglages(&actuel, valeur),
             "session" => diff_session(&actuel, valeur),
             "favoris" => diff_favoris(&actuel, valeur),
+            crate::sauvegarde_ext::CLE_REGLAGES => format!(
+                "{} extension(s), chiffrés : le mot de passe sera demandé",
+                valeur["extensions"].as_array().map(|a| a.len()).unwrap_or(0)
+            ),
+            crate::sauvegarde_ext::CLE_LISTE => format!(
+                "{} extension(s) (actuellement {}) ; celles qui manquent seront réinstallées depuis le magasin",
+                compte(valeur),
+                compte(&actuel)
+            ),
             _ => format!("{} élément(s) (actuellement {})", compte(valeur), compte(&actuel)),
         };
         lignes.push(format!("• {} — {}", c.libelle, ligne));
     }
-    let mut texte = format!(
+    let mut texte = String::new();
+    if archive.alteree {
+        texte.push_str(
+            "⚠ Ce fichier a été modifié depuis sa création, ou il est abîmé : son contenu ne \
+             correspond plus à son empreinte. Ne l'applique que si tu l'as retouché toi-même.\n\n",
+        );
+    }
+    texte += &format!(
         "Sauvegarde du {} (Trame {}, machine {}).\n\n{}",
         archive.entete.date,
         archive.entete.trame,
@@ -662,8 +807,8 @@ pub fn resume_restauration(racine: &Path, archive: &Archive) -> String {
         ));
     }
     texte.push_str(
-        "\n\nJamais dans une sauvegarde : les connexions et les cookies, la mémoire de lecture, \
-         les téléchargements, le journal.",
+        "\n\nJamais dans une sauvegarde : les connexions et les cookies des sites, la mémoire de \
+         lecture, les téléchargements, le journal.",
     );
     texte
 }
@@ -877,8 +1022,14 @@ pub enum Demande {
     Sauver {
         chemin: Option<PathBuf>,
         contenus: Vec<String>,
+        options: Options,
+        /// Nom proposé dans le sélecteur (export d'une seule extension).
+        nom: Option<String>,
     },
-    Restaurer,
+    /// `chemin: None` ouvre le sélecteur ; un chemin donné ne sert qu'aux bancs d'essai.
+    Restaurer {
+        chemin: Option<PathBuf>,
+    },
     ExporterFavoris {
         chemin: Option<PathBuf>,
         favoris: Vec<Favori>,
@@ -901,6 +1052,7 @@ pub enum Issue {
         chemin: PathBuf,
         resume: String,
         contenus: Vec<String>,
+        choix: Choix,
     },
     FavorisExportes {
         chemin: PathBuf,
@@ -918,20 +1070,20 @@ const FILTRE_HTML: &str = "Favoris en HTML (*.html;*.htm)|*.html;*.htm|Tous les 
 pub fn executer(racine: &Path, demande: Demande) -> Issue {
     let (_, horodatage) = date_locale();
     match demande {
-        Demande::Sauver { chemin, contenus } => {
+        Demande::Sauver { chemin, contenus, options, nom } => {
             let cible = match chemin {
                 Some(c) => c,
                 None => match crate::systeme::choisir_enregistrement(
                     "Enregistrer une sauvegarde Trame",
                     FILTRE_SAUVEGARDE,
-                    &format!("trame-{horodatage}.{EXTENSION}"),
+                    &format!("{}-{horodatage}.{EXTENSION}", nom.as_deref().unwrap_or("trame")),
                 ) {
                     Ok(Some(c)) => PathBuf::from(c),
                     Ok(None) => return Issue::Annulee,
                     Err(e) => return Issue::Echec(e),
                 },
             };
-            match sauver(racine, &cible, &contenus) {
+            match sauver_avec(racine, &cible, &contenus, &options) {
                 Ok((octets, contenus)) => Issue::Sauvegardee {
                     chemin: cible,
                     octets,
@@ -940,19 +1092,23 @@ pub fn executer(racine: &Path, demande: Demande) -> Issue {
                 Err(e) => Issue::Echec(e),
             }
         }
-        Demande::Restaurer => {
-            let chemin = match crate::systeme::choisir_fichier(
-                "Choisir une sauvegarde Trame",
-                "Sauvegarde Trame (*.trame;*.json)|*.trame;*.json|Tous les fichiers (*.*)|*.*",
-            ) {
-                Ok(Some(c)) => PathBuf::from(c),
-                Ok(None) => return Issue::Annulee,
-                Err(e) => return Issue::Echec(e),
+        Demande::Restaurer { chemin } => {
+            let chemin = match chemin {
+                Some(c) => c,
+                None => match crate::systeme::choisir_fichier(
+                    "Choisir une sauvegarde Trame",
+                    "Sauvegarde Trame (*.trame;*.json)|*.trame;*.json|Tous les fichiers (*.*)|*.*",
+                ) {
+                    Ok(Some(c)) => PathBuf::from(c),
+                    Ok(None) => return Issue::Annulee,
+                    Err(e) => return Issue::Echec(e),
+                },
             };
             match lire(&chemin) {
                 Ok(archive) => Issue::AConfirmer {
                     resume: resume_restauration(racine, &archive),
                     contenus: archive.entete.contenus.clone(),
+                    choix: archive.choix(),
                     chemin,
                 },
                 Err(e) => Issue::Echec(e),
@@ -1032,7 +1188,7 @@ mod tests {
     fn les_noms_de_fichiers_sont_ceux_du_profil() {
         let racine = bac("noms");
         let p = Profil::avec_racine(racine.clone());
-        for c in CONTENUS {
+        for c in CONTENUS.iter().filter(|c| !special(c)) {
             let attendu = match c.cle {
                 "reglages" => p.fichier_reglages(),
                 "session" => p.fichier_session(),
@@ -1095,7 +1251,7 @@ mod tests {
         ecrire(&racine, "session.json", "{}");
         ecrire(&racine, "reglages.json", "{}");
         ecrire(&racine, "favoris.json", "[]");
-        demander(&racine, &fichier, &archive.entete.contenus).unwrap();
+        demander(&racine, &fichier, &archive.entete.contenus, None).unwrap();
         let message = appliquer_restauration_en_attente(&racine).expect("une restauration était en attente");
         assert!(message.contains("restauré"), "{message}");
         assert!(!racine.join(FICHIER_ATTENTE).exists(), "la demande doit être consommée");
@@ -1145,7 +1301,7 @@ mod tests {
         });
         fs::write(&fichier, serde_json::to_string_pretty(&malveillante).unwrap()).unwrap();
         let archive = lire(&fichier).unwrap();
-        demander(&racine, &fichier, &archive.entete.contenus).unwrap();
+        demander(&racine, &fichier, &archive.entete.contenus, None).unwrap();
         appliquer_restauration_en_attente(&racine);
         assert!(!racine.join("webview2").exists(), "webview2 ne doit jamais être restauré");
         assert!(!racine.join("extensions-chrome").exists());
