@@ -440,9 +440,17 @@
             </div>
           </div>
 
-          <div class="groupe" data-mots="dépannage réparer bug problème panne rapport claude youtube cache réinstaller">
+          <div class="groupe" data-mots="dépannage réparer bug problème panne rapport claude youtube cache réinstaller accélération matérielle carte graphique gpu discord partage écran noir">
             <h3>Dépannage</h3>
             <div class="carte">
+              <div class="ligne">
+                <div class="libelle">
+                  <b>Accélération matérielle</b>
+                  <span>Trame dessine les pages avec la carte graphique. La couper peut corriger un affichage noir ou qui clignote, mais les pages lourdes et la vidéo deviennent plus lentes. Change au prochain démarrage de Trame.</span>
+                  <span id="acceleration-attente" class="note" hidden>Pas encore appliqué : redémarre Trame.</span>
+                </div>
+                <div class="bascule" id="bascule-acceleration"></div>
+              </div>
               <div class="ligne">
                 <div class="libelle">
                   <b>Réparer Trame</b>
@@ -1759,6 +1767,9 @@
           const r = etat.reglages || {};
           $("bascule-veille").className = "bascule" + (r.veilleAuto ? " on" : "");
           $("bascule-astuces").className = "bascule" + (r.astuces ? " on" : "");
+          const accel = r.accelerationMaterielle !== false;
+          $("bascule-acceleration").className = "bascule" + (accel ? " on" : "");
+          $("acceleration-attente").hidden = accel === (r.accelerationEnCours !== false);
           $("bascule-barre-ext").className = "bascule" + (r.barreExtensions ? " on" : "");
           const selPlein = $("plein-ecran");
           if (document.activeElement !== selPlein) selPlein.value = r.pleinEcran || "fenetre";
@@ -1925,6 +1936,17 @@
         };
 
         $("bascule-astuces").onclick = () => ipc({ m: "astuces", actif: !reglage("astuces") });
+        // L'accélération ne change qu'au démarrage du moteur : on propose de redémarrer.
+        $("bascule-acceleration").onclick = () => {
+          const r = (etat && etat.reglages) || {};
+          const actif = r.accelerationMaterielle === false;
+          ipc({ m: "accelerationMaterielle", actif });
+          const enCours = r.accelerationEnCours !== false;
+          if (actif !== enCours && confirm(
+            `Redémarrer Trame maintenant ?\n\nL'accélération matérielle sera ${actif ? "rallumée" : "coupée"} au démarrage. Tes onglets reviennent.`)) {
+            ipc({ m: "redemarrerTrame" });
+          }
+        };
         $("btn-notice").onclick = () => ipc({ m: "aideOuvrir", chapitre: "premiers-pas" });
         $("btn-reparer").onclick = () => {
           const question =
