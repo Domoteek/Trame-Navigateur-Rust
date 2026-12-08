@@ -298,6 +298,34 @@
         border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; max-height: 260px; overflow: auto;
       }
       .resume[hidden] { display: none; }
+      .resume.alteree { border-color: rgba(248, 113, 113, 0.55); }
+      /* Mots de passe des réglages d'extensions (sauvegarde, restauration, export d'une seule). */
+      .mdp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 4px; }
+      .mdp[hidden] { display: none; }
+      .mdp input {
+        flex: 1 1 180px; min-width: 0; background: rgba(255, 255, 255, 0.04); color: var(--texte);
+        border: 1px solid var(--bord); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 12.5px;
+      }
+      .mdp input:focus { outline: none; border-color: rgba(var(--accent-rgb), 0.7); }
+      .mdp .note { flex: 1 0 100%; margin: 0; }
+      .mdp .note.erreur { color: #f87171; }
+      .cases .sous { grid-column: 1 / -1; padding-left: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 18px; }
+      .cases .sous[hidden] { display: none; }
+      /* Mode sans échec : bandeau en tête des extensions. */
+      .bandeau-sans-echec {
+        border: 1px solid rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.07);
+        border-radius: 12px; padding: 12px 14px; margin: 0 0 16px;
+      }
+      .bandeau-sans-echec[hidden] { display: none; }
+      .bandeau-sans-echec b { display: block; margin-bottom: 4px; }
+      .bandeau-sans-echec p { margin: 0 0 10px; color: var(--texte-2); font-size: 12.5px; line-height: 1.5; }
+      dialog.fenetre-mdp {
+        border: 1px solid var(--bord); border-radius: 14px; background: var(--surface-2); color: var(--texte);
+        padding: 18px 20px; width: min(440px, 92vw);
+      }
+      dialog.fenetre-mdp::backdrop { background: rgba(0, 0, 0, 0.5); }
+      dialog.fenetre-mdp h3 { margin: 0 0 6px; font-size: 14px; }
+      dialog.fenetre-mdp .boutons { justify-content: flex-end; margin-top: 12px; }
 
       @media (max-width: 760px) {
         .appli { grid-template-columns: 1fr; }
@@ -457,6 +485,14 @@
                   <span>Vide les caches du moteur, remet à neuf les extensions livrées avec Trame et les réglages de mémoire et de veille. Tes fils, favoris, accès rapides et connexions restent. Redémarre Trame ensuite.</span>
                 </div>
                 <button id="btn-reparer">Réparer</button>
+              </div>
+              <pre class="resume" id="compte-rendu-reparation" hidden></pre>
+              <div class="ligne">
+                <div class="libelle">
+                  <b>Mode sans échec</b>
+                  <span>Redémarre Trame sans les extensions Chrome, pour désactiver celle qui le fait planter. Il se met aussi tout seul après deux démarrages ratés de suite, ou si tu lances Trame en tenant la touche Maj.</span>
+                </div>
+                <button id="btn-sans-echec">Redémarrer en mode sans échec</button>
               </div>
               <div class="ligne">
                 <div class="libelle">
@@ -781,6 +817,15 @@
           <h2 class="titre-rubrique">Extensions</h2>
           <p class="chapo">Celles du magasin de Chrome et celles écrites pour Trame, au même endroit.</p>
 
+          <div class="bandeau-sans-echec" id="bandeau-sans-echec" hidden>
+            <b>Mode sans échec : les extensions Chrome sont coupées</b>
+            <p id="sans-echec-texte"></p>
+            <div class="boutons" style="margin: 0">
+              <button id="btn-tout-desactiver">Tout désactiver</button>
+              <button class="principal" id="btn-redemarrer-normal">Redémarrer normalement</button>
+            </div>
+          </div>
+
           <div class="groupe" data-mots="installer extension chrome web store crx zip ajouter">
             <h3>Ajouter une extension Chrome</h3>
             <div class="carte pleine installateur">
@@ -946,11 +991,16 @@
             <h3>Sauvegarde du profil</h3>
             <div class="carte">
               <p class="note" style="margin: 14px 0 0">
-                Un seul fichier, JSON lisible, d'une vingtaine de kilo-octets. Les connexions et les
-                cookies, la mémoire de lecture et les téléchargements n'en font jamais partie — le
-                fichier le dit lui-même.
+                Un seul fichier, JSON lisible, de quelques dizaines de kilo-octets (quelques Mo avec
+                les réglages des extensions). Les connexions et les cookies des sites, la mémoire de
+                lecture et les téléchargements n'en font jamais partie — le fichier le dit lui-même.
               </p>
               <div class="cases" id="sauvegarde-contenus"></div>
+              <div class="mdp" id="sauvegarde-mdp" hidden>
+                <input type="password" id="sauvegarde-mdp-1" autocomplete="new-password" placeholder="Mot de passe des réglages d'extensions" />
+                <input type="password" id="sauvegarde-mdp-2" autocomplete="new-password" placeholder="Encore une fois" />
+                <p class="note">Les réglages des extensions (Bitwarden…) peuvent contenir des connexions : ils sont chiffrés par ce mot de passe. Trame ne le garde pas — sans lui, ils ne pourront pas être remis. Les sauvegardes automatiques ne les emportent jamais.</p>
+              </div>
               <div class="ligne">
                 <div class="libelle">
                   <b>Sauvegarder</b>
@@ -966,10 +1016,15 @@
                 <button id="btn-restaurer">Restaurer…</button>
               </div>
               <pre class="resume" id="resume-restauration" hidden></pre>
+              <div class="cases" id="restauration-choix" hidden></div>
+              <div class="mdp" id="restauration-mdp" hidden>
+                <input type="password" id="restauration-mdp-1" autocomplete="current-password" placeholder="Mot de passe des réglages d'extensions" />
+                <p class="note">Celui choisi au moment de la sauvegarde.</p>
+              </div>
               <div class="ligne" id="ligne-confirmer" hidden>
                 <div class="libelle">
-                  <b>Appliquer cette sauvegarde ?</b>
-                  <span>Trame va se fermer, et l'archive s'appliquera au démarrage suivant. L'ancien profil est gardé dans <code>avant-restauration-…\</code> — rien n'est effacé.</span>
+                  <b>Appliquer ce qui est coché ?</b>
+                  <span>Décoche ce que tu ne veux pas remettre — une extension qui faisait planter Trame, par exemple. Trame va se fermer, et la sauvegarde s'appliquera au démarrage suivant. L'ancien profil est gardé dans <code>avant-restauration-…\</code> — rien n'est effacé.</span>
                 </div>
                 <span class="boutons" style="margin: 0">
                   <button id="btn-restaurer-annuler">Annuler</button>
@@ -1061,6 +1116,23 @@
         </section>
       </main>
     </div>
+
+    <!-- Mot de passe des réglages d'extensions (export d'une seule extension). -->
+    <dialog class="fenetre-mdp" id="fenetre-mdp">
+      <form method="dialog" id="form-mdp">
+        <h3 id="mdp-titre"></h3>
+        <p class="note" id="mdp-texte" style="margin: 0"></p>
+        <div class="mdp">
+          <input type="password" id="mdp-1" autocomplete="new-password" placeholder="Mot de passe" />
+          <input type="password" id="mdp-2" autocomplete="new-password" placeholder="Encore une fois" />
+          <p class="note erreur" id="mdp-erreur"></p>
+        </div>
+        <div class="boutons">
+          <button type="button" id="mdp-annuler">Annuler</button>
+          <button type="submit" class="principal" id="mdp-ok">OK</button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="teintes.js"></script>
     <script src="bulles.js"></script>
@@ -1527,7 +1599,7 @@
           const installations = s.installations || [];
           // Ne reconstruire que si quelque chose a change : l'etat est pousse plusieurs fois
           // par seconde, et un clic tombe pendant une reconstruction etait perdu.
-          const signature = JSON.stringify([liste, s.extensionsEpinglees, installations]);
+          const signature = JSON.stringify([liste, s.extensionsEpinglees, installations, !!(s.reglages && s.reglages.sansEchec)]);
           if (signature === signatureChrome && zone.childElementCount) return;
           signatureChrome = signature;
           zone.textContent = "";
@@ -1594,6 +1666,7 @@
               badges.appendChild(ram);
             }
             if (!e.actif) badges.appendChild(elem("span", "badge-info coupee", "désactivée"));
+            else if (s.reglages && s.reglages.sansEchec) badges.appendChild(elem("span", "badge-info coupee", "coupée (mode sans échec)"));
             else if (e.chargee === true) badges.appendChild(elem("span", "badge-info active", "active"));
             else if (e.chargee === false) badges.appendChild(elem("span", "badge-info coupee", "pas chargée — redémarrer Trame"));
             for (const p of e.permissions || []) badges.appendChild(elem("span", "perm", p));
@@ -1624,15 +1697,40 @@
             if (e.options && e.actif) {
               bouton("Options", "Ouvrir la page de réglages de l'extension", { m: "chromeOuvrir", id: e.id, page: e.options });
             }
-            if (e.source === "magasin") {
+            const sansEchec = !!(s.reglages && s.reglages.sansEchec);
+            if (e.source === "magasin" && !sansEchec) {
               bouton("Mettre à jour", "Retélécharger la dernière version depuis le magasin (les données sont gardées)", { m: "chromeMettreAJour", id: e.id });
             }
-            if (e.actif) {
-              bouton("Désactiver", "L'éteindre tout de suite, en gardant ses données (connexion, réglages)", { m: "chromeDesactiver", id: e.id });
-            } else {
-              bouton("Activer", "La rallumer tout de suite", { m: "chromeReactiver", id: e.id });
+            // Ses réglages dans un fichier à part, chiffré : seules les extensions à identifiant
+            // du magasin ont un stockage qu'on sait retrouver.
+            if (/^[a-p]{32}$/.test(e.id)) {
+              const b = elem("button", "petit-bouton", "Exporter ses réglages…");
+              b.title = "Ses réglages (connexion, options) dans un fichier .trame chiffré par un mot de passe. Pour les remettre : Données → Restaurer.";
+              b.onclick = () => demanderMotDePasse({
+                titre: `Exporter les réglages de ${e.nom}`,
+                texte: "Le fichier est chiffré par ce mot de passe. Trame ne le garde pas : sans lui, le fichier ne pourra pas être relu.",
+                confirmer: true,
+                action: "Exporter…",
+                suite: (motDePasse) => ipc({ m: "extensionExporter", id: e.id, motDePasse }),
+              });
+              actions.appendChild(b);
             }
-            bouton("Retirer", "Désinstaller : son dossier part dans les archives, rien n'est effacé", { m: "chromeDesinstaller", id: e.id });
+            if (e.actif) {
+              bouton(
+                "Désactiver",
+                sansEchec
+                  ? "Elle ne sera plus chargée au prochain démarrage (ses données sont gardées)"
+                  : "L'éteindre tout de suite, en gardant ses données (connexion, réglages)",
+                { m: "chromeDesactiver", id: e.id }
+              );
+            } else {
+              bouton("Activer", sansEchec ? "Elle sera rechargée au prochain démarrage normal" : "La rallumer tout de suite", { m: "chromeReactiver", id: e.id });
+            }
+            // En mode sans échec, le moteur ne voit pas les extensions : retirer attendra le
+            // démarrage normal (désactiver suffit pour qu'elle ne soit plus chargée).
+            if (!sansEchec) {
+              bouton("Retirer", "Désinstaller : son dossier part dans les archives, rien n'est effacé", { m: "chromeDesinstaller", id: e.id });
+            }
             bloc.appendChild(actions);
             zone.appendChild(bloc);
           }
@@ -1767,6 +1865,18 @@
           const r = etat.reglages || {};
           $("bascule-veille").className = "bascule" + (r.veilleAuto ? " on" : "");
           $("bascule-astuces").className = "bascule" + (r.astuces ? " on" : "");
+          // Mode sans échec : bandeau en tête des extensions, avec la piste s'il y en a une.
+          const se = r.sansEchec;
+          $("bandeau-sans-echec").hidden = !se;
+          if (se) {
+            $("sans-echec-texte").textContent =
+              `Pourquoi : ${se.raison}. ` +
+              (se.suspecte ? `Piste : « ${se.suspecte.nom} », réactivée juste avant que Trame ne plante. ` : "") +
+              "Désactive celle qui pose problème (ou toutes), puis redémarre normalement. Rien n'est désinstallé, leurs données sont gardées.";
+          }
+          const cr = $("compte-rendu-reparation");
+          cr.hidden = !r.reparation;
+          cr.textContent = r.reparation || "";
           const accel = r.accelerationMaterielle !== false;
           $("bascule-acceleration").className = "bascule" + (accel ? " on" : "");
           $("acceleration-attente").hidden = accel === (r.accelerationEnCours !== false);
@@ -1858,22 +1968,86 @@
               ligne.appendChild(case_);
               ligne.appendChild(quoi);
               zone.appendChild(ligne);
+              // Les réglages des extensions demandent un mot de passe : ses champs suivent la case.
+              if (c.cle === "reglages-extensions") {
+                case_.addEventListener("change", () => ($("sauvegarde-mdp").hidden = !case_.checked));
+              }
             }
           }
           const r = s.restauration;
           const resume = $("resume-restauration");
           const confirmer = $("ligne-confirmer");
+          const choix = (r && r.choix) || null;
+          resume.classList.toggle("alteree", !!(choix && choix.alteree));
           if (r) {
             resume.hidden = false;
             resume.textContent = r.resume || "";
             confirmer.hidden = false;
             $("c-restauration").textContent = r.fichier || "";
+            rendreChoixRestauration(r);
           } else {
             resume.hidden = true;
             resume.textContent = "";
             confirmer.hidden = true;
             $("c-restauration").textContent = "Rien en attente.";
+            const zone = $("restauration-choix");
+            zone.hidden = true;
+            zone.textContent = "";
+            delete zone.dataset.fichier;
+            $("restauration-mdp").hidden = true;
           }
+        }
+
+        /* Restauration à la carte : une case par contenu de l'archive, et une par extension
+           Chrome (sous « Extensions Chrome » / « Réglages des extensions »). Construites une
+           fois par fichier lu : un redessin à chaque état défairait ce qu'on vient de décocher. */
+        function rendreChoixRestauration(r) {
+          const zone = $("restauration-choix");
+          if (zone.dataset.fichier === r.fichier) return;
+          zone.dataset.fichier = r.fichier;
+          zone.textContent = "";
+          const choix = r.choix || { contenus: [], extensions: [] };
+          const avecExtensions = choix.contenus.some((c) => c.cle === "extensions-chrome" || c.cle === "reglages-extensions");
+          for (const c of choix.contenus) {
+            const ligne = elem("label");
+            const case_ = elem("input");
+            case_.type = "checkbox";
+            case_.value = c.cle;
+            case_.checked = true;
+            case_.dataset.contenu = "1";
+            const quoi = elem("div", "quoi");
+            quoi.appendChild(elem("b", "", c.libelle));
+            quoi.appendChild(elem("span", "", c.detail || ""));
+            ligne.appendChild(case_);
+            ligne.appendChild(quoi);
+            zone.appendChild(ligne);
+            case_.addEventListener("change", majMdpRestauration);
+          }
+          if (avecExtensions && choix.extensions.length) {
+            const sous = elem("div", "sous");
+            sous.id = "restauration-extensions";
+            for (const e of choix.extensions) {
+              const ligne = elem("label");
+              const case_ = elem("input");
+              case_.type = "checkbox";
+              case_.value = e.id;
+              case_.checked = true;
+              case_.dataset.extension = "1";
+              const quoi = elem("div", "quoi");
+              quoi.appendChild(elem("b", "", e.nom || e.id));
+              quoi.appendChild(elem("span", "", (e.reglages ? "avec ses réglages" : "sans réglages") + (e.source === "magasin" ? " · magasin" : "")));
+              ligne.appendChild(case_);
+              ligne.appendChild(quoi);
+              sous.appendChild(ligne);
+            }
+            zone.appendChild(sous);
+          }
+          zone.hidden = false;
+          majMdpRestauration();
+        }
+        function majMdpRestauration() {
+          const reglages = document.querySelector('#restauration-choix input[data-contenu][value="reglages-extensions"]');
+          $("restauration-mdp").hidden = !(reglages && reglages.checked);
         }
 
         /* La sauvegarde automatique : tout vient de l'hote (`etat.sauvegardeAuto`), y compris les
@@ -1956,6 +2130,55 @@
           ipc({ m: "trameReparer" });
         };
         $("btn-rapport").onclick = () => ipc({ m: "trameRapport" });
+        $("btn-sans-echec").onclick = () => {
+          if (!confirm("Redémarrer en mode sans échec ?\n\nTrame redémarre sans les extensions Chrome (rien n'est désinstallé). Tes onglets reviennent.")) return;
+          ipc({ m: "sansEchecRedemarrer" });
+        };
+        $("btn-tout-desactiver").onclick = () => {
+          if (!confirm("Désactiver toutes les extensions Chrome ?\n\nLeurs données sont gardées. Tu pourras les réactiver une par une, après un redémarrage normal, pour trouver celle qui pose problème.")) return;
+          ipc({ m: "chromeToutDesactiver" });
+        };
+        $("btn-redemarrer-normal").onclick = () => ipc({ m: "sansEchecQuitter" });
+
+        /* Fenêtre du mot de passe (export d'une seule extension). `suite` reçoit le mot de passe. */
+        let suiteMdp = null;
+        let confirmerMdp = false;
+        function demanderMotDePasse({ titre, texte, confirmer, action, suite }) {
+          suiteMdp = suite;
+          confirmerMdp = !!confirmer;
+          $("mdp-titre").textContent = titre;
+          $("mdp-texte").textContent = texte;
+          $("mdp-ok").textContent = action || "OK";
+          $("mdp-1").value = "";
+          $("mdp-2").value = "";
+          $("mdp-2").hidden = !confirmerMdp;
+          $("mdp-erreur").textContent = "";
+          $("fenetre-mdp").showModal();
+          $("mdp-1").focus();
+        }
+        const minMdp = () => (etat && etat.sauvegarde && etat.sauvegarde.motDePasseMin) || 8;
+        /** Rend l'erreur à afficher, ou "" si les deux saisies conviennent. */
+        function erreurMotDePasse(a, b, confirmer) {
+          if (a.length < minMdp()) return `${minMdp()} caractères au moins.`;
+          if (confirmer && a !== b) return "Les deux saisies ne sont pas identiques.";
+          return "";
+        }
+        $("form-mdp").addEventListener("submit", (ev) => {
+          const a = $("mdp-1").value;
+          const erreur = erreurMotDePasse(a, $("mdp-2").value, confirmerMdp);
+          if (erreur) {
+            ev.preventDefault();
+            $("mdp-erreur").textContent = erreur;
+            return;
+          }
+          const suite = suiteMdp;
+          suiteMdp = null;
+          if (suite) suite(a);
+        });
+        $("mdp-annuler").onclick = () => {
+          suiteMdp = null;
+          $("fenetre-mdp").close();
+        };
         $("bascule-veille").onclick = () =>
           ipc({ m: "veilleAuto", actif: !((etat && etat.reglages && etat.reglages.veilleAuto) || false) });
         $("btn-par-defaut").onclick = () => ipc({ m: "navigateurParDefaut" });
@@ -2061,10 +2284,48 @@
             $("c-sauvegarde").textContent = "Cochez au moins un contenu : une sauvegarde vide ne sauvegarde rien.";
             return;
           }
-          ipc({ m: "sauvegardeEnregistrer", contenus });
+          const message = { m: "sauvegardeEnregistrer", contenus };
+          if (contenus.includes("reglages-extensions")) {
+            const erreur = erreurMotDePasse($("sauvegarde-mdp-1").value, $("sauvegarde-mdp-2").value, true);
+            if (erreur) {
+              $("c-sauvegarde").textContent = "Réglages des extensions : " + erreur;
+              $("sauvegarde-mdp-1").focus();
+              return;
+            }
+            message.motDePasse = $("sauvegarde-mdp-1").value;
+          }
+          ipc(message);
+          $("sauvegarde-mdp-1").value = "";
+          $("sauvegarde-mdp-2").value = "";
         };
         $("btn-restaurer").onclick = () => ipc({ m: "sauvegardeRestaurer" });
-        $("btn-restaurer-confirmer").onclick = () => ipc({ m: "sauvegardeRestaurerConfirmer" });
+        $("btn-restaurer-confirmer").onclick = () => {
+          const zone = $("restauration-choix");
+          // Sans cases (archive sans liste de choix) : tout ce qu'elle contient, comme avant.
+          if (!zone.querySelector("input[data-contenu]")) {
+            ipc({ m: "sauvegardeRestaurerConfirmer" });
+            return;
+          }
+          const contenus = [...zone.querySelectorAll("input[data-contenu]:checked")].map((c) => c.value);
+          if (!contenus.length) {
+            alert("Rien de coché : rien à restaurer.");
+            return;
+          }
+          const message = { m: "sauvegardeRestaurerConfirmer", contenus };
+          if (zone.querySelector("input[data-extension]")) {
+            message.extensions = [...zone.querySelectorAll("input[data-extension]:checked")].map((c) => c.value);
+          }
+          if (contenus.includes("reglages-extensions")) {
+            message.motDePasse = $("restauration-mdp-1").value;
+            if (!message.motDePasse) {
+              $("restauration-mdp").querySelector(".note").textContent = "Le mot de passe est demandé (ou décoche « Réglages des extensions Chrome »).";
+              $("restauration-mdp-1").focus();
+              return;
+            }
+          }
+          ipc(message);
+          $("restauration-mdp-1").value = "";
+        };
         $("btn-restaurer-annuler").onclick = () => ipc({ m: "sauvegardeRestaurerAnnuler" });
 
         // ---- sauvegarde automatique

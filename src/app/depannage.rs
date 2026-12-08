@@ -82,12 +82,45 @@ impl App {
 
     /// Au battement : dit, une fois l'interface prête, ce que la vérification a réparé.
     pub(super) fn depannage_tick(&mut self, now: u64) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static TENU: AtomicBool = AtomicBool::new(false);
+        static SANS_ECHEC_MONTRE: AtomicBool = AtomicBool::new(false);
         self.annoncer_version(now);
         if now.saturating_sub(self.demarrage_ms) < 4_000 {
             return;
         }
         if let Some(m) = self.message_demarrage.take() {
             self.signaler(&m);
+        }
+        // Mode sans échec : on le dit, et on ouvre la liste des extensions Chrome.
+        if let Some(mode) = crate::sans_echec::actif() {
+            if !SANS_ECHEC_MONTRE.swap(true, Ordering::Relaxed) {
+                let suspecte = mode
+                    .suspecte
+                    .as_ref()
+                    .map(|(_, nom)| format!(" Piste : « {nom} », réactivée juste avant."))
+                    .unwrap_or_default();
+                self.signaler(&format!(
+                    "Mode sans échec ({}) : les extensions Chrome sont coupées.{suspecte} Désactive celle qui pose problème, puis redémarre normalement.",
+                    mode.raison
+                ));
+                self.ouvrir_reglages_sur(Some("extensions"));
+            }
+        }
+        // 30 s sans plantage : ce démarrage a tenu, le compteur du mode sans échec repart de zéro.
+        if now.saturating_sub(self.demarrage_ms) >= 30_000 && !TENU.swap(true, Ordering::Relaxed) {
+            crate::sans_echec::demarrage_tenu(self.profil.racine());
+        }
+    }
+
+    /// Ce que l'interface sait du mode sans échec.
+    pub(super) fn etat_sans_echec(&self) -> Value {
+        match crate::sans_echec::actif() {
+            Some(m) => json!({
+                "raison": m.raison,
+                "suspecte": m.suspecte.as_ref().map(|(id, nom)| json!({ "id": id, "nom": nom })),
+            }),
+            None => Value::Null,
         }
     }
 
@@ -124,6 +157,20 @@ impl App {
             if reparees.is_empty() { "aucune".into() } else { reparees.join(", ") },
             if chrome { "a readapter" } else { "deja neuves" }
         );
+        // Le compte rendu, sous le bouton : ce qui a été fait, et surtout ce qui n'a PAS été
+        // touché — Réparer n'est pas la réponse à une extension Chrome qui fait planter.
+        let nb_chrome = self.liste_extensions_chrome().iter().filter(|e| e["actif"].as_bool().unwrap_or(false)).count();
+        self.compte_rendu_reparation = Some(format!(
+            "Fait :\n\
+             • caches du moteur vidés ({faits} vue(s)) : cache disque, Cache Storage, service workers des sites ;\n\
+             • extensions de Trame remises à neuf : {} ;\n\
+             • extensions Chrome réadaptées au prochain démarrage ({nb_chrome} active(s), aucune désactivée) ;\n\
+             • veille, mémoire et pause des onglets remises par défaut.\n\
+             Pas touché : fils et onglets, favoris, accès rapides, connexions et cookies, mots de passe, \
+             réglages des extensions Chrome, VPN.\n\
+             Si une extension Chrome fait planter Trame : « Redémarrer en mode sans échec », puis désactive-la.",
+            if reparees.is_empty() { "aucune n'en avait besoin".to_string() } else { reparees.join(", ") },
+        ));
         self.signaler("Trame réparé : caches vidés, extensions remises à neuf. Redémarre Trame pour finir.");
         self.pousser_etat();
     }
@@ -253,6 +300,25 @@ impl App {
         match m {
             "trameReparer" => self.reparer_trame(),
             "trameRapport" => self.rapport_pour_claude(),
+            // Le prochain démarrage sera sans extensions Chrome ; on redémarre tout de suite.
+            "sansEchecRedemarrer" => match crate::sans_echec::demander(self.profil.racine()) {
+                Ok(()) => self.redemarrer_trame(),
+                Err(e) => self.signaler(&format!("Mode sans échec impossible : {e}")),
+            },
+            "sansEchecQuitter" => self.redemarrer_trame(),
+            // Toutes les extensions Chrome actives partent dans les désactivées (rien n'est perdu).
+            "chromeToutDesactiver" => {
+                let actives: Vec<String> = self
+                    .liste_extensions_chrome()
+                    .iter()
+                    .filter(|e| e["actif"].as_bool().unwrap_or(false))
+                    .filter_map(|e| e["id"].as_str().map(str::to_string))
+                    .collect();
+                for id in &actives {
+                    self.desactiver_chrome(id);
+                }
+                self.signaler(&format!("{} extension(s) Chrome désactivée(s). Réactive-les une par une pour trouver celle qui pose problème.", actives.len()));
+            }
             _ => return false,
         }
         true

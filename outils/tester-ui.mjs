@@ -3387,6 +3387,71 @@ async function suite() {
     await p.close();
   });
 
+  await cas("reglages : restauration à la carte — une extension écartée, mot de passe exigé, fichier retouché signalé", async () => {
+    const p = await page("reglages.html");
+    const etat = etatDeBase();
+    etat.sauvegarde = {
+      contenus: [],
+      motDePasseMin: 8,
+      restauration: {
+        fichier: "C:\\Temp\\trame-carte.trame",
+        resume: "⚠ Ce fichier a été modifié depuis sa création",
+        contenus: ["favoris", "extensions-chrome", "reglages-extensions"],
+        choix: {
+          contenus: [
+            { cle: "favoris", libelle: "Favoris", detail: "" },
+            { cle: "extensions-chrome", libelle: "Extensions Chrome", detail: "" },
+            { cle: "reglages-extensions", libelle: "Réglages des extensions Chrome", detail: "" },
+          ],
+          extensions: [
+            { id: "nngceckbapebfimnlniiiahkandclblb", nom: "Bitwarden", source: "magasin", reglages: true },
+            { id: "c".repeat(32), nom: "Fautive", source: "magasin", reglages: false },
+          ],
+          chiffre: true,
+          alteree: true,
+        },
+      },
+    };
+    await pousser(p, etat);
+    await rubrique(p, "donnees");
+    verifier(await p.$eval("#resume-restauration", (n) => n.classList.contains("alteree")), "fichier retouché signalé");
+    egal(await p.$eval("#restauration-mdp", (n) => n.hidden), false, "réglages cochés : mot de passe demandé");
+    await p.click(`#restauration-choix input[value="${"c".repeat(32)}"]`);
+    await vider(p);
+    await p.click("#btn-restaurer-confirmer");
+    egal((await messages(p)).length, 0, "pas de mot de passe : rien n'est envoyé");
+    await p.fill("#restauration-mdp-1", "mot de passe solide");
+    await p.click("#btn-restaurer-confirmer");
+    const m = (await messages(p)).find((x) => x.m === "sauvegardeRestaurerConfirmer");
+    verifier(!!m, "confirmation envoyée");
+    egal(JSON.stringify(m.extensions), JSON.stringify(["nngceckbapebfimnlniiiahkandclblb"]), "la fautive est écartée");
+    egal(m.motDePasse, "mot de passe solide", "le mot de passe part avec la confirmation");
+    egal(m.contenus.length, 3, "les trois contenus restent cochés");
+    // Décocher les réglages : plus de mot de passe demandé.
+    await p.click('#restauration-choix input[value="reglages-extensions"]');
+    egal(await p.$eval("#restauration-mdp", (n) => n.hidden), true, "réglages décochés : plus de mot de passe");
+    await p.close();
+  });
+
+  await cas("reglages : mode sans échec — bandeau, piste nommée, pas de « Retirer »", async () => {
+    const p = await page("reglages.html");
+    const etat = etatDeBase();
+    etat.reglages = { ...(etat.reglages || {}), sansEchec: { raison: "2 démarrages interrompus de suite", suspecte: { id: "x", nom: "Fautive" } } };
+    etat.extensionsChrome = [{ id: "c".repeat(32), nom: "Fautive", version: "1.0", actif: true, valide: true, source: "magasin", permissions: [] }];
+    await pousser(p, etat);
+    await rubrique(p, "extensions");
+    egal(await p.$eval("#bandeau-sans-echec", (n) => n.hidden), false, "bandeau visible");
+    verifier((await p.$eval("#sans-echec-texte", (n) => n.textContent)).includes("Fautive"), "la piste est nommée");
+    const boutons = await p.$$eval("#extensions-chrome button", (l) => l.map((b) => b.textContent));
+    verifier(!boutons.includes("Retirer"), "pas de Retirer en mode sans échec");
+    verifier(boutons.includes("Désactiver"), "Désactiver reste");
+    verifier(boutons.includes("Exporter ses réglages…"), "export des réglages proposé");
+    await vider(p);
+    await p.click("#btn-redemarrer-normal");
+    verifier((await messages(p)).some((x) => x.m === "sansEchecQuitter"), "Redémarrer normalement");
+    await p.close();
+  });
+
   await cas("reglages : favoris — exporter et importer envoient leur commande", async () => {
     const p = await page("reglages.html");
     await pousser(p, etatDeBase());

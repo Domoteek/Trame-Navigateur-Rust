@@ -284,7 +284,10 @@ window.NOTICE = {
       "titre": "Sauvegarde, téléchargements et mises à jour",
       "chapeau": "Garder ses fils et ses réglages en lieu sûr, retrouver ses fichiers, rester à jour.",
       "etapes": [
-        { "titre": "Sauvegarde", "texte": "Réglages → Sauvegarde du profil : un fichier qui emporte réglages, fils, favoris et accès. La sauvegarde automatique en écrit un toutes les N heures dans le dossier choisi." },
+        { "titre": "Sauvegarde", "texte": "Réglages → Sauvegarde du profil : un fichier qui emporte réglages, fils, favoris, accès et la liste des extensions Chrome. La sauvegarde automatique en écrit un toutes les N heures dans le dossier choisi." },
+        { "titre": "Réglages des extensions", "texte": "Coche « Réglages des extensions Chrome » (Bitwarden, Joko…) et choisis un mot de passe : ils sont chiffrés avec lui. Trame ne le garde pas. Les sauvegardes automatiques ne les emportent jamais." },
+        { "titre": "Restaurer à la carte", "texte": "« Restaurer… » montre ce que contient le fichier : décoche ce que tu ne veux pas remettre, extension par extension. Les extensions qui manquent sont réinstallées depuis le magasin. Un fichier retouché ou abîmé est signalé en rouge." },
+        { "titre": "Une seule extension", "texte": "Réglages → Extensions → « Exporter ses réglages… » sur une extension : un fichier chiffré pour elle seule. On le remet par « Restaurer… »." },
         { "titre": "Téléchargements", "texte": "Ctrl+J. Les fichiers vont dans le dossier de Trame, jamais écrasés ; le dossier se change sur la même page." },
         { "titre": "Rangement", "texte": "Réglages → Téléchargements → « Ranger les téléchargements » : chaque fichier arrive directement dans son sous-dossier (Images, Vidéos, Documents…), selon son type ou selon une règle (« tout ce qui vient de pronote.fr → École »). Les règles passent avant les types ; « Essayer » montre où irait un fichier. Sur la page des téléchargements, « Remettre à la racine » annule un rangement." },
         { "titre": "Doublons", "texte": "Quand un fichier arrive alors qu'un identique (même contenu, octet par octet) est déjà là, la page des téléchargements affiche « Déjà là » : « Garder les deux », ou « Mettre celui-ci à la Corbeille » (récupérable). Se coupe dans Réglages → Téléchargements → Options." },
@@ -302,7 +305,7 @@ window.NOTICE = {
         { "libelle": "Nouveautés", "commande": "nouveautes" },
         { "libelle": "Réglages", "commande": "reglages" }
       ],
-      "mots": ["sauvegarde", "sauvegarder", "restaurer", "exporter", "importer", "téléchargement", "téléchargements", "fichier", "ranger", "rangement", "trier", "classer", "vrac", "doublon", "doublons", "double", "corbeille", "défaire", "folderfresh", "mise à jour", "version", "nouveautés", "nouveauté", "changements", "journal des changements", "changelog", "quoi de neuf", "réglages", "paramètres", "options"],
+      "mots": ["sauvegarde", "sauvegarder", "restaurer", "exporter", "importer", "bitwarden", "réglages des extensions", "mot de passe", "chiffré", "téléchargement", "téléchargements", "fichier", "ranger", "rangement", "trier", "classer", "vrac", "doublon", "doublons", "double", "corbeille", "défaire", "folderfresh", "mise à jour", "version", "nouveautés", "nouveauté", "changements", "journal des changements", "changelog", "quoi de neuf", "réglages", "paramètres", "options"],
       "voir": ["rail-acces", "extensions"]
     },
     {
@@ -311,20 +314,21 @@ window.NOTICE = {
       "resume": "Réglages → Général → Dépannage : « Réparer Trame », puis redémarrer. Si ça ne suffit pas : « Rapport pour Claude ».",
       "chapeau": "Une page qui ne bouge plus, un lecteur vidéo figé, un menu bizarre : Trame se répare sans rien perdre, et sait écrire un rapport pour trouver la cause.",
       "etapes": [
-        { "titre": "Réparer Trame", "texte": "Réglages → Général → Dépannage → Réparer. Vide les caches du moteur, remet à neuf les extensions livrées et les réglages de mémoire et de veille. Fils, favoris, accès rapides et connexions restent. Redémarre Trame ensuite." },
+        { "titre": "Réparer Trame", "texte": "Réglages → Général → Dépannage → Réparer. Vide les caches du moteur, remet à neuf les extensions livrées et les réglages de mémoire et de veille. Fils, favoris, accès rapides et connexions restent. Le compte rendu sous le bouton dit ce qui a été fait et ce qui n'a pas été touché. Redémarre Trame ensuite." },
+        { "titre": "Mode sans échec", "texte": "Si une extension Chrome fait planter Trame : après deux démarrages ratés de suite, Trame redémarre tout seul sans les extensions Chrome et ouvre leur liste. Désactive la fautive (Trame la nomme s'il la soupçonne), puis « Redémarrer normalement ». Aussi en tenant Maj au lancement, ou par « Redémarrer en mode sans échec » dans Dépannage." },
         { "titre": "Rapport pour Claude", "texte": "Même endroit, « Écrire le rapport » : un fichier dans tes téléchargements (versions, extensions, réglages, fin du journal), sans les pages visitées. Envoie-le à Claude." },
         { "titre": "Après chaque mise à jour", "texte": "Trame vérifie tout seul ses fichiers et ses extensions au premier démarrage, et dit ce qu'il a remis à neuf." },
         { "titre": "Accélération matérielle", "texte": "Même endroit : la couper fait dessiner les pages sans la carte graphique. Utile contre un affichage noir ou qui clignote ; plus lent sur les pages lourdes et la vidéo. Change au redémarrage." }
       ],
       "conseils": [
-        "Plus besoin de désinstaller et de tout effacer : « Réparer Trame » fait le même ménage sans perdre tes fils ni tes connexions.",
+        "Plus besoin de désinstaller et de tout effacer : « Réparer Trame » fait le même ménage sans perdre tes fils ni tes connexions, et le mode sans échec écarte une extension qui fait planter.",
         "Aussi depuis la barre : tape « > réparer » ou « > rapport »."
       ],
       "actions": [
         { "libelle": "Écrire le rapport", "commande": "rapport" },
         { "libelle": "Ouvrir les réglages", "commande": "reglages" }
       ],
-      "mots": ["dépannage", "réparer", "réparation", "bug", "problème", "panne", "marche pas", "fonctionne pas", "bloqué", "figé", "rapport", "réinstaller", "désinstaller", "cache", "lent", "accélération matérielle", "carte graphique", "gpu", "écran noir"],
+      "mots": ["dépannage", "réparer", "réparation", "bug", "problème", "panne", "marche pas", "fonctionne pas", "bloqué", "figé", "rapport", "réinstaller", "désinstaller", "cache", "lent", "accélération matérielle", "carte graphique", "gpu", "écran noir", "sans échec", "plante", "plantage", "crash", "démarre pas", "extension"],
       "voir": ["sauvegarde", "extensions"]
     },
     {
