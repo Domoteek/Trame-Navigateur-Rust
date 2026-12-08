@@ -1,6 +1,6 @@
 [package]
 name = "trame"
-version = "0.4.121"
+version = "0.4.122"
 edition = "2021"
 description = "Trame â€” navigateur a onglets tisses (Rust + WebView2)"
 license = "MIT"
