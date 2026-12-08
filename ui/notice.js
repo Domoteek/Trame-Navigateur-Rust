@@ -313,7 +313,8 @@ window.NOTICE = {
       "etapes": [
         { "titre": "Réparer Trame", "texte": "Réglages → Général → Dépannage → Réparer. Vide les caches du moteur, remet à neuf les extensions livrées et les réglages de mémoire et de veille. Fils, favoris, accès rapides et connexions restent. Redémarre Trame ensuite." },
         { "titre": "Rapport pour Claude", "texte": "Même endroit, « Écrire le rapport » : un fichier dans tes téléchargements (versions, extensions, réglages, fin du journal), sans les pages visitées. Envoie-le à Claude." },
-        { "titre": "Après chaque mise à jour", "texte": "Trame vérifie tout seul ses fichiers et ses extensions au premier démarrage, et dit ce qu'il a remis à neuf." }
+        { "titre": "Après chaque mise à jour", "texte": "Trame vérifie tout seul ses fichiers et ses extensions au premier démarrage, et dit ce qu'il a remis à neuf." },
+        { "titre": "Accélération matérielle", "texte": "Même endroit : la couper fait dessiner les pages sans la carte graphique. Utile contre un affichage noir ou qui clignote ; plus lent sur les pages lourdes et la vidéo. Change au redémarrage." }
       ],
       "conseils": [
         "Plus besoin de désinstaller et de tout effacer : « Réparer Trame » fait le même ménage sans perdre tes fils ni tes connexions.",
@@ -323,7 +324,7 @@ window.NOTICE = {
         { "libelle": "Écrire le rapport", "commande": "rapport" },
         { "libelle": "Ouvrir les réglages", "commande": "reglages" }
       ],
-      "mots": ["dépannage", "réparer", "réparation", "bug", "problème", "panne", "marche pas", "fonctionne pas", "bloqué", "figé", "rapport", "réinstaller", "désinstaller", "cache", "lent"],
+      "mots": ["dépannage", "réparer", "réparation", "bug", "problème", "panne", "marche pas", "fonctionne pas", "bloqué", "figé", "rapport", "réinstaller", "désinstaller", "cache", "lent", "accélération matérielle", "carte graphique", "gpu", "écran noir"],
       "voir": ["sauvegarde", "extensions"]
     },
     {

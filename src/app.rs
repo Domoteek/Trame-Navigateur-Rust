@@ -326,6 +326,10 @@ pub struct App {
     historique: Vec<EntreeHistorique>,
     ext_storage: Value,
     reglages: Reglages,
+    /// Accélération matérielle du moteur, figée à la PREMIÈRE webview de la session : les
+    /// arguments valent pour tout l'environnement WebView2, une webview créée ensuite avec
+    /// d'autres arguments échouerait. Un changement du réglage ne vaut qu'au redémarrage.
+    acceleration_moteur: Option<bool>,
     /// Dossier des extensions Chrome (decompressees) chargees par WebView2.
     extensions_chrome: PathBuf,
     /// Le chemin n'est transmis qu'a la PREMIERE webview creee : les extensions sont
@@ -573,6 +577,17 @@ pub fn arguments_navigateur_tunnel(port: u16) -> String {
 /// (`habiller`), sinon la création échoue.
 pub const ARGUMENTS_NAVIGATEUR: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-direct-composition-video-overlays";
+
+/// Réglages → Général → « Accélération matérielle » coupée : le moteur dessine sans la carte
+/// graphique (`--disable-gpu`, comme l'interrupteur de Chrome, Edge ou Opera). Demande de
+/// Clément (2026-12-08). Plus lent sur les pages lourdes et la vidéo 4K ; ne vaut qu'au démarrage.
+pub fn avec_acceleration(arguments: String, acceleration: bool) -> String {
+    if acceleration {
+        arguments
+    } else {
+        format!("{arguments} --disable-gpu")
+    }
+}
 
 /// Delai avant la mise en pause d'un onglet cache (5 min ; `TRAME_PAUSE_APRES_S` pour les tests).
 fn pause_apres_ms() -> u64 {
@@ -928,6 +943,7 @@ impl App {
             historique: Vec::new(),
             ext_storage: Value::Object(serde_json::Map::new()),
             reglages: Reglages::default(),
+            acceleration_moteur: None,
             extensions_chrome: PathBuf::new(),
             extensions_chrome_amorcees: false,
             moteur_extensions: None,
@@ -1465,10 +1481,15 @@ impl App {
         // Le tunnel intégré, quand il tourne : WebView2 traverse notre SOCKS5 local. Le réglage
         // vaut pour l'ENVIRONNEMENT, donc il doit être posé dès la première webview — d'où le
         // démarrage du mandataire dans `creer_surfaces`, avant le rail et la barre.
-        match &self.mandataire {
+        let premiere = self.acceleration_moteur.is_none();
+        let acceleration = *self.acceleration_moteur.get_or_insert(self.reglages.acceleration_materielle);
+        if premiere && !acceleration {
+            info!("moteur : accélération matérielle coupée (réglage)");
+        }
+        let arguments = match &self.mandataire {
             Some(mandataire) => {
                 info!("tunnel : proxy {} posé sur la webview", mandataire.adresse());
-                builder.with_additional_browser_args(&arguments_navigateur_tunnel(mandataire.port()))
+                arguments_navigateur_tunnel(mandataire.port())
             }
             // Tunnel exigé mais aucune configuration lisible : le moteur est branché sur un port
             // fermé, pour que rien ne sorte — ni les pages, ni les extensions (Bitwarden), ni le
@@ -1476,10 +1497,11 @@ impl App {
             None if self.reglages.tunnel_oblige => {
                 let port = crate::mandataire::port_ferme();
                 info!("tunnel : exigé mais absent, le moteur est coupé d'Internet (port fermé {port})");
-                builder.with_additional_browser_args(&arguments_navigateur_tunnel(port))
+                arguments_navigateur_tunnel(port)
             }
-            None => builder.with_additional_browser_args(ARGUMENTS_NAVIGATEUR),
-        }
+            None => ARGUMENTS_NAVIGATEUR.to_string(),
+        };
+        builder.with_additional_browser_args(&avec_acceleration(arguments, acceleration))
     }
 
     /// Au demarrage, une fois la liste du moteur connue : ajoute les extensions du dossier que
@@ -3689,6 +3711,8 @@ impl App {
                 "pauseOnglets": self.reglages.pause_onglets,
                 "memoireLecture": self.reglages.memoire_lecture,
                 "astuces": self.reglages.astuces,
+                "accelerationMaterielle": self.reglages.acceleration_materielle,
+                "accelerationEnCours": self.acceleration_moteur.unwrap_or(self.reglages.acceleration_materielle),
                 "rangement": self.etat_rangement(),
                 "lectureExclus": self.reglages.lecture_exclus.clone(),
                 "parDefaut": self.par_defaut,
@@ -5107,6 +5131,17 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     self.reglages.barre_extensions = visible;
                     self.profil.sauver_reglages(&self.reglages);
                     self.appliquer_geometrie();
+                    self.pousser_etat();
+                }
+            }
+            // Accélération matérielle : enregistrée tout de suite, appliquée au prochain démarrage
+            // (l'interface propose de redémarrer).
+            "accelerationMaterielle" => {
+                let actif = v["actif"].as_bool().unwrap_or(!self.reglages.acceleration_materielle);
+                if actif != self.reglages.acceleration_materielle {
+                    self.reglages.acceleration_materielle = actif;
+                    self.profil.sauver_reglages(&self.reglages);
+                    info!("réglage : accélération matérielle {}", if actif { "allumée" } else { "coupée" });
                     self.pousser_etat();
                 }
             }
@@ -9217,6 +9252,18 @@ mod tests {
     }
 
     /// Sans tunnel aussi : les arguments de wry, plus la vidéo sans couche matérielle.
+    #[test]
+    fn l_acceleration_coupee_ajoute_disable_gpu_et_garde_le_reste() {
+        let avec = avec_acceleration(ARGUMENTS_NAVIGATEUR.to_string(), true);
+        assert_eq!(avec, ARGUMENTS_NAVIGATEUR, "allumée : arguments inchangés");
+        let sans = avec_acceleration(arguments_navigateur_tunnel(51234), false);
+        assert!(sans.ends_with(" --disable-gpu"));
+        assert!(sans.contains("--proxy-server=socks5://127.0.0.1:51234"), "le tunnel reste");
+        assert!(sans.contains("--disable-direct-composition-video-overlays"));
+        let r: Reglages = serde_json::from_str("{}").unwrap();
+        assert!(r.acceleration_materielle, "allumée par défaut, même pour un ancien profil");
+    }
+
     #[test]
     fn la_video_plein_ecran_n_a_pas_de_couche_materielle() {
         assert!(ARGUMENTS_NAVIGATEUR.contains("--disable-direct-composition-video-overlays"));

@@ -469,6 +469,10 @@ pub struct Reglages {
     /// jamais deux fois la meme. Demande de Clement (2026-11-24).
     #[serde(default = "vrai")]
     pub astuces: bool,
+    /// Accélération matérielle du moteur (carte graphique). Coupée = `--disable-gpu`, au
+    /// prochain démarrage seulement (`App::acceleration_moteur`). Demande de Clément (2026-12-08).
+    #[serde(default = "vrai")]
+    pub acceleration_materielle: bool,
     /// Astuces deja montrees (identifiants de `ui/notice.js`) : chacune ne sort qu'une fois.
     #[serde(default)]
     pub astuces_vues: Vec<String>,
@@ -718,6 +722,7 @@ impl Default for Reglages {
             sauvegarde_heures: sauvegarde_heures_defaut(),
             sauvegarde_garder: sauvegarde_garder_defaut(),
             astuces: true,
+            acceleration_materielle: true,
             astuces_vues: Vec::new(),
             astuce_derniere: 0,
             version_vue: String::new(),
