@@ -155,6 +155,18 @@ for (const c of CARTES) {
   rendre(page(`<div class="carte">${c.html}</div>`), path.join(SORTIE, `${c.nom}.png`));
   console.log(`  ${c.nom}.png`);
 }
+// Les fenêtres seules, pour la page d'accueil du dépôt (README) : taille réelle, fond sombre.
+const README = path.join(ICI, "..", "captures");
+for (const [vue, nom] of [["1-ensemble", "trame-ensemble.png"], ["2-cote-a-cote", "trame-cote-a-cote.png"], ["3-masquer", "trame-masquer.png"]]) {
+  const d = JSON.parse(fs.readFileSync(path.join(CAPTURES, vue, "vue.json"), "utf8"));
+  const L = d.rail.l + d.barre.l, H = d.rail.h;
+  const f = path.join(SORTIE, `${vue}-seule.html`);
+  fs.writeFileSync(f, page(`<div style="width:${L + 80}px;height:${H + 80}px;padding:40px;background:#080b11">${fenetre(vue, L)}</div>`));
+  execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+    `--window-size=${L + 80},${H + 80}`, "--allow-file-access-from-files", `--screenshot=${path.join(README, nom)}`, pathToFileURL(f).href], { stdio: "ignore" });
+  fs.rmSync(f);
+  console.log(`  docs/captures/${nom}`);
+}
 // Le carrousel : toutes les cartes dans un PDF (LinkedIn → « Document »).
 const tout = path.join(SORTIE, "carrousel.html");
 fs.writeFileSync(tout, page(CARTES.map((c) => `<div class="carte">${c.html}</div>`).join("")));

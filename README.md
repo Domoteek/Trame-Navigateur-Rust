@@ -1,12 +1,26 @@
 # Trame
 
-**Un navigateur à onglets tissés, écrit en Rust.** Coquille `tao` + `wry` sur WebView2, interface
-en HTML local, moteur d'extensions à manifeste.
+**Un navigateur pour Windows, écrit en Rust.** Les onglets rangés en fils, un par sujet ; deux
+pages côte à côte ; ce qui gêne dans une page masqué en un clic ; les extensions Chrome ; un VPN
+intégré ; une sauvegarde qui garde aussi les réglages des extensions, chiffrés.
 
 > Un onglet n'est pas un document ouvert : c'est **un fil d'attention**. Trame mesure ce fil,
 > l'affiche, l'endort quand il refroidit — et ne ferme jamais rien.
 
-![Rail, page et extensions](docs/captures/page-et-extensions.png)
+![Trame : le rail des fils à gauche, la page à droite](docs/captures/trame-ensemble.png)
+
+## Télécharger
+
+**[Dernière version (installateur signé pour Windows 10/11)](https://github.com/Domoteek/Trame-Navigateur-Rust/releases/latest)**
+— `Trame-x.y.z-setup.exe`, ou l'archive portable. Trame se met ensuite à jour tout seul, et la
+notice est intégrée (F1).
+
+| Deux pages côte à côte | Masquer ce qui gêne |
+|---|---|
+| ![Deux pages côte à côte](docs/captures/trame-cote-a-cote.png) | ![Le volet « Masquer des éléments »](docs/captures/trame-masquer.png) |
+
+Sous le capot : coquille `tao` + `wry` sur WebView2, interface en HTML local, moteur
+d'extensions à manifeste. Licence MIT.
 
 > **Le cours des évolutions** (ce qui a été construit, corrigé et vérifié, dans l'ordre) :
 > [`docs/EVOLUTIONS.md`](docs/EVOLUTIONS.md). Les mesures de performance et les optimisations
@@ -25,7 +39,8 @@ fenêtre. La fenêtre d'une extension prend la taille de son contenu.
 ## Lancer
 
 ```powershell
-cd D:\LIFE\10-projets\en-developpement\trame
+git clone https://github.com/Domoteek/Trame-Navigateur-Rust.git
+cd Trame-Navigateur-Rust
 cargo run --release
 ```
 
