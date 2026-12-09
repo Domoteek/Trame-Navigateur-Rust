@@ -1,0 +1,8 @@
+{
+  "nom": "Week-end à Lisbonne",
+  "onglets": [
+    { "url": "https://fr.wikipedia.org/wiki/Lisbonne", "titre": "Lisbonne" },
+    { "url": "https://fr.wikipedia.org/wiki/Tramway_de_Lisbonne", "titre": "Tramway de Lisbonne" },
+    { "url": "https://fr.wikipedia.org/wiki/Alfama", "titre": "Alfama" }
+  ]
+}

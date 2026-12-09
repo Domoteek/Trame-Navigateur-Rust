@@ -21,3 +21,7 @@
 #   node outils/faire-maquette-rail.mjs
 # Le generateur est versionne, sa sortie ne l'est pas : le depot est public.
 /docs/maquettes/rail-fils.html
+
+# Les adresses du home lab (réseau local et domaine personnel) : sur le PC seulement, jamais dans
+# le dépôt public (retiré le 2026-12-09). Le format d'un fil est décrit dans outils/exemple-fil.json.
+/outils/home-lab.json
