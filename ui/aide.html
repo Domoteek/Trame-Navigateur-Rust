@@ -246,7 +246,11 @@
         // « Maj + clic », « Ctrl+K » : les touches deviennent des <kbd>, le reste du texte reste du texte.
         // F1, F12 passent avant la lettre seule : « Alt+F4 » ne doit pas devenir « Alt+F » et « 4 ».
         const TOUCHES = /((?:Ctrl|Maj|Alt|F\d{1,2}|Échap|Entrée|Espace|Tab)(?:\s?\+\s?(?:Ctrl|Maj|Alt|F\d{1,2}|Entrée|Espace|Tab|clic|\d…\d|[A-Z0-9,\/](?![a-zà-ÿ])))*)/g;
+        // Typographie française : espace insécable après « , avant » et avant : ; ? ! — sinon un
+        // guillemet restait seul en fin de ligne (« Dossier » coupé dans le PDF, 2026-12-09).
+        const insecables = (t) => t.replace(/« /g, "« ").replace(/ »/g, " »").replace(/ ([:;?!])/g, " $1");
         const riche = (parent, texte) => {
+          texte = insecables(texte || "");
           let dernier = 0;
           for (const m of texte.matchAll(TOUCHES)) {
             if (m.index > dernier) parent.appendChild(document.createTextNode(texte.slice(dernier, m.index)));
