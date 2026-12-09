@@ -129,6 +129,20 @@ try {{
     Ok(())
 }
 
+/// Le chemin rendu par un sélecteur : la ligne `CHEMIN=…`, jamais « la dernière ligne ».
+///
+/// Constat du 2026-12-09 : `UseDescriptionForTitle` n'existe pas dans le PowerShell 5.1 de
+/// Windows ; l'erreur (non bloquante) sortait APRÈS le dossier choisi, et Trame enregistrait
+/// « + FullyQualifiedErrorId : PropertyAssignmentException » comme dossier des sauvegardes.
+fn chemin_choisi(sortie: &str) -> String {
+    sortie
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("CHEMIN="))
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
 /// Ouvre le selecteur de fichier de Windows et rend le chemin choisi.
 ///
 /// `None` = l'utilisateur a annule. C'est un cas normal, pas une erreur : l'interface ne doit
@@ -141,7 +155,7 @@ $d.Title = '{titre}'
 $d.Filter = '{filtre}'
 $d.CheckFileExists = $true
 $d.Multiselect = $false
-if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.FileName }}"#,
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output ('CHEMIN=' + $d.FileName) }}"#,
         titre = echapper(titre),
         filtre = echapper(filtre)
     );
@@ -149,7 +163,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output
     if code != 0 {
         return Err(format!("sélecteur de fichier indisponible : {sortie}"));
     }
-    let chemin = sortie.lines().last().unwrap_or("").trim().to_string();
+    let chemin = chemin_choisi(&sortie);
     if chemin.is_empty() {
         Ok(None)
     } else {
@@ -173,7 +187,7 @@ $d.Title = '{titre}'
 $d.Filter = '{filtre}'
 $d.FileName = '{nom}'
 $d.OverwritePrompt = $true
-if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.FileName }}"#,
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output ('CHEMIN=' + $d.FileName) }}"#,
         titre = echapper(titre),
         filtre = echapper(filtre),
         nom = echapper(nom_defaut)
@@ -182,7 +196,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output
     if code != 0 {
         return Err(format!("sélecteur d'enregistrement indisponible : {sortie}"));
     }
-    let chemin = sortie.lines().last().unwrap_or("").trim().to_string();
+    let chemin = chemin_choisi(&sortie);
     Ok(if chemin.is_empty() { None } else { Some(chemin) })
 }
 
@@ -192,17 +206,23 @@ pub fn choisir_dossier(titre: &str) -> Result<Option<String>, String> {
         r#"Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.FolderBrowserDialog
 $d.Description = '{titre}'
-$d.UseDescriptionForTitle = $true
 $d.ShowNewFolderButton = $true
-if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"#,
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output ('CHEMIN=' + $d.SelectedPath) }}"#,
         titre = echapper(titre)
     );
     let (code, sortie) = powershell(&script)?;
     if code != 0 {
         return Err(format!("sélecteur de dossier indisponible : {sortie}"));
     }
-    let chemin = sortie.lines().last().unwrap_or("").trim().to_string();
-    Ok(if chemin.is_empty() { None } else { Some(chemin) })
+    let chemin = chemin_choisi(&sortie);
+    if chemin.is_empty() {
+        return Ok(None);
+    }
+    // Un dossier qu'on enregistre doit en être un : jamais un message d'erreur.
+    if !Path::new(&chemin).is_dir() {
+        return Err(format!("le sélecteur a rendu « {chemin} », qui n'est pas un dossier"));
+    }
+    Ok(Some(chemin))
 }
 
 #[cfg(test)]
@@ -214,5 +234,13 @@ mod tests {
         // Un chemin contenant une apostrophe casserait le script sans cet echappement.
         assert_eq!(echapper("C:\\un\\chemin"), "C:\\un\\chemin");
         assert_eq!(echapper("l'ete"), "l''ete");
+    }
+
+    #[test]
+    fn une_erreur_de_powershell_n_est_jamais_prise_pour_un_chemin() {
+        let sortie = "CHEMIN=D:\\Sauvegardes\\Trame\nLa propriété « UseDescriptionForTitle » est introuvable\n    + FullyQualifiedErrorId : PropertyAssignmentException";
+        assert_eq!(chemin_choisi(sortie), "D:\\Sauvegardes\\Trame");
+        assert_eq!(chemin_choisi("    + FullyQualifiedErrorId : PropertyAssignmentException"), "", "erreur seule = annulé");
+        assert_eq!(chemin_choisi(""), "");
     }
 }

@@ -1193,6 +1193,13 @@ impl App {
             self.profil.sauver_ext_storage(&self.ext_storage);
         }
         self.reglages = self.profil.charger_reglages();
+        // Avant la 0.4.125, le sélecteur de dossier pouvait enregistrer un message d'erreur de
+        // PowerShell à la place du dossier (« + FullyQualifiedErrorId : … ») : on l'oublie, pour
+        // que les Réglages redemandent un dossier au lieu d'afficher ce texte.
+        if self.reglages.oublier_dossiers_invalides() {
+            self.profil.sauver_reglages(&self.reglages);
+            self.message_demarrage = Some("Le dossier choisi pour les sauvegardes ou les téléchargements était illisible : choisis-le à nouveau (Réglages).".into());
+        }
         self.appliquer_nettoyage();
         // Telechargements : la liste, et ceux qu'une fermeture a coupes en route.
         *self.dossier_dl.borrow_mut() = self.dossier_telechargements();
@@ -9362,6 +9369,17 @@ mod tests {
     }
 
     /// Sans tunnel aussi : les arguments de wry, plus la vidéo sans couche matérielle.
+    #[test]
+    fn un_message_d_erreur_enregistre_comme_dossier_est_oublie() {
+        let mut r = Reglages::default();
+        r.dossier_sauvegardes = "+ FullyQualifiedErrorId : PropertyAssignmentException".into();
+        r.dossier_telechargements = "D:\\Telechargements".into();
+        assert!(r.oublier_dossiers_invalides());
+        assert_eq!(r.dossier_sauvegardes, "");
+        assert_eq!(r.dossier_telechargements, "D:\\Telechargements", "un vrai chemin reste");
+        assert!(!r.oublier_dossiers_invalides(), "rien à refaire");
+    }
+
     #[test]
     fn l_acceleration_coupee_ajoute_disable_gpu_et_garde_le_reste() {
         let avec = avec_acceleration(ARGUMENTS_NAVIGATEUR.to_string(), true);
