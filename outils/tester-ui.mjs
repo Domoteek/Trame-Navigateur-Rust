@@ -48,7 +48,7 @@ const CANDIDATS = [
   "playwright-core",
   "playwright",
   "D:/LIFE/_tools/playwright/node_modules/playwright-core",
-  "C:/Users/crimo/.agents/skills/playwright-skill/node_modules/playwright-core",
+  `${(process.env.USERPROFILE || "").replace(/\\/g, "/")}/.agents/skills/playwright-skill/node_modules/playwright-core`,
 ].filter(Boolean);
 
 let playwright = null;

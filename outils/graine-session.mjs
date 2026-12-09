@@ -40,7 +40,7 @@ const brut = [
   // fil 3 — la maison
   ["https://192.0.2.5:8006/#v1:0:=node/pve", "Proxmox — nœud pve", 3, null, 44, 0.0, 0.55, 2],
   ["https://192.0.2.1/", "OPNsense", 3, null, 33, 0.0, 0.12, 1],
-  ["https://ha.domo-srv.ovh/lovelace/0", "Home Assistant — Vue d'ensemble", 3, null, 21, 0.0, 0.09, 0],
+  ["https://demo.home-assistant.io/#/lovelace/0", "Home Assistant — Vue d'ensemble", 3, null, 21, 0.0, 0.09, 0],
 
   // fil 4
   ["https://news.ycombinator.com/", "Hacker News", 4, null, 9, 0.0, 0.41, 1],

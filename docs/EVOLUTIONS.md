@@ -2043,7 +2043,7 @@ jour suit le même chemin que l'astuce mais n'a pas été cliqué en vrai.
 
 ## 15. 2026-12-06 — les fenêtres de connexion s'ouvrent (n8n, « Connect » LinkedIn)
 
-Dans n8n (`n8n.domo-srv.ovh`), le bouton « Connect » d'une connexion LinkedIn OAuth2 affichait
+Dans n8n (instance auto-hébergée), le bouton « Connect » d'une connexion LinkedIn OAuth2 affichait
 « Sign-in window was blocked ». n8n ouvre `window.open(url, "OAuth Authorization", "…width=500,
 height=700")` et garde la fenêtre rendue ; la page de connexion lui répond ensuite par
 `window.opener.postMessage` (ou un `BroadcastChannel`) puis se ferme. Or Trame n'accordait une

@@ -61,12 +61,13 @@ $env:TRAME_PROFIL = "$PWD\.profil-demo"; cargo run
 
 ```powershell
 # Fermer Trame d'abord : la session est réécrite à l'arrêt.
-node outils/ajouter-fil.mjs "$env:LOCALAPPDATA\Trame" outils/home-lab.json
+node outils/ajouter-fil.mjs "$env:LOCALAPPDATA\Trame" outils/exemple-fil.json
 ```
 
-`outils/home-lab.json` contient les adresses réelles du home lab, **vérifiées le 2026-11-21**
-(port ouvert + réponse HTTP). Les onglets sont ajoutés **en veille** : treize services coûtent
-zéro mémoire tant qu'on n'en ouvre pas un. Un fil de même nom déjà présent est remplacé.
+`outils/exemple-fil.json` montre le format : un nom, et la liste des onglets (adresse, titre).
+Les onglets sont ajoutés **en veille** : une douzaine de pages ne coûtent aucune mémoire tant
+qu'on n'en ouvre pas une. Un fil de même nom déjà présent est remplacé. Pour vos propres
+adresses (réseau local, services auto-hébergés), gardez le fichier hors du dépôt.
 
 ## Ce qu'il fait
 
@@ -892,7 +893,7 @@ src/
 ui/              chrome.html/css/js, newtab.html, reglages.html, trame.html
 extensions/      trois exemples (livres avec l'application)
 ressources/      icone : trame.ico (10 tailles), PNG par taille, 64x64 RGBA pour la fenetre
-outils/          graine de session, ajout d'un fil d'onglets (ajouter-fil.mjs + home-lab.json),
+outils/          graine de session, ajout d'un fil d'onglets (ajouter-fil.mjs + exemple-fil.json),
                  pilote de fenetre, mesure memoire, fabrication de l'ico
 docs/            concept, architecture, format d'extension, captures
 ```
