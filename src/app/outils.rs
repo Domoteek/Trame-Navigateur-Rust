@@ -1441,6 +1441,7 @@ impl App {
         self.selection_guet = true;
         let selecteur = crate::teinte::injecter(SELECTEUR_JS, &self.palette());
         self.eval_sur(Source::Onglet(id), &selecteur);
+        self.debut_choix_zap(id);
         self.signaler("Cliquez l'élément à guetter (un prix, un stock, un résultat) — Échap annule.");
     }
 
