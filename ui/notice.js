@@ -166,7 +166,7 @@ window.NOTICE = {
       "titre": "Le guetteur : surveiller un prix, un stock",
       "chapeau": "Tu désignes un morceau de page (un prix, « en stock », un résultat) et Trame te prévient quand il change.",
       "etapes": [
-        { "titre": "Désigner", "texte": "Menu ⋯ → « Guetter un élément », puis clique sur le prix ou le texte à surveiller." },
+        { "titre": "Désigner", "texte": "Menu ⋯ → « Guetter un élément de cette page », puis clique sur le prix ou le texte à surveiller. Échap annule." },
         { "titre": "Trame relit", "texte": "Toutes les 30 minutes, dans une page cachée et muette, jamais quand le PC manque de mémoire." },
         { "titre": "Il te prévient", "texte": "Message « 39,90 € → 34,90 € », clignotement dans la barre des tâches, pastille sur ⋯." }
       ],
@@ -180,7 +180,7 @@ window.NOTICE = {
       "titre": "Zappeur et saute-pub",
       "chapeau": "Faire disparaître ce qui gêne dans une page, et passer les pubs de YouTube.",
       "etapes": [
-        { "titre": "Le zappeur", "texte": "L'icône œil barré ouvre un panneau à droite : « Choisir un élément dans la page », clique, et il disparaît, sur ce site seulement. Quand un bloc n'est reconnaissable que par sa place, Trame le repère plutôt par son titre (« le rayon Jeux intégrés »), pour qu'il reste le bon même si le site change l'ordre." },
+        { "titre": "Le zappeur", "texte": "L'icône œil barré ouvre un panneau à droite : « Choisir un élément dans la page », clique, et il disparaît, sur ce site seulement. Pendant le choix, la page se range à gauche du panneau : ce qu'il couvrait se choisit aussi. Échap annule. Quand un bloc n'est reconnaissable que par sa place, Trame le repère plutôt par son titre (« le rayon Jeux intégrés »), pour qu'il reste le bon même si le site change l'ordre." },
         { "titre": "Ce qui est caché ici", "texte": "En haut du panneau, les règles qui cachent quelque chose sur la page ouverte, avec une petite image et un nom en clair. Survole une règle : ce qu'elle cache réapparaît, entouré. L'œil le montre tant que tu appuies. Les règles sans effet ici et celles des autres sites sont repliées." },
         { "titre": "La fiche d'une règle", "texte": "Un clic sur une règle ouvre sa fiche : son nom, où elle vaut (cette page, tout le site, tous les sites), ce qu'elle fait (cacher, replier, élargir…), et si son repère est fiable. « Rechoisir l'élément » la refait au clic ; le sélecteur CSS reste dans « Détails techniques »." },
         { "titre": "Les préréglages", "texte": "Tout prêts : YouTube sans Shorts, Anime-Sama sans encarts de pub, YouTube sans encarts de pub (coupé : YouTube peut le repérer et bloquer la lecture, vidéo noire)." },
@@ -233,9 +233,11 @@ window.NOTICE = {
       "titre": "Extensions",
       "chapeau": "Trame accepte les extensions de Chrome (Bitwarden, uBlock…) et dit ce que chacune coûte en mémoire.",
       "etapes": [
-        { "titre": "Installer", "texte": "Ouvre la fiche de l'extension sur le magasin de Chrome dans Trame et clique « Ajouter à Chrome ». Ou Réglages → Extensions Chrome." },
+        { "titre": "Installer", "texte": "Ouvre la fiche de l'extension sur le magasin de Chrome dans Trame et clique « Ajouter à Chrome ». Ou Réglages → Extensions → « Ajouter une extension Chrome »." },
         { "titre": "Le puzzle", "texte": "Le bouton puzzle de la barre liste tes extensions : clic sur une ligne pour l'ouvrir, interrupteur pour l'éteindre." },
-        { "titre": "Épingler", "texte": "L'épingle met l'icône de l'extension dans la barre, à gauche du puzzle." }
+        { "titre": "Épingler", "texte": "L'épingle met l'icône de l'extension dans la barre, à gauche du puzzle." },
+        { "titre": "Désactiver, retirer", "texte": "Réglages → Extensions : « Désactiver » l'éteint en gardant ses données (connexion, réglages) ; « Retirer » la désinstalle, son dossier part dans les archives. Si l'une fait planter Trame, le mode sans échec démarre sans elles (voir Dépannage)." },
+        { "titre": "Garder ses réglages", "texte": "« Exporter ses réglages… » sur une extension (Bitwarden…) : un fichier chiffré par un mot de passe, remis par Données et sauvegarde → « Restaurer… »." }
       ],
       "conseils": [
         "Pas besoin de redémarrer : une extension installée marche tout de suite."
@@ -243,8 +245,8 @@ window.NOTICE = {
       "actions": [
         { "libelle": "Ouvrir les réglages", "commande": "reglages" }
       ],
-      "mots": ["extension", "extensions", "module", "plugin", "puzzle", "installer", "chrome web store", "magasin", "épingler"],
-      "voir": ["creer-extension", "zappeur", "prive"]
+      "mots": ["extension", "extensions", "module", "plugin", "puzzle", "installer", "chrome web store", "magasin", "épingler", "désactiver", "retirer", "désinstaller", "exporter", "bitwarden"],
+      "voir": ["creer-extension", "zappeur", "prive", "depannage", "sauvegarde"]
     },
     {
       "id": "creer-extension",
@@ -284,7 +286,8 @@ window.NOTICE = {
       "titre": "Sauvegarde, téléchargements et mises à jour",
       "chapeau": "Garder ses fils et ses réglages en lieu sûr, retrouver ses fichiers, rester à jour.",
       "etapes": [
-        { "titre": "Sauvegarde", "texte": "Réglages → Sauvegarde du profil : un fichier qui emporte réglages, fils, favoris, accès et la liste des extensions Chrome. La sauvegarde automatique en écrit un toutes les N heures dans le dossier choisi." },
+        { "titre": "Sauvegarde", "texte": "Réglages → Données et sauvegarde → « Sauvegarder… » : un fichier .trame qui emporte réglages, fils, favoris, accès et la liste des extensions Chrome. Jamais les connexions ni les cookies des sites." },
+        { "titre": "Sauvegarde automatique", "texte": "Même page : allume « Sauvegarder le profil automatiquement », puis « Dossier → Choisir… » (de préférence hors de Trame, sur un autre disque ou un dossier synchronisé). Trame en écrit une toutes les N heures et garde les dernières. « Sauvegarder maintenant » essaie tout de suite : « Dernière sauvegarde » affiche alors l'heure." },
         { "titre": "Réglages des extensions", "texte": "Coche « Réglages des extensions Chrome » (Bitwarden, Joko…) et choisis un mot de passe : ils sont chiffrés avec lui. Trame ne le garde pas. Les sauvegardes automatiques ne les emportent jamais." },
         { "titre": "Restaurer à la carte", "texte": "« Restaurer… » montre ce que contient le fichier : décoche ce que tu ne veux pas remettre, extension par extension. Les extensions qui manquent sont réinstallées depuis le magasin. Un fichier retouché ou abîmé est signalé en rouge." },
         { "titre": "Une seule extension", "texte": "Réglages → Extensions → « Exporter ses réglages… » sur une extension : un fichier chiffré pour elle seule. On le remet par « Restaurer… »." },
