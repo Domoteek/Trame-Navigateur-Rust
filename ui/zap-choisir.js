@@ -386,6 +386,10 @@
     document.removeEventListener("keydown", touche, true);
     delete window.__trame_pick_fin;
     document.documentElement.removeAttribute("data-trame-choix");
+    // Trame avait rangé la page à gauche du volet pendant le choix : elle reprend sa largeur.
+    try {
+      window.ipc.postMessage(JSON.stringify({ m: "zapChoixFini" }));
+    } catch (e) {}
   };
   window.__trame_pick_fin = fin;
   document.addEventListener("mousemove", bouge, true);

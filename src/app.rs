@@ -301,6 +301,12 @@ pub struct App {
     /// Version plus recente annoncee par la fiche produit, si elle a ete lue.
     maj: Option<crate::maj::Nouveaute>,
     zap_ouvert: bool,
+    /// Onglet où l'on choisit un élément (à masquer ou à guetter) : tant que dure le choix, la
+    /// page se rétrécit à gauche du volet, sinon ce qu'il couvre ne se choisit pas (constat de
+    /// Clément, 2026-12-09). Fini par `zapChoixFini` (choix fait, ou Échap).
+    choix_zap: Option<TabId>,
+    /// La fin du choix est arrivée pendant la capture de la vignette : appliquée à son retour.
+    choix_zap_fini: bool,
     /// Ce que montre le panneau de droite : le zappeur, ou la popup d'une extension epinglee.
     panneau_extension: Option<String>,
     /// Popup a ouvrir au premier battement (sonde `TRAME_PANNEAU`, jamais utilisee en usage courant).
@@ -929,6 +935,8 @@ impl App {
             maj_a_installer: false,
             maj: None,
             zap_ouvert: false,
+            choix_zap: None,
+            choix_zap_fini: false,
             panneau_extension: None,
             panneau_demande: std::env::var("TRAME_PANNEAU").ok().filter(|s| !s.is_empty()),
             nav_demandee: std::env::var("TRAME_NAV").ok().filter(|s| !s.is_empty()),
@@ -2113,6 +2121,17 @@ impl App {
             geo.zap = wry::Rect {
                 position: tao::dpi::PhysicalPosition::new(x, cy).into(),
                 size: tao::dpi::PhysicalSize::new(l as u32, h as u32).into(),
+            };
+        }
+        // Choix d'un élément, volet ouvert : la page s'arrête au bord du volet, au lieu de passer
+        // dessous (le volet se pose d'habitude PAR-DESSUS, pour ne pas faire bouger la page).
+        if self.zap_ouvert && self.panneau_extension.is_none() && self.choix_zap.is_some() && self.choix_zap == self.actif {
+            let (cx, cy, cl, ch) = rect_physique(geo.contenu);
+            let (zx, _, _, _) = rect_physique(geo.zap);
+            let l = (zx - cx).clamp(1, cl.max(1));
+            geo.contenu = wry::Rect {
+                position: tao::dpi::PhysicalPosition::new(cx, cy).into(),
+                size: tao::dpi::PhysicalSize::new(l as u32, ch.max(1) as u32).into(),
             };
         }
         geo
@@ -5540,6 +5559,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             "ouvrirReglages" => self.ouvrir_reglages_sur(v["rubrique"].as_str()),
             "zap" => self.basculer_zap(),
             "zapChoisir" => self.demarrer_selecteur(),
+            "zapChoixFini" => self.fin_choix_zap(),
             "zapChoisi" if self.selection_guet => {
                 self.selection_guet = false;
                 let selecteur = v["selecteur"].as_str().unwrap_or("").to_string();
@@ -7450,6 +7470,11 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         if let Some((regle, remplace)) = self.zap_captures.remove(&cle) {
             self.poser_regle_choisie(regle, remplace, octets);
         }
+        // La fin du choix attendait cette capture (voir `fin_choix_zap`).
+        if self.zap_captures.is_empty() && self.choix_zap_fini {
+            self.choix_zap_fini = false;
+            self.fin_choix_zap();
+        }
     }
 
     /// Ecrit une vignette dans `zap-apercus/` du profil et rend son nom de fichier.
@@ -8654,11 +8679,34 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         }
     }
 
+    /// Début d'un choix d'élément : la page se range à gauche du volet (voir `geometrie_courante`).
+    pub(super) fn debut_choix_zap(&mut self, id: TabId) {
+        self.choix_zap = Some(id);
+        if self.zap_ouvert {
+            self.appliquer_geometrie();
+        }
+    }
+
+    /// Fin du choix (fait ou annulé) : la page reprend toute sa largeur, sous le volet.
+    fn fin_choix_zap(&mut self) {
+        // Une vignette en cours de capture (`Page.captureScreenshot`) fige le moteur sur la taille
+        // du début de la capture : rendre la largeur maintenant serait défait à la fin de la
+        // capture (mesuré le 2026-12-09, la page restait étroite). On attend qu'elle revienne.
+        if !self.zap_captures.is_empty() {
+            self.choix_zap_fini = true;
+            return;
+        }
+        if self.choix_zap.take().is_some() {
+            self.appliquer_geometrie();
+        }
+    }
+
     fn demarrer_selecteur(&mut self) {
         self.selection_guet = false;
         let Some(id) = self.actif else { return };
         let selecteur = crate::teinte::injecter(SELECTEUR_JS, &self.palette());
         self.eval_sur(Source::Onglet(id), &selecteur);
+        self.debut_choix_zap(id);
         // Le clavier a la page : on vient de cliquer dans le panneau du zappeur, qui le gardait, et
         // Echap n'arrivait jamais au selecteur (la page restait figee). Meme fenetre : rien n'est
         // pris a une autre application.
@@ -9112,7 +9160,7 @@ impl Droits {
         match m {
             // Remontees de ses propres scripts : position de lecture, stockage d'extension
             // (cloisonne par site), teinte (validee), zappeur, pastille video.
-            "extCall" | "defilement" | "pret" | "hello" | "clicPage" | "zapChoisi" | "zapCompte" | "flottant"
+            "extCall" | "defilement" | "pret" | "hello" | "clicPage" | "zapChoisi" | "zapChoixFini" | "zapCompte" | "flottant"
             | "couleur" => !self.apercu,
             // Gestes de l'utilisateur relayes par `ui/raccourcis.js`.
             "raccourci" | "lienACote" | "coupDoeil" => !self.apercu && (!self.distant || self.signe),
