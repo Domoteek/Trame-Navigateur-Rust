@@ -1,0 +1,27 @@
+{
+  "rail": {
+    "fichier": "rail.png",
+    "l": 292,
+    "h": 900,
+    "x": 248,
+    "y": 51
+  },
+  "barre": {
+    "fichier": "barre.png",
+    "l": 1148,
+    "h": 46,
+    "x": 540,
+    "y": 51
+  },
+  "pages": [
+    {
+      "fichier": "page-0.png",
+      "l": 1148,
+      "h": 854,
+      "x": 540,
+      "y": 97,
+      "url": "http://trame.localhost/reglages.html#donnees"
+    }
+  ],
+  "volet": null
+}
