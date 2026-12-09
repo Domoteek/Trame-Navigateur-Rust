@@ -165,6 +165,8 @@ try {
   console.log("5. réglages : dépannage");
   await reg.evaluer(`(document.querySelector('[data-rubrique="general"]').click(), true)`);
   await pause(600);
+  // « Rapport pour Claude » est un outil maison : pas sur une image publique (choix de Clément).
+  await reg.evaluer(`(document.getElementById("btn-rapport").closest(".ligne").style.display = "none", true)`);
   await reg.evaluer(`(document.getElementById("btn-sans-echec").scrollIntoView({ block: "center" }), true)`);
   await pause(800);
   await anonymiser();
