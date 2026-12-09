@@ -2806,7 +2806,7 @@ dependencies = [
 
 [[package]]
 name = "trame"
-version = "0.4.126"
+version = "0.4.127"
 dependencies = [
  "boringtun",
  "chacha20poly1305",
