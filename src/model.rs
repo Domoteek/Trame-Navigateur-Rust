@@ -523,6 +523,19 @@ pub const RAIL_ACCES: [&str; 4] = ["cases", "socle", "ronds", "grille"];
 pub const RAIL_ONGLETS: [&str; 3] = ["etiquettes", "cartes", "trait"];
 
 impl Reglages {
+    /// Vide un dossier choisi qui n'est pas un chemin absolu (message d'erreur enregistré par le
+    /// sélecteur avant la 0.4.125). Rend vrai si quelque chose a changé.
+    pub fn oublier_dossiers_invalides(&mut self) -> bool {
+        let mut change = false;
+        for d in [&mut self.dossier_sauvegardes, &mut self.dossier_telechargements] {
+            if !d.is_empty() && !std::path::Path::new(d.as_str()).is_absolute() {
+                d.clear();
+                change = true;
+            }
+        }
+        change
+    }
+
     /// Le style des acces du rail replie, ramene a une valeur connue.
     pub fn rail_acces(&self) -> &str {
         if RAIL_ACCES.contains(&self.rail_acces.as_str()) {
