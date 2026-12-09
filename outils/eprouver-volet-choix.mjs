@@ -107,6 +107,18 @@ try {
   ok(regles.some((r) => /droite/.test(`${r.selecteur} ${r.titre} ${r.libelle}`)), "règle créée pour l'élément de droite");
   ok((await attendreLargeur(page, (l) => l === pleine)) === pleine, "choix fait : la page reprend toute sa largeur");
   ok(await page.evaluer(`getComputedStyle(document.getElementById("droite")).display === "none"`), "l'élément est masqué");
+
+  // 5. Demande de Clément (2026-12-09) : un clic ailleurs range le volet — mais pas les clics du
+  // choix lui-même (étape 4, le volet doit être resté ouvert).
+  console.log("\n5. Un clic dans la page range le volet");
+  const voletVisible = () => panneau.evaluer("document.visibilityState === 'visible'");
+  ok(await voletVisible(), "après le choix (fait en cliquant dans la page), le volet est resté ouvert");
+  await page.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: 60, y: 300 });
+  await page.envoyer("Input.dispatchMouseEvent", { type: "mousePressed", x: 60, y: 300, button: "left", clickCount: 1 });
+  await page.envoyer("Input.dispatchMouseEvent", { type: "mouseReleased", x: 60, y: 300, button: "left", clickCount: 1 });
+  let range = false;
+  for (let i = 0; i < 20 && !range; i++) { await pause(150); range = !(await voletVisible()); }
+  ok(range, "un clic dans la page range le volet");
 } catch (e) {
   console.log(`  ECHEC ${e.message}`);
   echecs += 1;

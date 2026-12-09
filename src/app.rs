@@ -4613,10 +4613,17 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             self.appliquer_geometrie();
             self.pousser_etat();
         }
-        // Une fenetre d'extension se referme quand on clique dans la page, comme dans Chrome.
-        // Elle se pose maintenant PAR-DESSUS la page : rester ouverte la ferait masquer ce
-        // qu'on est en train de lire. (Le panneau du zappeur, lui, est un outil : il reste.)
-        if m == "clicPage" && self.panneau_extension.is_some() && matches!(source, Source::Onglet(_)) {
+        // Le panneau de droite (fenetre d'extension, ou volet « Masquer des elements ») se range
+        // quand on clique ailleurs — dans la page ou dans le rail —, comme dans Chrome. Demande de
+        // Clement (2026-12-09) pour le volet aussi, qui restait ouvert jusque-la. Jamais pendant le
+        // choix d'un element (on clique alors DANS la page pour choisir), ni depuis la barre : son
+        // bouton œil ouvre et ferme deja le volet, un clic la-bas le rouvrirait aussitot.
+        let choix_en_cours = self.choix_zap.is_some() || self.selection_guet;
+        if m == "clicPage"
+            && (self.panneau_extension.is_some() || self.zap_ouvert)
+            && matches!(source, Source::Onglet(_) | Source::Rail)
+            && !choix_en_cours
+        {
             self.fermer_panneau_droit();
         }
         // L'apercu se referme quand on clique dans la page dessous, comme dans Arc et Zen.
@@ -8689,6 +8696,9 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
 
     /// Fin du choix (fait ou annulé) : la page reprend toute sa largeur, sous le volet.
     fn fin_choix_zap(&mut self) {
+        // Un guet annulé par Échap ne repasse pas par `zapChoisi` : on l'oublie ici (sinon le
+        // panneau de droite ne se rangerait plus au clic dans la page).
+        self.selection_guet = false;
         // Une vignette en cours de capture (`Page.captureScreenshot`) fige le moteur sur la taille
         // du début de la capture : rendre la largeur maintenant serait défait à la fin de la
         // capture (mesuré le 2026-12-09, la page restait étroite). On attend qu'elle revienne.
