@@ -223,8 +223,21 @@ input {
   white-space: nowrap;
 }
 .filtre-rail kbd[hidden] { display: none; }
-#fils .estompe { opacity: 0.3; }
-#fils .estompe:hover { opacity: 0.75; }
+.filtre-rail .effacer {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--texte-2);
+  cursor: pointer;
+}
+.filtre-rail .effacer:hover { background: rgba(255, 255, 255, 0.14); color: var(--texte); }
+.filtre-rail .effacer[hidden] { display: none; }
 #fils mark.trouve { background: rgba(251, 191, 36, 0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
 #fils .onglet.choisi { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.65); }
 .fil-compte.sur { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }

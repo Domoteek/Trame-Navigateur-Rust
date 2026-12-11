@@ -441,10 +441,11 @@ function rendreSuggestion(s) {
 }
 
 /* =================================================================== FILTRE DU RAIL
-   Demande du 2026-12-11 (variante 1C de docs/maquettes/rail-filtre.html) : « j'ai du mal à
-   retrouver ce que je cherche » dans 61 onglets. Le filtre ne retire rien du rail : les onglets
-   sans rapport pâlissent, les bons ressortent surlignés, leurs groupes se déplient et les
-   groupes sans rien se replient ; le rail défile jusqu'au choisi. ↑ ↓ choisissent, Entrée
+   Demande du 2026-12-11 : « j'ai du mal à retrouver ce que je cherche » dans 61 onglets.
+   Variante 1A de docs/maquettes/rail-filtre.html : le rail ne garde QUE les onglets trouvés,
+   surlignés, dans leurs groupes dépliés (« 2 / 11 »). La 1C (les autres estompés, rien ne
+   disparaît) a été livrée d'abord en 0.4.129 : il fallait encore défiler loin (Clément,
+   même jour). ↑ ↓ choisissent, Entrée
    ouvre, Échap vide et rend la main à la page. Le texte vit ici seulement (pas de session). */
 let filtreRail = "";
 let filtreChoix = 0;
@@ -500,6 +501,8 @@ function majCompteFiltre(n) {
   const actif = !!motsDuFiltre().length;
   compte.textContent = actif ? (n === 1 ? "1 onglet" : `${n} onglets`) : "";
   if (touche) touche.hidden = actif || document.activeElement === document.getElementById("filtre-rail-champ");
+  const effacer = document.getElementById("filtre-rail-effacer");
+  if (effacer) effacer.hidden = !filtreRail;
   if (zone) zone.classList.toggle("actif", actif);
 }
 function viderFiltre(rendreLaMain) {
@@ -523,6 +526,16 @@ function brancherFiltre() {
     if (etat) rendreRail(etat);
     marquerChoix(true);
   });
+  // La croix vide le champ et y laisse le curseur, prêt pour une autre recherche.
+  const effacer = document.getElementById("filtre-rail-effacer");
+  if (effacer) {
+    effacer.addEventListener("pointerdown", (e) => e.preventDefault()); // garder le focus dans le champ
+    effacer.addEventListener("click", (e) => {
+      e.preventDefault();
+      viderFiltre(false);
+      champ.focus();
+    });
+  }
   champ.addEventListener("focus", () => majCompteFiltre(lignesTrouvees().length));
   champ.addEventListener("blur", () => majCompteFiltre(lignesTrouvees().length));
   champ.addEventListener("keydown", (e) => {
@@ -1150,6 +1163,8 @@ function rendreRail(s) {
     // Filtre : les onglets qui correspondent (tous, sans filtre).
     const bons = mots.length ? new Set(onglets.filter((o) => ongletCorrespond(o, f.nom, mots)).map((o) => o.id)) : null;
     trouves += bons ? bons.size : 0;
+    // Sous le filtre, un groupe sans trouvaille n'est pas dessiné du tout.
+    if (bons && !bons.size) continue;
 
     // Un fil d'un seul onglet n'est pas une section : ni carte, ni bandeau, ni compteur — juste
     // la ligne de son onglet, a sa place (18 des 32 fils de Clement le 2026-12-04). Un fil
@@ -1170,7 +1185,7 @@ function rendreRail(s) {
       onglets.length > 2 && !onglets.some((o) => o.actif) && Math.min(...onglets.map(vu)) > 24 * 3600;
     const autoReplie = froid && !f.replie && !ouvertsDeForce.has(f.id);
     // Sous le filtre : un groupe qui a des trouvailles s'ouvre, un groupe sans rien se ferme.
-    const replie = bons ? !bons.size && onglets.length > 1 : f.replie || autoReplie;
+    const replie = bons ? false : f.replie || autoReplie;
 
     const bloc = elem(
       "div",
@@ -1178,8 +1193,7 @@ function rendreRail(s) {
         (seul ? " seul" : "") +
         (replie ? " replie" : "") +
         (f.cloison ? " cloisonne" : "") +
-        (autoReplie ? " froid-auto" : "") +
-        (bons && !bons.size ? " estompe" : ""),
+        (autoReplie ? " froid-auto" : ""),
     );
     bloc.dataset.fil = f.id;
     bloc.style.setProperty("--c", couleurFil(f));
@@ -1278,12 +1292,13 @@ function rendreRail(s) {
     if (!replie) {
       const liste = elem("div", "fil-onglets");
       for (const o of onglets) {
+        if (bons && !bons.has(o.id)) continue;
         const ligne = ligneOnglet(o);
-        if (bons && bons.has(o.id)) {
+        if (bons) {
           ligne.classList.add("trouve");
           surlignerTexte(ligne.querySelector(".titre"), mots);
           surlignerTexte(ligne.querySelector(".domaine"), mots);
-        } else if (bons) ligne.classList.add("estompe");
+        }
         liste.appendChild(ligne);
       }
       bloc.appendChild(liste);

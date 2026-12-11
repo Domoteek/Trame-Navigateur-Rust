@@ -41,7 +41,7 @@ window.NOTICE = {
       "titre": "Onglets et fils",
       "chapeau": "Chaque onglet rejoint un fil : celui de la page d'où il vient, ou celui de son site. Un fil garde son nom et ses onglets d'un démarrage à l'autre.",
       "etapes": [
-        { "titre": "Retrouver un onglet", "texte": "Tape quelques lettres dans « Filtrer les onglets », en haut du rail (Ctrl+Maj+F) : titre, site ou nom du fil. Les bons onglets ressortent, les autres pâlissent. ↑ ↓ choisissent, Entrée ouvre, Échap remet tout." },
+        { "titre": "Retrouver un onglet", "texte": "Tape quelques lettres dans « Filtrer les onglets », en haut du rail (Ctrl+Maj+F) : titre, site ou nom du fil. Le rail ne garde que les onglets trouvés, dans leurs fils. ↑ ↓ choisissent, Entrée ouvre, la croix ou Échap remettent tout." },
         { "titre": "Ranger par site", "texte": "Quand plusieurs fils ne contiennent qu'un même site (quatre fils « github.com »), un bouton apparaît en haut du rail : il montre ce qu'il va rassembler, tu décoches ce que tu veux garder à part, puis « Ranger ». « Défaire » reste proposé 30 secondes. Un nom de fil donné à la main est gardé." },
         { "titre": "Renommer un fil", "texte": "Double-clic sur le nom du fil, dans le rail." },
         { "titre": "Ranger les fils", "texte": "Fais glisser la tête d'un fil (son nom) au-dessus ou au-dessous d'un autre. Un trait montre où il tombera." },

@@ -171,7 +171,8 @@ async function principale() {
     const vue = await cdp.evaluer(`({
       trouve: document.querySelector("#fils .onglet.trouve").dataset.onglet,
       mark: (document.querySelector("#fils .onglet.trouve mark") || {}).textContent,
-      estompes: document.querySelectorAll("#fils .estompe").length,
+      lignes: document.querySelectorAll("#fils .onglet").length,
+      groupes: document.querySelectorAll("#fils .fil").length,
       compte: document.getElementById("filtre-rail-compte").textContent,
       ailleurs: !!document.querySelector("#fils .filtre-ailleurs"),
       choisi: (document.querySelector("#fils .onglet.choisi") || {}).dataset?.onglet,
@@ -179,20 +180,26 @@ async function principale() {
     await capturer(cdp, "rail-filtre.png");
     verifier(vue.trouve === "2", "« beta » trouve l'onglet 2", JSON.stringify(vue));
     verifier(vue.mark === "beta", "le mot est surligné");
-    verifier(vue.estompes >= 3, "les autres groupes pâlissent sans disparaître", `${vue.estompes} estompés`);
+    verifier(vue.lignes === 1 && vue.groupes === 1, "le rail ne garde que l'onglet trouvé et son groupe", `${vue.lignes} onglet(s), ${vue.groupes} groupe(s)`);
     verifier(vue.compte === "1 onglet", "le compte s'affiche dans le champ");
     verifier(vue.ailleurs, "la ligne « chercher aussi dans la Couture » est là");
     verifier(vue.choisi === "2", "le premier trouvé est choisi");
 
+    // La croix vide le champ, le rail revient entier, le curseur reste dans le champ.
+    verifier(await cdp.evaluer(`!document.getElementById("filtre-rail-effacer").hidden`), "la croix apparaît quand le champ est rempli");
+    await cdp.evaluer(`document.getElementById("filtre-rail-effacer").click()`);
+    await cdp.attendre(`document.getElementById("filtre-rail-champ").value === "" && document.querySelectorAll("#fils .onglet").length === 6`, "la croix vide le filtre");
+    const apresCroix = await cdp.evaluer(`({ focus: document.activeElement && document.activeElement.id, cachee: document.getElementById("filtre-rail-effacer").hidden })`);
+    verifier(apresCroix.focus === "filtre-rail-champ" && apresCroix.cachee, "la croix vide le champ, remet le rail et garde le curseur", JSON.stringify(apresCroix));
+
     // Plusieurs mots, accents ignorés : « controleur wled » trouve « Contrôleur WLED ».
-    await cdp.evaluer(`(() => { const c = document.getElementById("filtre-rail-champ"); c.value = ""; c.dispatchEvent(new Event("input")); })()`);
     await cdp.envoyer("Input.insertText", { text: "controleur wled" });
     await cdp.attendre(`(document.querySelector("#fils .onglet.trouve") || {}).dataset?.onglet === "6"`, "« controleur wled » trouve l'onglet 6");
     verifier(true, "plusieurs mots, accents ignorés");
 
     // Entrée ouvre le choisi, vide le filtre.
     await cdp.touche("Enter", "Enter", 0, 13);
-    await cdp.attendre(`(document.querySelector("#fils .onglet.actif") || {}).dataset?.onglet === "6" && !document.querySelector("#fils .estompe")`, "Entrée active l'onglet 6 et remet le rail");
+    await cdp.attendre(`(document.querySelector("#fils .onglet.actif") || {}).dataset?.onglet === "6" && document.querySelectorAll("#fils .onglet").length === 6`, "Entrée active l'onglet 6 et remet le rail");
     verifier(true, "Entrée ouvre l'onglet et remet le rail entier");
 
     // Ctrl+Maj+F depuis le rail (raccourcis.js -> hôte -> focusFiltre), puis Échap vide.
@@ -203,7 +210,7 @@ async function principale() {
     await cdp.envoyer("Input.insertText", { text: "amazon" });
     await cdp.attendre(`document.querySelectorAll("#fils .onglet.trouve").length === 2`, "« amazon » trouve deux onglets");
     await cdp.touche("Escape", "Escape", 0, 27);
-    await cdp.attendre(`document.getElementById("filtre-rail-champ").value === "" && !document.querySelector("#fils .estompe")`, "Échap vide le filtre");
+    await cdp.attendre(`document.getElementById("filtre-rail-champ").value === "" && document.querySelectorAll("#fils .onglet").length === 6`, "Échap vide le filtre");
     verifier(true, "Échap vide le filtre et remet le rail");
 
     console.log("Ranger par site");
