@@ -288,10 +288,104 @@ pub fn suggestion_fusion(fils: &[Fil], onglets: &[Onglet]) -> Option<(ThreadId, 
     meilleur
 }
 
+/// Clé de site des pages internes : un fil qui n'en contient que se range avec ses semblables.
+pub const SITE_TRAME: &str = "trame:";
+
+/// Le site unique d'un fil, s'il n'en contient qu'un : « github.com » pour un fil de quatre
+/// pages GitHub, `None` pour « Home LAB » qui mêle cinq sites. Les pages internes ne comptent
+/// pas, sauf si le fil n'a qu'elles (clé `SITE_TRAME`). Un fil privé ou cloisonné n'a jamais
+/// de site : ses onglets vivent dans un autre profil et ne se mélangent pas aux autres.
+pub fn site_seul(fil: &Fil, onglets: &[Onglet]) -> Option<String> {
+    if fil.prive || fil.cloison.is_some() {
+        return None;
+    }
+    let membres: Vec<&Onglet> = onglets.iter().filter(|o| o.fil == fil.id).collect();
+    if membres.is_empty() {
+        return None;
+    }
+    let mut site: Option<String> = None;
+    for o in membres.iter().filter(|o| !o.interne()) {
+        let d = o.domaine();
+        if d.is_empty() {
+            return None;
+        }
+        match &site {
+            Some(s) if *s != d => return None,
+            Some(_) => {}
+            None => site = Some(d),
+        }
+    }
+    Some(site.unwrap_or_else(|| SITE_TRAME.to_string()))
+}
+
+/// Le fil d'un seul site où un onglet de `domaine` a sa place (le plus récemment actif s'il y
+/// en a plusieurs), hors du fil `sauf`. Demande de Clément (2026-12-11) : quatre groupes
+/// « github.com » d'un onglet chacun, parce qu'un onglet neuf sans parent ne rejoignait
+/// presque jamais un fil ancien (fraîcheur trop basse pour le seuil de tissage).
+pub fn fil_du_site(domaine: &str, onglets: &[Onglet], fils: &[Fil], sauf: Option<ThreadId>) -> Option<ThreadId> {
+    if domaine.is_empty() || domaine == SITE_TRAME {
+        return None;
+    }
+    fils.iter()
+        .filter(|f| Some(f.id) != sauf)
+        .filter(|f| site_seul(f, onglets).as_deref() == Some(domaine))
+        .max_by_key(|f| f.actif_le)
+        .map(|f| f.id)
+}
+
+/// Les fils d'un même site, à rassembler (« Ranger par site ») : seulement les sites qui ont au
+/// moins deux fils, dans l'ordre du rail ; le premier fil de chaque liste est celui qui reste.
+pub fn regroupements_par_site(fils: &[Fil], onglets: &[Onglet]) -> Vec<(String, Vec<ThreadId>)> {
+    let mut sortie: Vec<(String, Vec<ThreadId>)> = Vec::new();
+    for f in fils {
+        let Some(site) = site_seul(f, onglets) else { continue };
+        match sortie.iter_mut().find(|(s, _)| *s == site) {
+            Some((_, ids)) => ids.push(f.id),
+            None => sortie.push((site, vec![f.id])),
+        }
+    }
+    sortie.retain(|(_, ids)| ids.len() > 1);
+    sortie
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::Declencheur;
+
+    #[test]
+    fn les_fils_d_un_meme_site_se_regroupent() {
+        let now = 1_000_000;
+        let onglets = vec![
+            onglet(1, "Repo A", "https://github.com/a", 1, now),
+            onglet(2, "Repo B", "https://github.com/b", 2, now),
+            onglet(3, "Labo", "https://github.com/c", 3, now),
+            onglet(4, "Achat", "https://www.amazon.fr/x", 3, now),
+            onglet(5, "Réglages", "trame://localhost/reglages.html", 4, now),
+            onglet(6, "Nouvel onglet", "trame://localhost/newtab.html", 5, now),
+            onglet(7, "Issue", "https://github.com/d", 6, now),
+        ];
+        let mut fils: Vec<Fil> = (1..=6).map(|i| Fil::neuf(i, format!("F{i}"), now)).collect();
+        fils[5].prive = true; // un fil privé ne se mélange jamais
+        let r = regroupements_par_site(&fils, &onglets);
+        assert_eq!(r, vec![("github.com".to_string(), vec![1, 2]), (SITE_TRAME.to_string(), vec![4, 5])]);
+    }
+
+    #[test]
+    fn un_onglet_seul_trouve_le_fil_de_son_site() {
+        let now = 1_000_000;
+        let mut fils = vec![Fil::neuf(1, "github.com".into(), now), Fil::neuf(2, "Mélange".into(), now), Fil::neuf(3, "x".into(), now)];
+        fils[0].actif_le = 10;
+        let onglets = vec![
+            onglet(1, "Repo", "https://github.com/a", 1, now),
+            onglet(2, "Repo", "https://github.com/b", 2, now),
+            onglet(3, "Achat", "https://amazon.fr/b", 2, now),
+            onglet(4, "Neuf", "https://github.com/z", 3, now),
+        ];
+        assert_eq!(fil_du_site("github.com", &onglets, &fils, Some(3)), Some(1));
+        assert_eq!(fil_du_site("amazon.fr", &onglets, &fils, Some(3)), None);
+        assert_eq!(fil_du_site(SITE_TRAME, &onglets, &fils, None), None);
+    }
 
     fn onglet(id: u32, titre: &str, url: &str, fil: u32, now: u64) -> Onglet {
         let mut o = Onglet::neuf(id, url.to_string(), fil, Declencheur::Saisie, now);

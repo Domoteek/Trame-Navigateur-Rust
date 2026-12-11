@@ -130,6 +130,9 @@
         <button class="rond accent" id="btn-trame-vue" title="Vue Trame (Ctrl+Espace)">
           <svg class="ic"><use href="#i-weave" /></svg>
         </button>
+        <button class="rond" id="btn-ranger-site" hidden title="Ranger par site : rassembler les groupes qui ne contiennent qu'un même site">
+          <svg class="ic"><use href="#i-blocks" /></svg>
+        </button>
         <button class="rond" id="btn-rail" title="Replier le menu (Ctrl+B)">
           <svg class="ic"><use href="#i-replier" /></svg>
         </button>
@@ -149,6 +152,19 @@
       </div>
 
       <div class="bande-acces" id="bande-acces"></div>
+
+      <label class="filtre-rail" id="filtre-rail" title="Filtrer les onglets : titre, site ou nom du groupe (Ctrl+Maj+F)">
+        <svg class="ic petit"><use href="#i-search" /></svg>
+        <input id="filtre-rail-champ" type="text" placeholder="Filtrer les onglets…" autocomplete="off" spellcheck="false" />
+        <span class="compte" id="filtre-rail-compte"></span>
+        <kbd id="filtre-rail-touche">Ctrl+Maj+F</kbd>
+      </label>
+
+      <div class="ranger-site" id="ranger-site" hidden></div>
+      <div class="ranger-defaire" id="ranger-defaire" hidden>
+        <span id="ranger-defaire-txt"></span>
+        <button id="ranger-defaire-btn">Défaire</button>
+      </div>
 
       <div class="fils" id="fils"></div>
 

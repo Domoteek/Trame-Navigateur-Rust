@@ -41,6 +41,8 @@ window.NOTICE = {
       "titre": "Onglets et fils",
       "chapeau": "Chaque onglet rejoint un fil : celui de la page d'où il vient, ou celui de son site. Un fil garde son nom et ses onglets d'un démarrage à l'autre.",
       "etapes": [
+        { "titre": "Retrouver un onglet", "texte": "Tape quelques lettres dans « Filtrer les onglets », en haut du rail (Ctrl+Maj+F) : titre, site ou nom du fil. Les bons onglets ressortent, les autres pâlissent. ↑ ↓ choisissent, Entrée ouvre, Échap remet tout." },
+        { "titre": "Ranger par site", "texte": "Quand plusieurs fils ne contiennent qu'un même site (quatre fils « github.com »), un bouton apparaît en haut du rail : il montre ce qu'il va rassembler, tu décoches ce que tu veux garder à part, puis « Ranger ». « Défaire » reste proposé 30 secondes. Un nom de fil donné à la main est gardé." },
         { "titre": "Renommer un fil", "texte": "Double-clic sur le nom du fil, dans le rail." },
         { "titre": "Ranger les fils", "texte": "Fais glisser la tête d'un fil (son nom) au-dessus ou au-dessous d'un autre. Un trait montre où il tombera." },
         { "titre": "Clic droit sur un onglet", "texte": "Fermer, fermer les autres du fil, dupliquer, couper le son, ancrer, déplacer vers un autre fil, copier l'adresse." }
@@ -50,13 +52,16 @@ window.NOTICE = {
         "Ancrer un onglet (clic droit) l'empêche de s'endormir.",
         "Ctrl+Maj+T rouvre le dernier onglet fermé. Ctrl+1 à Ctrl+9 vont à l'onglet n° 1 à 9.",
         "Un lien du même site s'ouvre dans l'onglet. Un lien vers un autre site (la description d'une vidéo, par exemple) s'ouvre dans un nouvel onglet juste à côté : la page d'où tu viens reste là, et fermer le nouvel onglet t'y ramène. Les résultats d'un moteur de recherche restent dans l'onglet.",
-        "Ctrl+clic ou clic du milieu sur un lien : nouvel onglet à côté, sans quitter ta page."
+        "Ctrl+clic ou clic du milieu sur un lien : nouvel onglet à côté, sans quitter ta page.",
+        "Un onglet ouvert seul (depuis la barre, ou un nouvel onglet mené sur un site) rejoint le fil de ce site s'il en existe un, au lieu d'ouvrir un fil de plus.",
+        "Le filtre ne cherche que dans les onglets ouverts. En bas de la liste filtrée, « Chercher aussi… » passe la même recherche à la Couture : historique, favoris et pages lues."
       ],
       "actions": [
+        { "libelle": "Filtrer les onglets", "commande": "filtrer-rail" },
         { "libelle": "Rouvrir le dernier fermé", "commande": "rouvrir" },
         { "libelle": "Nouvel onglet", "commande": "nouvel-onglet" }
       ],
-      "mots": ["onglet", "onglets", "fil", "fils", "groupe", "lien", "liens", "autre site", "nouvel onglet", "clic du milieu", "renommer", "ranger", "veille", "endormi", "dormir", "ancrer", "rouvrir", "fermé", "dupliquer", "réveiller"],
+      "mots": ["onglet", "onglets", "fil", "fils", "groupe", "filtrer", "filtre", "retrouver", "chercher un onglet", "trouver un onglet", "même site", "regrouper", "ranger par site", "lien", "liens", "autre site", "nouvel onglet", "clic du milieu", "renommer", "ranger", "veille", "endormi", "dormir", "ancrer", "rouvrir", "fermé", "dupliquer", "réveiller"],
       "voir": ["rail-acces", "trame", "rendez-vous"]
     },
     {
@@ -356,6 +361,7 @@ window.NOTICE = {
     { "groupe": "Onglets", "touche": "Ctrl+Tab", "effet": "Onglet suivant (Maj : précédent)", "action": "ongletSuivant" },
     { "groupe": "Onglets", "touche": "Ctrl+1…9", "effet": "Onglet n° 1 à 9", "action": "onglet:" },
     { "groupe": "Onglets", "touche": "Ctrl+Maj+N", "effet": "Navigation privée", "action": "prive" },
+    { "groupe": "Onglets", "touche": "Ctrl+Maj+F", "effet": "Filtrer les onglets du rail", "action": "filtrerRail" },
     { "groupe": "Onglets", "touche": "Maj+clic", "effet": "Afficher l'onglet à côté" },
     { "groupe": "Onglets", "touche": "Clic droit", "effet": "Menu de l'onglet" },
 
