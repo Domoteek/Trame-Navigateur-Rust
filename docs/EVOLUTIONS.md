@@ -2402,8 +2402,9 @@ un fil ancien inaccessible au seuil → un fil neuf à chaque fois. Maquette
 
 1. **Filtre du rail** (`ui/chrome.js`, « FILTRE DU RAIL ») : champ sous la bande d'accès,
    Ctrl+Maj+F (`filtrerRail`, déplie le rail replié d'abord). Titre, adresse, site et nom du
-   groupe, plusieurs mots, accents ignorés. Rien ne disparaît : les autres pâlissent, les
-   groupes trouvés s'ouvrent, les autres se ferment ; ↑ ↓ / Entrée / Échap (par
+   groupe, plusieurs mots, accents ignorés. 0.4.129 = 1C (les autres pâlissent) ; le soir même,
+   Clément devait encore défiler loin → 1A : le rail ne garde que les onglets trouvés, dans
+   leurs groupes dépliés (« 2 / 11 ») ; ↑ ↓ / Entrée / Échap (par
    `__trame_echap` : raccourcis.js prend Échap à la capture). En bas, « Chercher aussi… » passe
    la recherche à la Couture (`coutureAvec`).
 2. **Ranger par site** : `weave::site_seul` / `regroupements_par_site` (privé et cloisonné
