@@ -181,6 +181,123 @@ input {
 .suggestion button.ghost { background: transparent; border-color: var(--bord); color: var(--texte-2); }
 .suggestion button:hover { filter: brightness(1.15); }
 
+/* Filtre du rail (Ctrl+Maj+F) : variante 1C de docs/maquettes/rail-filtre.html. */
+.filtre-rail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin: 0 9px 8px;
+  padding: 0 9px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--bord);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--texte-3);
+  flex: 0 0 auto;
+  cursor: text;
+}
+.filtre-rail:focus-within,
+.filtre-rail.actif {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.07);
+}
+.filtre-rail input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 12.5px;
+}
+.filtre-rail input::placeholder { color: var(--texte-3); }
+.filtre-rail .compte { font-size: 10.5px; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.filtre-rail kbd {
+  font-size: 10px;
+  font-family: inherit;
+  color: var(--texte-3);
+  border: 1px solid var(--bord-fort, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.filtre-rail kbd[hidden] { display: none; }
+#fils .estompe { opacity: 0.3; }
+#fils .estompe:hover { opacity: 0.75; }
+#fils mark.trouve { background: rgba(251, 191, 36, 0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
+#fils .onglet.choisi { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.65); }
+.fil-compte.sur { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.filtre-ailleurs {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: calc(100% - 18px);
+  margin: 4px 9px 8px;
+  padding: 9px 10px;
+  border-radius: var(--r-s);
+  border: 1px dashed var(--bord-fort, rgba(255, 255, 255, 0.14));
+  background: none;
+  color: var(--texte-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: left;
+}
+.filtre-ailleurs:hover { border-color: rgba(var(--accent-rgb), 0.5); color: var(--texte); }
+.filtre-ailleurs b { color: var(--accent); font-weight: 600; }
+.filtre-ailleurs .ic { flex: 0 0 auto; margin-top: 1px; }
+
+/* Ranger par site : aperçu à cocher (variante 2B), à la place des fils le temps du choix. */
+#btn-ranger-site.ouvert { background: rgba(var(--accent-rgb), 0.18); color: var(--texte); }
+.ranger-site { flex: 1 1 auto; overflow-y: auto; padding: 4px 12px 12px; }
+.ranger-site .rs-titre { font-size: 13px; font-weight: 650; color: var(--texte); margin: 2px 0 4px; }
+.ranger-site .rs-aide { font-size: 11.5px; color: var(--texte-2); line-height: 1.45; margin-bottom: 10px; }
+.ranger-site .rs-groupe {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  border: 1px solid var(--bord);
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.ranger-site .rs-groupe input { margin: 2px 0 0; accent-color: var(--accent); }
+.ranger-site .rs-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ranger-site .rs-vers { font-size: 12px; font-weight: 600; color: var(--texte); }
+.ranger-site .rs-de { font-size: 11px; color: var(--texte-3); line-height: 1.4; }
+.ranger-site .rs-pied { display: flex; gap: 6px; margin-top: 10px; }
+.ranger-site button, .ranger-defaire button {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  border: 1px solid var(--bord);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--texte);
+}
+.ranger-site button.rs-ok { background: var(--accent); border-color: transparent; color: #06101f; font-weight: 600; }
+.ranger-site button:hover, .ranger-defaire button:hover { filter: brightness(1.15); }
+.ranger-defaire {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 9px 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-s);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  background: rgba(94, 234, 212, 0.08);
+  font-size: 11.5px;
+  color: var(--texte);
+  flex: 0 0 auto;
+}
+.ranger-defaire span { flex: 1; }
+.ranger-defaire[hidden], .ranger-site[hidden], #fils[hidden] { display: none; }
+
+/* Rail replié (64 px) : ni filtre ni rangement, Ctrl+Maj+F déplie d'abord le rail. */
+@media (max-width: 130px) {
+  .filtre-rail, #btn-ranger-site, .ranger-site, .ranger-defaire { display: none !important; }
+}
+
 .fils {
   flex: 1 1 auto;
   overflow-y: auto;

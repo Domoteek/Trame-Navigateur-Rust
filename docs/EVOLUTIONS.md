@@ -2391,6 +2391,33 @@ Bancs : `eprouver-sans-echec-sauvegarde.mjs [--magasin]` (extension d'essai à c
 non) ; `tester-ui` 143/143 ; `cargo test` 320. Pas éprouvés : la vraie Bitwarden, Maj au
 lancement (impossible sans voler le focus).
 
+## 26. 2026-12-11 — Filtrer le rail, ranger par site (variantes 1C et 2B)
+
+« Dès que j'en ouvre, j'ai une grande longueur et du mal à retrouver ce que je cherche. »
+Relevé de la session de Clément : 61 onglets, 25 groupes, dont 15 d'un seul onglet ; GitHub
+éclaté en 4 groupes, Amazon en 3, youtube.com en 2. Cause des groupes d'un seul onglet : un
+accès rapide (et tout onglet sans groupe imposé) passe par le tissage, dont la fraîcheur rend
+un fil ancien inaccessible au seuil → un fil neuf à chaque fois. Maquette
+`docs/maquettes/rail-filtre.html` (hors dépôt : vraies données), choix « 1C et 2B » :
+
+1. **Filtre du rail** (`ui/chrome.js`, « FILTRE DU RAIL ») : champ sous la bande d'accès,
+   Ctrl+Maj+F (`filtrerRail`, déplie le rail replié d'abord). Titre, adresse, site et nom du
+   groupe, plusieurs mots, accents ignorés. Rien ne disparaît : les autres pâlissent, les
+   groupes trouvés s'ouvrent, les autres se ferment ; ↑ ↓ / Entrée / Échap (par
+   `__trame_echap` : raccourcis.js prend Échap à la capture). En bas, « Chercher aussi… » passe
+   la recherche à la Couture (`coutureAvec`).
+2. **Ranger par site** : `weave::site_seul` / `regroupements_par_site` (privé et cloisonné
+   exclus, pages internes ensemble), état `rangementSite`, bouton de la tête du rail, aperçu à
+   cocher, `rangerParSite` (revérifié par l'hôte ; un nom donné à la main gardé),
+   `rangerParSiteDefaire` (bandeau 30 s, hôte 60 s). Et pour la suite : un onglet sans groupe
+   d'accueil rejoint le groupe de son seul site (`weave::fil_du_site` dans `ouvrir_onglet_mode`),
+   un onglet seul dans un groupe automatique y va à la fin de son chargement
+   (`rejoindre_fil_du_site`).
+
+Banc `outils/eprouver-filtre-rail.mjs [--capture dossier]` 17/17 (frappe et touches CDP,
+Ranger, Défaire, accès rapide GitHub qui rejoint github.com, session relue) ; `tester-ui`
+143/143 ; `cargo test` 324. Pas encore vu par Clément dans sa vraie fenêtre.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

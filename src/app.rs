@@ -338,6 +338,9 @@ pub struct App {
     acceleration_moteur: Option<bool>,
     /// Ce que « Réparer Trame » a fait et n'a pas touché, montré sous le bouton.
     compte_rendu_reparation: Option<String>,
+    /// « Ranger par site » qu'on peut encore défaire : (moment, fils d'avant, fil de chaque onglet
+    /// d'avant). Le rail propose « Défaire » 30 s ; l'hôte accepte jusqu'à 60 s.
+    defaire_site: Option<(u64, Vec<Fil>, Vec<(TabId, ThreadId)>)>,
     /// Restauration lue, en attente de confirmation : ce que l'archive propose à la carte.
     restauration_choix: Option<crate::sauvegarde::Choix>,
     /// Dossier des extensions Chrome (decompressees) chargees par WebView2.
@@ -957,6 +960,7 @@ impl App {
             reglages: Reglages::default(),
             acceleration_moteur: None,
             compte_rendu_reparation: None,
+            defaire_site: None,
             restauration_choix: None,
             extensions_chrome: PathBuf::new(),
             extensions_chrome_amorcees: false,
@@ -2493,10 +2497,18 @@ impl App {
 
         // Tissage : on cherche un fil d'accueil.
         let candidat = weave::evaluer(&onglet, &self.session.onglets, &self.session.fils, now);
+        let fil_du_site = if onglet.interne() {
+            None
+        } else {
+            weave::fil_du_site(&onglet.domaine(), &self.session.onglets, &self.session.fils, None)
+        };
         let fil = match fil_impose {
             Some(f) => f,
             None => match candidat {
                 Some((fil, score)) if score >= weave::SEUIL_TISSAGE => fil,
+                // Pas de fil d'accueil par le tissage, mais un groupe de ce seul site existe :
+                // l'onglet le rejoint plutôt que d'ouvrir un groupe de plus.
+                _ if fil_du_site.is_some() => fil_du_site.unwrap_or_default(),
                 _ => {
                     let nom = weave::nommer(&[], &self.session.onglets);
                     let id_fil = self.prochain_id_fil();
@@ -3272,6 +3284,117 @@ impl App {
         self.pousser_etat();
     }
 
+    /// Un onglet seul dans son groupe automatique (ouvert vide, puis mené sur GitHub) rejoint le
+    /// groupe de ce seul site s'il en existe un. Jamais depuis un groupe renommé à la main, privé
+    /// ou cloisonné : ceux-là sont des décisions.
+    fn rejoindre_fil_du_site(&mut self, id: TabId) {
+        let Some(o) = self.trouver(id) else { return };
+        if o.interne() {
+            return;
+        }
+        let (fil, domaine) = (o.fil, o.domaine());
+        let seul = self.session.onglets.iter().filter(|x| x.fil == fil).count() == 1;
+        let libre = self
+            .session
+            .fils
+            .iter()
+            .find(|f| f.id == fil)
+            .map(|f| f.auto_nom && !f.prive && f.cloison.is_none())
+            .unwrap_or(false);
+        if !seul || !libre {
+            return;
+        }
+        let Some(cible) = weave::fil_du_site(&domaine, &self.session.onglets, &self.session.fils, Some(fil)) else {
+            return;
+        };
+        info!("onglet {id} : rejoint le groupe de {domaine}");
+        if let Some(o) = self.onglet_mut(id) {
+            o.fil = cible;
+        }
+        if let Some(f) = self.fil_mut(cible) {
+            f.actif_le = maintenant_ms();
+        }
+        self.nettoyer_fils();
+        self.renommer_fils_auto();
+        self.marquer_modifie();
+        self.pousser_etat();
+    }
+
+    /// « Ranger par site » : chaque liste de fils d'un même site devient un seul fil (le premier).
+    /// Chaque liste est revérifiée ici : l'aperçu du rail a pu vieillir entre-temps.
+    fn ranger_par_site(&mut self, choix: Vec<Vec<ThreadId>>) -> usize {
+        let avant_fils = self.session.fils.clone();
+        let avant_onglets: Vec<(TabId, ThreadId)> = self.session.onglets.iter().map(|o| (o.id, o.fil)).collect();
+        let mut faits = 0;
+        for liste in choix {
+            let sites: Vec<Option<String>> = liste
+                .iter()
+                .map(|id| self.session.fils.iter().find(|f| f.id == *id).and_then(|f| weave::site_seul(f, &self.session.onglets)))
+                .collect();
+            if liste.len() < 2 || sites[0].is_none() || sites.iter().any(|s| *s != sites[0]) {
+                continue;
+            }
+            let cible = liste[0];
+            // Un nom donné à la main (« Amazon Panier ») est une décision : le groupe le garde.
+            let nom_humain = liste
+                .iter()
+                .filter_map(|id| self.session.fils.iter().find(|f| f.id == *id))
+                .find(|f| !f.auto_nom)
+                .map(|f| f.nom.clone());
+            for o in self.session.onglets.iter_mut() {
+                if liste.contains(&o.fil) {
+                    o.fil = cible;
+                }
+            }
+            if let Some(f) = self.fil_mut(cible) {
+                f.replie = false;
+                match nom_humain {
+                    Some(nom) => {
+                        f.nom = nom;
+                        f.auto_nom = false;
+                    }
+                    None => f.auto_nom = true,
+                }
+            }
+            faits += 1;
+        }
+        if faits > 0 {
+            self.defaire_site = Some((maintenant_ms(), avant_fils, avant_onglets));
+            self.nettoyer_fils();
+            self.renommer_fils_auto();
+            self.marquer_modifie();
+            self.pousser_etat();
+        }
+        faits
+    }
+
+    /// Défait le dernier « Ranger par site » : chaque onglet encore ouvert retrouve son groupe,
+    /// chaque groupe son nom et sa place.
+    fn defaire_ranger_par_site(&mut self) -> bool {
+        let Some((quand, fils, onglets)) = self.defaire_site.take() else { return false };
+        if maintenant_ms().saturating_sub(quand) > 60_000 {
+            return false;
+        }
+        for (id, fil) in onglets {
+            if let Some(o) = self.onglet_mut(id) {
+                o.fil = fil;
+            }
+        }
+        let mut nouveaux: Vec<Fil> = fils;
+        // Les groupes nés depuis (un onglet ouvert entre-temps) restent, à la fin.
+        for f in self.session.fils.drain(..) {
+            if !nouveaux.iter().any(|n| n.id == f.id) {
+                nouveaux.push(f);
+            }
+        }
+        self.session.fils = nouveaux;
+        self.nettoyer_fils();
+        self.renommer_fils_auto();
+        self.marquer_modifie();
+        self.pousser_etat();
+        true
+    }
+
     fn fusionner_fils(&mut self, a: ThreadId, b: ThreadId) {
         if a == b {
             return;
@@ -3754,6 +3877,14 @@ impl App {
             "extensions": extensions,
             "capsules": capsules,
             "suggestion": suggestion,
+            // « Ranger par site » : les fils d'un même site, que le rail propose de rassembler.
+            "rangementSite": weave::regroupements_par_site(&self.session.fils, &self.session.onglets)
+                .into_iter()
+                .map(|(site, ids)| {
+                    let n = self.session.onglets.iter().filter(|o| ids.contains(&o.fil)).count();
+                    json!({ "site": if site == weave::SITE_TRAME { "Pages de Trame".to_string() } else { site }, "fils": ids, "onglets": n })
+                })
+                .collect::<Vec<_>>(),
             "budget": budget,
             "reglages": {
                 "veilleAuto": self.reglages.veille_auto,
@@ -4488,6 +4619,7 @@ impl App {
             self.pousser_etat();
             return;
         }
+        self.rejoindre_fil_du_site(id);
         if let Some(debut) = self.premier_chargement.remove(&id) {
             info!(
                 "onglet {id} : premier chargement termine en {} ms",
@@ -4836,6 +4968,33 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 let fil = v["fil"].as_u64().map(|n| n as ThreadId);
                 if let (Some(onglet), Some(fil)) = (onglet, fil) {
                     self.deplacer_vers_fil(onglet, fil);
+                }
+            }
+            "rangerParSite" => {
+                let choix: Vec<Vec<ThreadId>> = v["groupes"]
+                    .as_array()
+                    .map(|l| {
+                        l.iter()
+                            .filter_map(|g| g.as_array())
+                            .map(|g| g.iter().filter_map(|n| n.as_u64()).map(|n| n as ThreadId).collect())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let n = self.ranger_par_site(choix);
+                info!("ranger par site : {n} site(s) rassemble(s)");
+            }
+            // Le filtre du rail passe sa recherche à la Couture (historique, favoris, pages lues).
+            "coutureAvec" => {
+                let q = v["q"].as_str().unwrap_or("").chars().take(200).collect::<String>();
+                if let Some(w) = &self.barre {
+                    let texte = serde_json::to_string(&q).unwrap_or_else(|_| "\"\"".to_string());
+                    let _ = w.focus();
+                    let _ = w.evaluate_script(&format!("window.trame && window.trame.focusCouture({texte})"));
+                }
+            }
+            "rangerParSiteDefaire" => {
+                if !self.defaire_ranger_par_site() {
+                    self.signaler("Trop tard pour défaire ce rangement.");
                 }
             }
             "fusionner" => {
@@ -6291,6 +6450,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             }
             "raccourcis" => self.afficher_calque_raccourcis(),
             "couture" => self.raccourci("couture"),
+            "filtrer-rail" => self.raccourci("filtrerRail"),
             "reparer" => self.reparer_trame(),
             "rapport" => self.rapport_pour_claude(),
             // Cote a cote avec l'onglet regarde juste avant (« Essayer » de la Notice, astuce).
@@ -6488,6 +6648,18 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 self.rail_replie = !self.rail_replie;
                 self.appliquer_geometrie();
                 self.pousser_etat();
+            }
+            // Ctrl+Maj+F : le curseur dans le filtre du rail (déplié d'abord s'il était replié).
+            "filtrerRail" => {
+                if self.rail_replie {
+                    self.rail_replie = false;
+                    self.appliquer_geometrie();
+                    self.pousser_etat();
+                }
+                if let Some(w) = &self.rail {
+                    let _ = w.focus();
+                    let _ = w.evaluate_script("window.trame && window.trame.focusFiltre && window.trame.focusFiltre()");
+                }
             }
             "devtools" => {
                 #[cfg(debug_assertions)]

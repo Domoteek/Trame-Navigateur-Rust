@@ -1,0 +1,277 @@
+/**
+ * Éprouve le filtre du rail (Ctrl+Maj+F) et « Ranger par site » dans la **vraie application**
+ * (demande du 2026-12-11, variantes 1C et 2B de docs/maquettes/rail-filtre.html).
+ *
+ *   1. Trame d'essai cachée (`TRAME_CACHEE`), profil jetable, port CDP ;
+ *   2. une session de cinq groupes : deux « github.com », un « Achats Amazon » renommé à la main
+ *      et un « amazon.fr », un groupe qui mêle deux sites ;
+ *   3. le filtre : vraie frappe (CDP Input), surlignage, onglets estompés, Entrée ouvre ;
+ *      Ctrl+Maj+F met le curseur dans le champ, Échap vide ;
+ *   4. « Ranger par site » : aperçu, Ranger (5 → 3 groupes, nom à la main gardé), Défaire ;
+ *   5. un accès rapide vers GitHub (nouvel onglet sans groupe imposé) rejoint le groupe GitHub.
+ *
+ * Usage : node outils/eprouver-filtre-rail.mjs [--exe chemin] [--voir]
+ */
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const option = (nom, defaut) => {
+  const i = args.indexOf(`--${nom}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : defaut;
+};
+const EXE = path.resolve(RACINE, option("exe", path.join("target", "release", "trame.exe")));
+const PORT = Number(process.env.TRAME_PORT_ESSAI || 9341);
+const VOIR = args.includes("--voir");
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// `--capture <dossier>` : images du rail filtré et de l'aperçu, pour juger l'aspect.
+const CAPTURE = option("capture", null);
+async function capturer(cdp, nom) {
+  if (!CAPTURE) return;
+  fs.mkdirSync(CAPTURE, { recursive: true });
+  const { data } = await cdp.envoyer("Page.captureScreenshot", { format: "png" });
+  fs.writeFileSync(path.join(CAPTURE, nom), Buffer.from(data, "base64"));
+}
+
+const T = 1_700_000_000_000;
+const onglet = (id, url, titre, fil) => ({ id, url, titre, fil, cree_le: T + id });
+const fil = (id, nom, auto_nom) => ({ id, nom, auto_nom, cree_le: T + id });
+const SESSION = {
+  onglets: [
+    onglet(1, "https://github.com/alpha", "Repo alpha", 1),
+    onglet(2, "https://github.com/beta", "Issue beta", 2),
+    onglet(3, "https://www.amazon.fr/panier", "Panier", 3),
+    onglet(4, "https://www.amazon.fr/commandes", "Vos commandes", 4),
+    onglet(5, "trame://localhost/reglages.html", "Réglages", 5),
+    onglet(6, "https://example.com/wled", "Contrôleur WLED", 5),
+  ],
+  fils: [fil(1, "github.com", true), fil(2, "github.com", true), fil(3, "Achats Amazon", false), fil(4, "amazon.fr", true), fil(5, "Mélange", false)],
+  actif: 5,
+  prochain_onglet: 7,
+  prochain_fil: 6,
+};
+const ACCES = [{ url: "https://github.com/", titre: "GitHub", ajoute_le: T, rail: true }];
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.attente = new Map();
+    ws.addEventListener("message", (e) => {
+      const m = JSON.parse(e.data);
+      if (m.id && this.attente.has(m.id)) {
+        const { resoudre, rejeter } = this.attente.get(m.id);
+        this.attente.delete(m.id);
+        if (m.error) rejeter(new Error(JSON.stringify(m.error)));
+        else resoudre(m.result);
+      }
+    });
+  }
+  envoyer(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resoudre, rejeter) => {
+      this.attente.set(id, { resoudre, rejeter });
+      this.ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => {
+        if (this.attente.has(id)) {
+          this.attente.delete(id);
+          rejeter(new Error(`CDP ${method} : pas de reponse`));
+        }
+      }, 20000);
+    });
+  }
+  async evaluer(expression) {
+    const r = await this.envoyer("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(`page : ${r.exceptionDetails.text} ${r.exceptionDetails.exception?.description || ""}`);
+    return r.result.value;
+  }
+  async attendre(expression, quoi, delai = 10000) {
+    const fin = Date.now() + delai;
+    while (Date.now() < fin) {
+      try {
+        if (await this.evaluer(expression)) return true;
+      } catch {
+        /* page en cours de rechargement */
+      }
+      await pause(200);
+    }
+    throw new Error(`attente expiree : ${quoi}`);
+  }
+  async touche(key, code, modifiers = 0, keyCode = 0) {
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await this.envoyer("Input.dispatchKeyEvent", { type, key, code, modifiers, windowsVirtualKeyCode: keyCode });
+    }
+  }
+}
+
+async function attendreCible(contient, delai = 45000) {
+  const fin = Date.now() + delai;
+  while (Date.now() < fin) {
+    try {
+      const c = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === "page" && t.url.includes(contient));
+      if (c) return c;
+    } catch {
+      /* pas encore demarree */
+    }
+    await pause(400);
+  }
+  throw new Error(`aucune cible CDP ne contient ${contient}`);
+}
+const connecter = (url) =>
+  new Promise((ok, ko) => {
+    const ws = new WebSocket(url);
+    ws.addEventListener("open", () => ok(new Cdp(ws)));
+    ws.addEventListener("error", () => ko(new Error(`WebSocket refuse : ${url}`)));
+  });
+
+let reussis = 0;
+let rates = 0;
+function verifier(condition, libelle, detail = "") {
+  if (condition) reussis++;
+  else rates++;
+  console.log(`  ${condition ? "ok  " : "RATE"} ${libelle}${detail ? ` — ${detail}` : ""}`);
+}
+
+const NB_FILS = `document.querySelectorAll("#fils .fil").length`;
+const NOMS = `JSON.stringify([...document.querySelectorAll("#fils .fil")].map((f) => (f.querySelector(".fil-nom") || {}).textContent || "(seul)"))`;
+
+async function principale() {
+  if (!fs.existsSync(EXE)) {
+    console.error(`Binaire absent : ${EXE}`);
+    process.exit(2);
+  }
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), "trame-filtre-"));
+  fs.writeFileSync(path.join(profil, "session.json"), JSON.stringify(SESSION, null, 2), "utf8");
+  fs.writeFileSync(path.join(profil, "acces.json"), JSON.stringify(ACCES, null, 2), "utf8");
+  const enfant = spawn(EXE, [], {
+    cwd: RACINE,
+    env: {
+      ...process.env,
+      TRAME_PROFIL: profil,
+      ...(VOIR ? {} : { TRAME_CACHEE: "1" }),
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    },
+    stdio: "ignore",
+  });
+  let cdp = null;
+  try {
+    cdp = await connecter((await attendreCible("surface=rail")).webSocketDebuggerUrl);
+    await cdp.envoyer("Runtime.enable");
+    await cdp.attendre(`${NB_FILS} === 5`, "les cinq groupes du rail", 30000);
+    console.log("Filtre du rail");
+
+    // Vraie frappe dans le champ.
+    await cdp.evaluer(`document.getElementById("filtre-rail-champ").focus()`);
+    await cdp.envoyer("Input.insertText", { text: "beta" });
+    await cdp.attendre(`document.querySelectorAll("#fils .onglet.trouve").length === 1`, "un seul onglet trouvé pour « beta »");
+    const vue = await cdp.evaluer(`({
+      trouve: document.querySelector("#fils .onglet.trouve").dataset.onglet,
+      mark: (document.querySelector("#fils .onglet.trouve mark") || {}).textContent,
+      estompes: document.querySelectorAll("#fils .estompe").length,
+      compte: document.getElementById("filtre-rail-compte").textContent,
+      ailleurs: !!document.querySelector("#fils .filtre-ailleurs"),
+      choisi: (document.querySelector("#fils .onglet.choisi") || {}).dataset?.onglet,
+    })`);
+    await capturer(cdp, "rail-filtre.png");
+    verifier(vue.trouve === "2", "« beta » trouve l'onglet 2", JSON.stringify(vue));
+    verifier(vue.mark === "beta", "le mot est surligné");
+    verifier(vue.estompes >= 3, "les autres groupes pâlissent sans disparaître", `${vue.estompes} estompés`);
+    verifier(vue.compte === "1 onglet", "le compte s'affiche dans le champ");
+    verifier(vue.ailleurs, "la ligne « chercher aussi dans la Couture » est là");
+    verifier(vue.choisi === "2", "le premier trouvé est choisi");
+
+    // Plusieurs mots, accents ignorés : « controleur wled » trouve « Contrôleur WLED ».
+    await cdp.evaluer(`(() => { const c = document.getElementById("filtre-rail-champ"); c.value = ""; c.dispatchEvent(new Event("input")); })()`);
+    await cdp.envoyer("Input.insertText", { text: "controleur wled" });
+    await cdp.attendre(`(document.querySelector("#fils .onglet.trouve") || {}).dataset?.onglet === "6"`, "« controleur wled » trouve l'onglet 6");
+    verifier(true, "plusieurs mots, accents ignorés");
+
+    // Entrée ouvre le choisi, vide le filtre.
+    await cdp.touche("Enter", "Enter", 0, 13);
+    await cdp.attendre(`(document.querySelector("#fils .onglet.actif") || {}).dataset?.onglet === "6" && !document.querySelector("#fils .estompe")`, "Entrée active l'onglet 6 et remet le rail");
+    verifier(true, "Entrée ouvre l'onglet et remet le rail entier");
+
+    // Ctrl+Maj+F depuis le rail (raccourcis.js -> hôte -> focusFiltre), puis Échap vide.
+    await cdp.evaluer(`document.activeElement && document.activeElement.blur()`);
+    await cdp.touche("F", "KeyF", 2 | 8, 70);
+    await cdp.attendre(`document.activeElement && document.activeElement.id === "filtre-rail-champ"`, "Ctrl+Maj+F met le curseur dans le filtre", 5000);
+    verifier(true, "Ctrl+Maj+F met le curseur dans le filtre");
+    await cdp.envoyer("Input.insertText", { text: "amazon" });
+    await cdp.attendre(`document.querySelectorAll("#fils .onglet.trouve").length === 2`, "« amazon » trouve deux onglets");
+    await cdp.touche("Escape", "Escape", 0, 27);
+    await cdp.attendre(`document.getElementById("filtre-rail-champ").value === "" && !document.querySelector("#fils .estompe")`, "Échap vide le filtre");
+    verifier(true, "Échap vide le filtre et remet le rail");
+
+    console.log("Ranger par site");
+    const bouton = await cdp.evaluer(`!document.getElementById("btn-ranger-site").hidden`);
+    verifier(bouton, "le bouton « Ranger par site » est visible");
+    await cdp.evaluer(`document.getElementById("btn-ranger-site").click()`);
+    const apercu = await cdp.evaluer(`[...document.querySelectorAll("#ranger-site .rs-vers")].map((n) => n.textContent)`);
+    verifier(apercu.length === 2 && apercu.includes("Achats Amazon · 2 onglets") && apercu.includes("github.com · 2 onglets"), "l'aperçu propose GitHub et Amazon, nom à la main gardé", JSON.stringify(apercu));
+    await capturer(cdp, "rail-ranger-apercu.png");
+    await cdp.evaluer(`document.querySelector("#ranger-site .rs-ok").click()`);
+    await cdp.attendre(`${NB_FILS} === 3`, "5 groupes deviennent 3");
+    await capturer(cdp, "rail-range.png");
+    const noms = JSON.parse(await cdp.evaluer(NOMS));
+    verifier(noms.includes("github.com") && noms.includes("Achats Amazon") && noms.includes("Mélange"), "5 groupes → 3, noms justes", JSON.stringify(noms));
+    verifier(await cdp.evaluer(`!document.getElementById("ranger-defaire").hidden && document.getElementById("btn-ranger-site").hidden`), "« Défaire » proposé, bouton retiré (plus rien à ranger)");
+
+    await cdp.evaluer(`document.getElementById("ranger-defaire-btn").click()`);
+    await cdp.attendre(`${NB_FILS} === 5`, "Défaire rend les 5 groupes");
+    const nomsDefaits = JSON.parse(await cdp.evaluer(NOMS));
+    verifier(nomsDefaits.includes("Achats Amazon") && nomsDefaits.includes("Mélange"), "Défaire rend les 5 groupes et leurs noms", JSON.stringify(nomsDefaits));
+
+    console.log("Accès rapide vers un site déjà groupé");
+    await cdp.evaluer(`document.getElementById("btn-ranger-site").click()`);
+    await cdp.evaluer(`document.querySelector("#ranger-site .rs-ok").click()`);
+    await cdp.attendre(`${NB_FILS} === 3`, "rangé de nouveau");
+    await cdp.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "accesOuvrir", url: "https://github.com/", nouveau: true }))`);
+    await cdp.attendre(`document.querySelectorAll("#fils .onglet").length === 7`, "l'onglet de l'accès rapide est ouvert");
+    const github = await cdp.evaluer(`(() => {
+      const f = [...document.querySelectorAll("#fils .fil")].find((x) => (x.querySelector(".fil-nom") || {}).textContent === "github.com");
+      return { groupes: ${NB_FILS}, dansGithub: f ? f.querySelectorAll(".onglet").length : 0 };
+    })()`);
+    verifier(github.groupes === 3 && github.dansGithub === 3, "GitHub ouvert par l'accès rapide rejoint le groupe github.com", JSON.stringify(github));
+
+    // Persistance : la session écrite garde le rangement.
+    const fichier = path.join(profil, "session.json");
+    const fin = Date.now() + 15000;
+    let fils = 0;
+    while (Date.now() < fin) {
+      try {
+        fils = JSON.parse(fs.readFileSync(fichier, "utf8")).fils.length;
+      } catch {
+        fils = 0;
+      }
+      if (fils === 3) break;
+      await pause(500);
+    }
+    verifier(fils === 3, "session.json garde les 3 groupes", `${fils}`);
+  } finally {
+    try {
+      cdp?.ws.close();
+    } catch {
+      /* deja ferme */
+    }
+    spawn("taskkill", ["/PID", String(enfant.pid), "/T", "/F"], { stdio: "ignore" });
+    await pause(1500);
+    try {
+      fs.rmSync(profil, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
+    } catch (e) {
+      console.warn(`(profil de test garde : ${profil} — ${e.code || e.message})`);
+    }
+  }
+  console.log(`\n${reussis}/${reussis + rates} vérifications`);
+  return rates === 0;
+}
+
+principale()
+  .then((ok) => process.exit(ok ? 0 : 1))
+  .catch((e) => {
+    console.error(`ECHEC : ${e.message}`);
+    process.exit(1);
+  });

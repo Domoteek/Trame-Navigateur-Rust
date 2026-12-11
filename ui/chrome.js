@@ -140,12 +140,28 @@ window.trame = {
     ouvrirCarteFavori(x);
   },
   toast,
-  focusCouture() {
+  focusCouture(texte) {
     if (surface !== "barre") return;
     const champ = document.getElementById("couture");
     champ.focus();
-    champ.select();
+    if (typeof texte === "string") {
+      champ.value = texte;
+      demander();
+    } else champ.select();
     ouvrirPanneau();
+  },
+  /** Ctrl+Maj+F : le curseur dans le filtre du rail. Le rail vient peut-être de se déplier :
+   *  tant qu'il est étroit, le champ est caché et ne peut pas prendre le focus. */
+  focusFiltre(essai = 0) {
+    if (surface !== "rail") return;
+    const champ = document.getElementById("filtre-rail-champ");
+    if (!champ) return;
+    if (window.innerWidth < 130 && essai < 15) {
+      setTimeout(() => window.trame.focusFiltre(essai + 1), 80);
+      return;
+    }
+    champ.focus();
+    champ.select();
   },
 };
 
@@ -421,6 +437,215 @@ function rendreSuggestion(s) {
   };
   document.getElementById("suggestion-non").onclick = () => {
     zone.hidden = true;
+  };
+}
+
+/* =================================================================== FILTRE DU RAIL
+   Demande du 2026-12-11 (variante 1C de docs/maquettes/rail-filtre.html) : « j'ai du mal à
+   retrouver ce que je cherche » dans 61 onglets. Le filtre ne retire rien du rail : les onglets
+   sans rapport pâlissent, les bons ressortent surlignés, leurs groupes se déplient et les
+   groupes sans rien se replient ; le rail défile jusqu'au choisi. ↑ ↓ choisissent, Entrée
+   ouvre, Échap vide et rend la main à la page. Le texte vit ici seulement (pas de session). */
+let filtreRail = "";
+let filtreChoix = 0;
+
+const sansAccents = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function motsDuFiltre() {
+  return sansAccents(filtreRail).split(/\s+/).filter(Boolean);
+}
+/** Tous les mots dans le titre, l'adresse, le site ou le nom du groupe. */
+function ongletCorrespond(o, nomFil, mots) {
+  const foin = sansAccents([o.titre, o.urlCourte, o.domaine, nomFil].join(" "));
+  return mots.every((m) => foin.includes(m));
+}
+/** Remplace le texte d'un span par le même texte, mots trouvés dans des <mark>. */
+function surlignerTexte(span, mots) {
+  if (!span || !mots.length) return;
+  const texte = span.textContent;
+  const n = sansAccents(texte);
+  // La forme sans accents a la même longueur que le texte (lettres latines) : sinon, on laisse.
+  if (n.length !== texte.length) return;
+  const marque = new Array(texte.length).fill(false);
+  for (const m of mots) {
+    for (let i = n.indexOf(m); i >= 0; i = n.indexOf(m, i + 1)) {
+      for (let k = i; k < i + m.length; k++) marque[k] = true;
+    }
+  }
+  if (!marque.includes(true)) return;
+  span.textContent = "";
+  for (let i = 0; i < texte.length; ) {
+    let j = i;
+    while (j < texte.length && marque[j] === marque[i]) j++;
+    if (marque[i]) span.appendChild(elem("mark", "trouve", texte.slice(i, j)));
+    else span.appendChild(document.createTextNode(texte.slice(i, j)));
+    i = j;
+  }
+}
+function lignesTrouvees() {
+  return Array.from(document.querySelectorAll("#fils .onglet.trouve"));
+}
+/** Marque la ligne choisie (↑ ↓) et l'amène à l'écran, sans reconstruire le rail. */
+function marquerChoix(defiler) {
+  const lignes = lignesTrouvees();
+  if (!lignes.length) return;
+  filtreChoix = Math.max(0, Math.min(filtreChoix, lignes.length - 1));
+  lignes.forEach((l, i) => l.classList.toggle("choisi", i === filtreChoix));
+  if (defiler) lignes[filtreChoix].scrollIntoView({ block: "nearest" });
+}
+function majCompteFiltre(n) {
+  const compte = document.getElementById("filtre-rail-compte");
+  const touche = document.getElementById("filtre-rail-touche");
+  const zone = document.getElementById("filtre-rail");
+  if (!compte) return;
+  const actif = !!motsDuFiltre().length;
+  compte.textContent = actif ? (n === 1 ? "1 onglet" : `${n} onglets`) : "";
+  if (touche) touche.hidden = actif || document.activeElement === document.getElementById("filtre-rail-champ");
+  if (zone) zone.classList.toggle("actif", actif);
+}
+function viderFiltre(rendreLaMain) {
+  const champ = document.getElementById("filtre-rail-champ");
+  filtreRail = "";
+  filtreChoix = 0;
+  if (champ) {
+    champ.value = "";
+    if (rendreLaMain) champ.blur();
+  }
+  if (etat) rendreRail(etat);
+  // Rendre le clavier à la page affichée : le rail est une webview à part.
+  if (rendreLaMain && etat && etat.actif) ipc({ m: "activer", id: etat.actif });
+}
+function brancherFiltre() {
+  const champ = document.getElementById("filtre-rail-champ");
+  if (!champ) return;
+  champ.addEventListener("input", () => {
+    filtreRail = champ.value;
+    filtreChoix = 0;
+    if (etat) rendreRail(etat);
+    marquerChoix(true);
+  });
+  champ.addEventListener("focus", () => majCompteFiltre(lignesTrouvees().length));
+  champ.addEventListener("blur", () => majCompteFiltre(lignesTrouvees().length));
+  champ.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      filtreChoix += e.key === "ArrowDown" ? 1 : -1;
+      marquerChoix(true);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const ligne = lignesTrouvees()[filtreChoix];
+      if (ligne) {
+        const id = Number(ligne.dataset.onglet);
+        filtreRail = "";
+        champ.value = "";
+        champ.blur();
+        if (etat) rendreRail(etat);
+        ipc({ m: "activer", id });
+      } else if (champ.value.trim()) {
+        ipc({ m: "coutureAvec", q: champ.value.trim() });
+      }
+    }
+    // Échap : voir `window.__trame_echap` (raccourcis.js la prend avant le champ).
+  });
+}
+/** Ligne au bas du rail filtré : la même recherche, dans la Couture (historique, favoris, lu). */
+function ligneAilleurs(q) {
+  const b = elem("button", "filtre-ailleurs");
+  b.appendChild(icone("search", "petit"));
+  const t = elem("span");
+  t.appendChild(document.createTextNode("Chercher « "));
+  t.appendChild(elem("b", null, q));
+  t.appendChild(document.createTextNode(" » aussi dans l'historique, les favoris et les pages lues"));
+  b.appendChild(t);
+  b.title = "Ouvrir la Couture avec cette recherche (Ctrl+K)";
+  b.onclick = () => ipc({ m: "coutureAvec", q });
+  return b;
+}
+
+/* =================================================================== RANGER PAR SITE
+   Variante 2B de docs/maquettes/rail-filtre.html : un bouton dans la tête du rail, un aperçu à
+   cocher, « Ranger », puis « Défaire » pendant 30 s. Seuls les groupes d'un seul site sont
+   proposés (l'hôte les calcule : `rangementSite`) ; un groupe renommé à la main garde son nom. */
+let minuterieDefaire = null;
+function nomRangement(g, s) {
+  const fils = (g.fils || []).map((id) => (s.fils || []).find((f) => f.id === id)).filter(Boolean);
+  const humain = fils.find((f) => !f.auto);
+  return humain ? humain.nom : g.site;
+}
+function majBoutonRanger(s) {
+  const b = document.getElementById("btn-ranger-site");
+  if (!b) return;
+  const liste = s.rangementSite || [];
+  b.hidden = !liste.length;
+  const groupes = liste.reduce((n, g) => n + g.fils.length, 0);
+  b.title = liste.length
+    ? `Ranger par site : ${groupes} groupes ne contiennent qu'un même site (${liste.map((g) => g.site).join(", ")}) — les rassembler`
+    : "Ranger par site";
+  const apercu = document.getElementById("ranger-site");
+  if (apercu && !apercu.hidden && !liste.length) fermerRangerSite();
+}
+function fermerRangerSite() {
+  const apercu = document.getElementById("ranger-site");
+  if (apercu) apercu.hidden = true;
+  const fils = document.getElementById("fils");
+  if (fils) fils.hidden = false;
+  const b = document.getElementById("btn-ranger-site");
+  if (b) b.classList.remove("ouvert");
+}
+function ouvrirRangerSite() {
+  const apercu = document.getElementById("ranger-site");
+  if (!apercu || !etat) return;
+  if (!apercu.hidden) return fermerRangerSite();
+  const liste = etat.rangementSite || [];
+  if (!liste.length) return;
+  apercu.textContent = "";
+  apercu.appendChild(elem("div", "rs-titre", "Ranger par site"));
+  apercu.appendChild(
+    elem("div", "rs-aide", "Ces groupes ne contiennent chacun qu'un seul site. Décoche ceux que tu veux garder séparés ; un nom donné à la main est gardé.")
+  );
+  const cases = [];
+  for (const g of liste) {
+    const bloc = elem("label", "rs-groupe");
+    const c = document.createElement("input");
+    c.type = "checkbox";
+    c.checked = true;
+    cases.push([c, g]);
+    bloc.appendChild(c);
+    const txt = elem("span", "rs-txt");
+    txt.appendChild(elem("span", "rs-vers", `${nomRangement(g, etat)} · ${g.onglets} onglets`));
+    const noms = g.fils.map((id) => ((etat.fils || []).find((f) => f.id === id) || {}).nom).filter(Boolean);
+    txt.appendChild(elem("span", "rs-de", "réunit " + noms.map((n) => `« ${n} »`).join(", ")));
+    bloc.appendChild(txt);
+    apercu.appendChild(bloc);
+  }
+  const pied = elem("div", "rs-pied");
+  const ok = elem("button", "rs-ok", "Ranger");
+  ok.onclick = () => {
+    const groupes = cases.filter(([c]) => c.checked).map(([, g]) => g.fils);
+    fermerRangerSite();
+    if (!groupes.length) return;
+    ipc({ m: "rangerParSite", groupes });
+    montrerDefaire(groupes.length === 1 ? "1 site rassemblé." : `${groupes.length} sites rassemblés.`);
+  };
+  const non = elem("button", "rs-non", "Annuler");
+  non.onclick = fermerRangerSite;
+  pied.appendChild(ok);
+  pied.appendChild(non);
+  apercu.appendChild(pied);
+  document.getElementById("fils").hidden = true;
+  apercu.hidden = false;
+  document.getElementById("btn-ranger-site").classList.add("ouvert");
+}
+function montrerDefaire(texte) {
+  const zone = document.getElementById("ranger-defaire");
+  if (!zone) return;
+  document.getElementById("ranger-defaire-txt").textContent = texte;
+  zone.hidden = false;
+  clearTimeout(minuterieDefaire);
+  minuterieDefaire = setTimeout(() => (zone.hidden = true), 30000);
+  document.getElementById("ranger-defaire-btn").onclick = () => {
+    clearTimeout(minuterieDefaire);
+    zone.hidden = true;
+    ipc({ m: "rangerParSiteDefaire" });
   };
 }
 
@@ -889,7 +1114,8 @@ function rendreRail(s) {
   if (btnRail) btnRail.title = window.innerWidth < 130 ? "Déplier le menu (Ctrl+B)" : "Replier le menu (Ctrl+B)";
 
   const conteneur = document.getElementById("fils");
-  const signature = signatureDuRail(s);
+  majBoutonRanger(s);
+  const signature = signatureDuRail(s) + "#filtre:" + filtreRail;
   // Pendant un rangement, on ne reconstruit rien : la carte saisie doit survivre au geste. Les
   // poussees de l'hote (une toutes les 400 ms) sont rattrapees au relachement, parce que
   // `signatureRail` n'a pas ete mis a jour.
@@ -916,9 +1142,14 @@ function rendreRail(s) {
   occurrences = new Map();
   for (const o of s.onglets) occurrences.set(o.url, (occurrences.get(o.url) || 0) + 1);
 
+  const mots = motsDuFiltre();
+  let trouves = 0;
   for (const f of s.fils) {
     const onglets = s.onglets.filter((o) => o.fil === f.id && !o.rdv);
     if (!onglets.length) continue;
+    // Filtre : les onglets qui correspondent (tous, sans filtre).
+    const bons = mots.length ? new Set(onglets.filter((o) => ongletCorrespond(o, f.nom, mots)).map((o) => o.id)) : null;
+    trouves += bons ? bons.size : 0;
 
     // Un fil d'un seul onglet n'est pas une section : ni carte, ni bandeau, ni compteur — juste
     // la ligne de son onglet, a sa place (18 des 32 fils de Clement le 2026-12-04). Un fil
@@ -938,7 +1169,8 @@ function rendreRail(s) {
     const froid =
       onglets.length > 2 && !onglets.some((o) => o.actif) && Math.min(...onglets.map(vu)) > 24 * 3600;
     const autoReplie = froid && !f.replie && !ouvertsDeForce.has(f.id);
-    const replie = f.replie || autoReplie;
+    // Sous le filtre : un groupe qui a des trouvailles s'ouvre, un groupe sans rien se ferme.
+    const replie = bons ? !bons.size && onglets.length > 1 : f.replie || autoReplie;
 
     const bloc = elem(
       "div",
@@ -946,7 +1178,8 @@ function rendreRail(s) {
         (seul ? " seul" : "") +
         (replie ? " replie" : "") +
         (f.cloison ? " cloisonne" : "") +
-        (autoReplie ? " froid-auto" : ""),
+        (autoReplie ? " froid-auto" : "") +
+        (bons && !bons.size ? " estompe" : ""),
     );
     bloc.dataset.fil = f.id;
     bloc.style.setProperty("--c", couleurFil(f));
@@ -990,7 +1223,12 @@ function rendreRail(s) {
       renommerFil(f, nom);
     });
 
-    tete.appendChild(elem("span", "fil-compte", `${onglets.length}`));
+    tete.appendChild(
+      bons && bons.size
+        ? elem("span", "fil-compte sur", `${bons.size} / ${onglets.length}`)
+        : elem("span", "fil-compte", `${onglets.length}`),
+    );
+    if (bons) surlignerTexte(nom, mots);
 
     const outils = elem("span", "fil-outils");
     // « + » du groupe : ouvrir un onglet DIRECTEMENT ici. Sans lui, le seul « + » (celui de la
@@ -1039,7 +1277,15 @@ function rendreRail(s) {
 
     if (!replie) {
       const liste = elem("div", "fil-onglets");
-      for (const o of onglets) liste.appendChild(ligneOnglet(o));
+      for (const o of onglets) {
+        const ligne = ligneOnglet(o);
+        if (bons && bons.has(o.id)) {
+          ligne.classList.add("trouve");
+          surlignerTexte(ligne.querySelector(".titre"), mots);
+          surlignerTexte(ligne.querySelector(".domaine"), mots);
+        } else if (bons) ligne.classList.add("estompe");
+        liste.appendChild(ligne);
+      }
       bloc.appendChild(liste);
     } else {
       bloc.appendChild(pileFil(f, onglets));
@@ -1064,6 +1310,11 @@ function rendreRail(s) {
   if (!s.fils.length) {
     conteneur.appendChild(elem("div", "vide", "Aucun fil. Ouvre un onglet pour commencer."));
   }
+  if (mots.length) {
+    if (!trouves) conteneur.appendChild(elem("div", "vide", `Aucun onglet ouvert ne contient « ${filtreRail.trim()} ».`));
+    conteneur.appendChild(ligneAilleurs(filtreRail.trim()));
+  }
+  majCompteFiltre(trouves);
   // Onglets en rendez-vous : hors du rail, mais jamais perdus de vue.
   if (enAttente.length) {
     const attente = elem("button", "attente");
@@ -1076,6 +1327,11 @@ function rendreRail(s) {
   }
 
   conteneur.scrollTop = defilement;
+  if (mots.length) {
+    marquerChoix(true);
+    rendreBudget();
+    return;
+  }
   // L'onglet affiché vient-il de changer ? Si sa ligne est hors de vue, le rail l'amène à
   // l'écran. Sans cela, on sait qu'un onglet est ouvert mais pas où il est dans quatre écrans de
   // rail — et c'est exactement « je me situe mal » (2026-12-04).
@@ -2273,7 +2529,22 @@ function ouvrirCalqueRaccourcis() {
 }
 
 // Appele par `raccourcis.js` sur Echap : le calque se ferme au lieu d'arreter la page.
+// Dans le rail : Échap vide d'abord le filtre (le champ ne la reçoit jamais, raccourcis.js
+// l'arrête à la capture), puis referme l'aperçu « Ranger par site ».
 window.__trame_echap = () => {
+  if (surface === "rail") {
+    const champ = document.getElementById("filtre-rail-champ");
+    if (champ && (filtreRail || document.activeElement === champ)) {
+      viderFiltre(true);
+      return true;
+    }
+    const apercu = document.getElementById("ranger-site");
+    if (apercu && !apercu.hidden) {
+      fermerRangerSite();
+      return true;
+    }
+    return false;
+  }
   if (!calqueVisible) return false;
   fermerPanneau();
   return true;
@@ -2996,6 +3267,8 @@ function brancherRail() {
   );
 
   document.getElementById("btn-nouvel").onclick = () => ipc({ m: "nouvelOnglet" });
+  brancherFiltre();
+  document.getElementById("btn-ranger-site").onclick = ouvrirRangerSite;
   // Clic droit sur le logo : la liste des commandes (elle ne s'affiche plus sous la barre vide).
   const marque = document.querySelector(".rail-tete .marque");
   if (marque) {
