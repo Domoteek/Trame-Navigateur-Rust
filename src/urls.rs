@@ -45,13 +45,6 @@ pub fn moteur(id: &str) -> &'static Moteur {
     MOTEURS.iter().find(|m| m.id == id).unwrap_or(&MOTEURS[0])
 }
 
-/// Transforme une saisie en URL navigable, avec le moteur choisi.
-///
-/// Regles, dans l'ordre :
-/// 1. vide -> page d'accueil interne ;
-/// 2. schema explicite -> conserve tel quel ;
-/// 3. forme `hote[:port][/chemin]` sans espace -> `https://` ;
-/// 4. sinon -> recherche sur le moteur choisi.
 /// Adresse interne de Chromium, que WebView2 **refuse** de servir.
 ///
 /// `chrome-search://local-ntp/local-ntp.html` est la page d'accueil interne du moteur. Quand
@@ -77,6 +70,13 @@ pub fn interne_chromium(url: &str) -> bool {
     .any(|schema| minuscule.starts_with(schema))
 }
 
+/// Transforme une saisie en URL navigable, avec le moteur choisi.
+///
+/// Regles, dans l'ordre :
+/// 1. vide -> page d'accueil interne ;
+/// 2. schema explicite -> conserve tel quel ;
+/// 3. forme `hote[:port][/chemin]` sans espace -> `https://` ;
+/// 4. sinon -> recherche sur le moteur choisi.
 pub fn normaliser_avec(saisie: &str, moteur_id: &str) -> String {
     let s = saisie.trim();
     if s.is_empty() {

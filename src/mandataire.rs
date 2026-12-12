@@ -366,8 +366,8 @@ impl Commun {
 
 fn ip_smoltcp(ip: IpAddr) -> IpAddress {
     match ip {
-        IpAddr::V4(v4) => IpAddress::Ipv4(v4.into()),
-        IpAddr::V6(v6) => IpAddress::Ipv6(v6.into()),
+        IpAddr::V4(v4) => IpAddress::Ipv4(v4),
+        IpAddr::V6(v6) => IpAddress::Ipv6(v6),
     }
 }
 
@@ -574,18 +574,18 @@ fn boucle(
     });
     iface.update_ip_addrs(|adresses| {
         if let Some((ip, prefixe)) = v4 {
-            let _ = adresses.push(IpCidr::new(IpAddress::Ipv4(ip.into()), prefixe));
+            let _ = adresses.push(IpCidr::new(IpAddress::Ipv4(ip), prefixe));
         }
         if let Some((ip, prefixe)) = v6 {
-            let _ = adresses.push(IpCidr::new(IpAddress::Ipv6(ip.into()), prefixe));
+            let _ = adresses.push(IpCidr::new(IpAddress::Ipv6(ip), prefixe));
         }
     });
     // Les deux moteurs annoncent une route par défaut : c'est le pair qui achemine le reste.
     if let Some((ip, _)) = v4 {
-        let _ = iface.routes_mut().add_default_ipv4_route(ip.into());
+        let _ = iface.routes_mut().add_default_ipv4_route(ip);
     }
     if let Some((ip, _)) = v6 {
-        let _ = iface.routes_mut().add_default_ipv6_route(ip.into());
+        let _ = iface.routes_mut().add_default_ipv6_route(ip);
     }
 
     let mut sockets = SocketSet::new(Vec::new());

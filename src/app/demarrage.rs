@@ -345,7 +345,7 @@ impl App {
             }
             None => ARGUMENTS_NAVIGATEUR.to_string(),
         };
-        builder.with_additional_browser_args(&avec_acceleration(arguments, acceleration))
+        builder.with_additional_browser_args(avec_acceleration(arguments, acceleration))
     }
 
     /// Au demarrage, une fois la liste du moteur connue : ajoute les extensions du dossier que
@@ -630,7 +630,7 @@ impl App {
             // sans cela, Ctrl+Maj+N (ou Ctrl+T) ne faisait rien apres un clic dans le rail, et
             // rien ne le disait (constate le 2026-11-23). Le script s'en tient aux touches dans
             // une surface — pas de defilement, pas d'apercu Alt+clic.
-            .with_initialization_script(&crate::jeton::poser(RACCOURCIS))
+            .with_initialization_script(crate::jeton::poser(RACCOURCIS))
             .with_custom_protocol("trame".to_string(), move |_id, req| {
                 protocol::repondre(&racine_handler, &req.uri().to_string())
             })
@@ -758,7 +758,7 @@ impl App {
             .with_initialization_script(AJUSTER)
             // Aussi dans les cadres : un lecteur YouTube integre a un autre site doit avoir sa
             // pastille (`with_initialization_script` ne vise que la page principale).
-            .with_initialization_script_for_main_only(&crate::teinte::injecter(INCRUSTATION, &palette_onglet), false)
+            .with_initialization_script_for_main_only(crate::teinte::injecter(INCRUSTATION, &palette_onglet), false)
             // Aussi dans les cadres : le champ de carte d'un paiement est le cadre d'un autre site.
             .with_initialization_script_for_main_only(FENETRES_POST, false)
         };

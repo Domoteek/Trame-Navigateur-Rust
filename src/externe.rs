@@ -6,6 +6,7 @@
 //! - Trame est deja ouvert (le verrou du profil est pris) : la seconde instance depose l'adresse
 //!   dans une **boite aux lettres** du profil (`a-ouvrir\`), autorise l'instance ouverte a passer
 //!   au premier plan, et s'arrete ; l'instance ouverte releve la boite a chaque battement.
+//!
 //! Un fichier par demande, ecrit puis renomme : jamais lu a moitie.
 
 use std::path::{Path, PathBuf};

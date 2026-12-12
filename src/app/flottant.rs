@@ -131,7 +131,7 @@ impl App {
         let Some(webview) = self.webviews.remove(&id) else { return };
         if let Err(e) = webview.reparent(fenetre.hwnd() as isize) {
             alerte!("mini-fenetre : la page ne suit pas ({e})");
-            let _ = webview.reparent(self.window.hwnd() as isize);
+            let _ = webview.reparent(self.window.hwnd());
             self.webviews.insert(id, webview);
             return;
         }
@@ -168,7 +168,7 @@ impl App {
         }
         let _ = webview.evaluate_script("window.__trame_flottant && window.__trame_flottant(false)");
         let _ = webview.set_visible(false);
-        if let Err(e) = webview.reparent(self.window.hwnd() as isize) {
+        if let Err(e) = webview.reparent(self.window.hwnd()) {
             alerte!("mini-fenetre : retour impossible ({e}), onglet {onglet} rendormi");
             if let Some(o) = self.onglet_mut(onglet) {
                 o.eveille = false;
@@ -202,7 +202,7 @@ impl App {
             .clone()
             .filter(candidat)
             .find(|o| o.fil == fil)
-            .or_else(|| proches.filter(candidat).next())
+            .or_else(|| proches.clone().find(candidat))
             .map(|o| o.id)
     }
 }

@@ -219,7 +219,7 @@ fn liberer(chemin: &str) {
 pub fn raison_lisible(code: i32) -> String {
     match code {
         0 => String::new(),
-        1 | 2 | 3 | 4 | 5 | 6 | 7 => match code {
+        1..=7 => match code {
             3 => "plus de place sur le disque".into(),
             4 => "nom de fichier trop long".into(),
             5 => "fichier trop gros pour ce disque".into(),

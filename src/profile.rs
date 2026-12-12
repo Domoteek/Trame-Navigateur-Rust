@@ -906,11 +906,10 @@ fn slug(nom: &str) -> String {
     for c in nom.chars() {
         if c.is_ascii_alphanumeric() {
             s.push(c.to_ascii_lowercase());
-        } else if c == ' ' || c == '-' || c == '_' {
-            if !s.ends_with('-') {
+        } else if (c == ' ' || c == '-' || c == '_')
+            && !s.ends_with('-') {
                 s.push('-');
             }
-        }
         if s.len() >= 40 {
             break;
         }

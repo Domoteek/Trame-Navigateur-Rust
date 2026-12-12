@@ -34,6 +34,10 @@ const SENTINELLE_ATTENTE_MS: u64 = 3_000;
 /// Un rendez-vous ou une fermeture ne peut pas depasser 60 jours.
 const ECHEANCE_MAX_MS: u64 = 60 * 86_400_000;
 
+/// Le côte à côte : onglet de gauche, de droite, leurs rectangles, et la séparation
+/// (x, y, largeur, hauteur physiques).
+pub(super) type RectsCote = (TabId, TabId, wry::Rect, wry::Rect, (i32, i32, i32, i32));
+
 impl App {
     // ------------------------------------------------------------------ chargement
 
@@ -1215,7 +1219,7 @@ impl App {
     }
 
     /// Les deux rectangles du cote a cote et la separation (x, y, largeur, hauteur physiques).
-    pub(super) fn rects_cote(&self, geo: &Geometrie) -> Option<(TabId, TabId, wry::Rect, wry::Rect, (i32, i32, i32, i32))> {
+    pub(super) fn rects_cote(&self, geo: &Geometrie) -> Option<RectsCote> {
         let (g, d) = self.paire_affichee()?;
         if !self.webviews.contains_key(&g) || !self.webviews.contains_key(&d) {
             return None;

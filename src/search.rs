@@ -4,6 +4,7 @@
 //!   - la pertinence textuelle (correspondance exacte, puis floue) ;
 //!   - la vitalite de l'onglet (ce a quoi vous pensez maintenant) ;
 //!   - la fraicheur (ce que vous venez de faire).
+//!
 //! Une liste triee par simple pertinence textuelle renvoie souvent un onglet mort.
 
 use crate::model::{EntreeHistorique, Fil, Onglet};

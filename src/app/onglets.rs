@@ -466,7 +466,7 @@ impl App {
             // L'apercu montre un vrai site : meme canevas blanc que l'onglet (voir `TOILE`).
             .with_background_color(TOILE)
             .with_navigation_handler(garde)
-            .with_initialization_script(&crate::teinte::injecter(APERCU, &palette_apercu))
+            .with_initialization_script(crate::teinte::injecter(APERCU, &palette_apercu))
             .with_on_page_load_handler(move |_, url| {
                 let _ = p_charge.send_event(UserEvent::ApercuAdresse(url));
             })

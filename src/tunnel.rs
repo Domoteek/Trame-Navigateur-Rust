@@ -86,7 +86,7 @@ impl Config {
             port_ecoute: v["portEcoute"].as_u64().map(|n| n as u16),
             endpoint: v["endpoint"].as_str().unwrap_or("").to_string(),
             cle_paire: v["clePaire"].as_str().unwrap_or("").to_string(),
-            cle_partagee: chaines("clePartagee").first().cloned().or_else(|| None),
+            cle_partagee: chaines("clePartagee").first().cloned(),
             allowed_ips: chaines("allowedIps"),
             keepalive: v["keepalive"].as_u64().map(|n| n as u16),
             cle_privee,

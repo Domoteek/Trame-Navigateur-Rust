@@ -643,7 +643,7 @@ impl App {
                 match extensions_chrome::copier_arbre(&source, &destination) {
                     Ok(()) => {
                         info!("extension Chrome importee : {id} <- {}", source.display());
-                        extensions_chrome::noter_source(&self.profil.racine().to_path_buf(), &id, "import");
+                        extensions_chrome::noter_source(self.profil.racine(), &id, "import");
                         self.invalider_extensions_chrome();
                         self.operer_moteur(&id, OperationMoteur::Charger);
                     }

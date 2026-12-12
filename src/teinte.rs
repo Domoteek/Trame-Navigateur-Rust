@@ -178,7 +178,7 @@ pub fn rgb(couleur: &str) -> Option<(u8, u8, u8)> {
     if let Some(corps) = c.strip_prefix("rgba(").or_else(|| c.strip_prefix("rgb(")) {
         let v: Vec<u8> = corps
             .strip_suffix(')')?
-            .split(|x: char| x == ',' || x == ' ' || x == '/')
+            .split([',', ' ', '/'])
             .filter(|x| !x.is_empty())
             .take(3)
             .map(|x| x.parse::<u8>().ok())

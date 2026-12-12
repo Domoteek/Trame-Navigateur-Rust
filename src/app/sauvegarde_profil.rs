@@ -25,11 +25,10 @@ impl App {
 
     // ---------------------------------------------------------------- sauvegarde du profil
 
-    /// Lance une sauvegarde, une restauration ou un echange de favoris dans un fil annexe.
-    ///
-    /// Pourquoi un fil : les trois passent par le selecteur de Windows, qui **bloque** le fil
-    /// appelant. Sur la boucle d'evenements, la fenetre entiere se figerait — c'est la lecon
-    /// des 24 s d'installation d'uBlock Origin Lite (voir `installation.rs`).
+    // Sauvegarde, restauration et echange de favoris tournent dans un fil annexe : les trois
+    // passent par le selecteur de Windows, qui **bloque** le fil appelant. Sur la boucle
+    // d'evenements, la fenetre entiere se figerait — c'est la lecon des 24 s d'installation
+    // d'uBlock Origin Lite (voir `installation.rs`).
     // ---- sauvegarde automatique (voir `sauvegarde_auto.rs`)
 
     /// Le dossier des sauvegardes automatiques, cree au besoin. `None` si l'utilisateur n'en a

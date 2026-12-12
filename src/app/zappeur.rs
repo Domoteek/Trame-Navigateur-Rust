@@ -346,7 +346,7 @@ impl App {
                         "--max-time",
                         "900",
                         "-o",
-                        &cible.to_string_lossy().to_string(),
+                        cible.to_string_lossy().as_ref(),
                         &url,
                     ])
                     .creation_flags(crate::systeme::SANS_CONSOLE)
@@ -418,7 +418,7 @@ impl App {
         }
         info!("mise a jour {version} : signature valide, installation de {}", chemin.display());
         self.signaler(&format!("Mise à jour {version} vérifiée — installation en cours…"));
-        lancer_installation(&chemin.to_string_lossy().to_string());
+        lancer_installation(chemin.to_string_lossy().as_ref());
     }
 
     /// Chaque seconde, la progression des telechargements en cours.
@@ -438,7 +438,7 @@ impl App {
             // « en cours » alors que tous les octets sont arrives. L'interroger n'aide pas, son
             // `State` reste bloque — mais le fichier, lui, porte la taille annoncee. Cela vaut
             // preuve : `BytesReceived` compte les octets ecrits, pas ceux en vol.
-            if t.total.map_or(false, |total| total > 0 && t.recu >= total)
+            if t.total.is_some_and(|total| total > 0 && t.recu >= total)
                 && crate::telechargements::fichier_complet(&t.chemin, t.total)
             {
                 clos.push((t.id, t.recu));

@@ -124,7 +124,7 @@ fn main() {
     chien_de_garde::attendre_l_ancien();
     let verrou = match profil.prendre_verrou() {
         Ok(v) => v,
-        Err(pid) if pid == 0 => {
+        Err(0) => {
             alerte!("profil deja ouvert : impossible de prendre le verrou, sortie");
             return;
         }
@@ -166,9 +166,9 @@ fn main() {
         .map(|m| {
             let taille = m.size().to_logical::<f64>(m.scale_factor());
             (
-                (taille.width * 0.92).min(1440.0).max(880.0),
+                (taille.width * 0.92).clamp(880.0, 1440.0),
                 // 0,82 : la barre des taches (48 px) et la barre de titre doivent tenir aussi.
-                (taille.height * 0.82).min(900.0).max(560.0),
+                (taille.height * 0.82).clamp(560.0, 900.0),
             )
         })
         .unwrap_or((1440.0, 900.0));

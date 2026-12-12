@@ -4,6 +4,7 @@
 //!   - `rail`  : le rail des fils et des onglets, pleine hauteur, a gauche ;
 //!   - `barre` : la Couture et les commandes, en haut a droite ;
 //!   - `vue`   : la trame tissee, creee a la demande, dans la zone de contenu.
+//!
 //! Le contenu des onglets occupe la zone restante. Le menu des extensions, les resultats de
 //! la Couture et la fenetre d'une extension se posent PAR-DESSUS la page : `WS_CLIPSIBLINGS`,
 //! ordre d'empilement et region de fenetre (`fenetres.rs`, `App::superposer`).
@@ -349,7 +350,7 @@ pub struct App {
     compte_rendu_reparation: Option<String>,
     /// « Ranger par site » qu'on peut encore défaire : (moment, fils d'avant, fil de chaque onglet
     /// d'avant). Le rail propose « Défaire » 30 s ; l'hôte accepte jusqu'à 60 s.
-    defaire_site: Option<(u64, Vec<Fil>, Vec<(TabId, ThreadId)>)>,
+    defaire_site: Option<DefaireSite>,
     /// Restauration lue, en attente de confirmation : ce que l'archive propose à la carte.
     restauration_choix: Option<crate::sauvegarde::Choix>,
     /// Dossier des extensions Chrome (decompressees) chargees par WebView2.
@@ -552,6 +553,9 @@ pub struct App {
     purge_prives_prochain: u64,
 }
 
+/// « Ranger par site » à défaire : (moment, fils d'avant, fil de chaque onglet d'avant).
+type DefaireSite = (u64, Vec<Fil>, Vec<(TabId, ThreadId)>);
+
 mod aide;
 mod ajuster;
 mod depannage;
@@ -729,6 +733,7 @@ pub enum SuiteTelechargement {
 /// - **le magasin** (`crx::du_magasin`) : la fiche a demande une installation, ou elle a redirige
 ///   vers `permanently-removed.invalid` en gardant l'identifiant ;
 /// - **le paquet** (`crx::fichier_est_paquet`) : le fichier recu est un CRX.
+///
 /// Un `.crx` telecharge depuis un autre site reste un simple fichier : Trame n'installe pas en
 /// silence un paquet venu d'ailleurs.
 pub fn suite_telechargement(
@@ -1457,7 +1462,7 @@ fn lancer_installation(chemin_setup: &str) {
             // navigateur (constate par Clement le 2026-11-23). L'installeur, lui, est une
             // application fenetree : il garde sa fenetre de progression.
             let _ = std::process::Command::new("cmd")
-                .args(["/C", &bat.to_string_lossy().to_string()])
+                .args(["/C", bat.to_string_lossy().as_ref()])
                 .creation_flags(crate::systeme::SANS_CONSOLE)
                 .spawn();
         }
@@ -1685,16 +1690,6 @@ fn retranscrire_interne(url: &str) -> String {
     url.to_string()
 }
 
-/// Inventaire des extensions Chrome presentes dans un dossier (un sous-dossier = une extension).
-
-
-/// Resout une valeur de manifeste qui peut etre un jeton `__MSG_cle__`.
-///
-/// Un manifeste localise ne stocke pas « Bitwarden » ni sa description : il stocke
-/// `__MSG_appName__` / `__MSG_extDesc__` et laisse le navigateur lire `_locales`. Sans
-/// cette resolution, l'interface affichait le jeton brut a la place de la description.
-
-
 /// Cherche les extensions installees dans les navigateurs Chromium de la machine.
 ///
 /// C'est le raccourci honnete quand le Chrome Web Store ne peut pas installer ici : une
@@ -1756,9 +1751,6 @@ fn scanner_navigateurs(extensions_chrome: &Path) -> Vec<Value> {
     });
     out
 }
-
-/// Copie recursive (import d'une extension Chrome vers le profil).
-
 
 /// Point d'entree du fil de mesure : renvoie le budget memoire au coeur.
 pub fn mesurer_memoire(pid: u32) -> probe::Mesure {
