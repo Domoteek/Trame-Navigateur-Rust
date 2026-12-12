@@ -255,7 +255,10 @@ Uncaught SyntaxError: Identifier 'ipc' has already been declared  (chrome.js:1)
 ```
 
 Résultat observé : écran noir, aucune erreur visible, et une interface muette. Les trois scripts
-d'interface sont donc enfermés dans une fonction (`(function(){ … })()`). Corollaire : une erreur
+d'interface sont donc enfermés dans une fonction (`(function(){ … })()`). Exception depuis le
+2026-12-12 : la coquille (`chrome*.js`, six scripts classiques qui partagent leurs noms) n'a plus
+de fonction englobante et appelle l'hôte `versHote` ; `tester-ui` refuse tout `ipc` déclaré et
+tout nom de premier niveau en double entre ces fichiers. Corollaire : une erreur
 JavaScript dans l'interface doit être **remontée à l'hôte** — c'est ce que fait `AMORCE_UI`
 (`window.onerror` → IPC `erreurUi` → journal).
 

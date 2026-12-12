@@ -3802,10 +3802,36 @@ async function suite() {
 
   // ---------------------------------------------------------------- contrat UI <-> hôte
 
+  await cas("coquille : les chrome*.js sont tous charges, sans nom en double ni `ipc`", async () => {
+    // Scripts classiques qui partagent leurs noms de premier niveau (en-tete de chrome.js) : un
+    // nom declare deux fois, ou un `ipc` (propriete non configurable de wry), et un fichier
+    // entier ne s'execute pas — ecran noir sans erreur visible.
+    const coquille = fs.readdirSync(UI).filter((f) => /^chrome.*\.js$/.test(f));
+    const html = fs.readFileSync(path.join(UI, "chrome.html"), "utf8");
+    const charges = [...html.matchAll(/<script src="(chrome[^"]*\.js)"><\/script>/g)].map((m) => m[1]);
+    egal([...charges].sort(), [...coquille].sort(), "chrome.html charge chaque chrome*.js");
+    egal(charges[0], "chrome.js", "chrome.js d'abord");
+    egal(charges[charges.length - 1], "chrome-depart.js", "chrome-depart.js en dernier");
+    const vus = new Map();
+    const doublons = [];
+    for (const f of coquille) {
+      const texte = fs.readFileSync(path.join(UI, f), "utf8");
+      verifier(!/^\s*(?:const|let|var|function)\s+ipc\b/m.test(texte), `${f} declare ipc`);
+      for (const m of texte.matchAll(/^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm)) {
+        if (vus.has(m[1])) doublons.push(`${m[1]} (${vus.get(m[1])} et ${f})`);
+        else vus.set(m[1], f);
+      }
+    }
+    egal(doublons, [], "noms de premier niveau declares deux fois");
+  });
+
   await cas("contrat : tout message envoye par l'interface est traite par l'hote", async () => {
     // Test statique, sans navigateur : il attrape la faute qui ne se voit qu'au clic —
     // un bouton qui envoie `chromeInstallerMagasin` alors que l'hote attend un autre nom.
-    const fichiers = ["chrome.js", "newtab.html", "trame.html", "reglages.html", "zap.html", "raccourcis.js", "apercu.js", "aide.html"];
+    // La coquille est découpée en chrome*.js depuis le 2026-12-12 : on les lit tous.
+    const coquille = fs.readdirSync(UI).filter((f) => /^chrome.*\.js$/.test(f));
+    verifier(coquille.length >= 6, `coquille : ${coquille.length} fichier(s) chrome*.js`);
+    const fichiers = [...coquille, "newtab.html", "trame.html", "reglages.html", "zap.html", "raccourcis.js", "apercu.js", "aide.html"];
     const envoyes = new Set();
     for (const f of fichiers) {
       const texte = fs.readFileSync(path.join(UI, f), "utf8");

@@ -2728,6 +2728,18 @@ déjà ouverte. Date retenue dans `localStorage` (`trame.revue.rappel`) ; un pas
 car le rail ne se redessine que si l'état change. Banc : `outils/eprouver-rappel-revue.mjs` (6/6),
 ajouté à `tout-eprouver`.
 
+## 45. 2026-12-12 (soir) — Plan n°2, point 5 : `ui/chrome.js` découpé en six fichiers
+
+3 616 lignes dans une seule fonction (le nom `ipc`, propriété non configurable de wry, interdisait le
+premier niveau). Désormais six scripts classiques, chargés dans l'ordre par `chrome.html` :
+`chrome.js` (outils, API de l'hôte, barre de la fenêtre, 286 l.), `chrome-rail.js` (871),
+`chrome-rail-volet.js` (662), `chrome-barre.js` (785), `chrome-menus.js` (789),
+`chrome-depart.js` (245, seul à lancer quelque chose au chargement). L'envoi à l'hôte s'appelle
+`versHote`. Déplacement tel quel, vérifié mécaniquement (corps recollés identiques à l'original,
+`ipc` renommé) ; acorn : 185 noms de premier niveau, aucun doublon, seul `ipc` heurtait `window`.
+`tester-ui` lit tous les `chrome*.js` (contrat UI ↔ hôte) et vérifie le chargement de chacun, l'ordre,
+l'absence de nom en double et de `ipc`. Vrai binaire : rail et barre sans aucune erreur.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
