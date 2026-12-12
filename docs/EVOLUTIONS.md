@@ -2626,6 +2626,19 @@ Vrais sites à 5 s chacun : YouTube, viainvest, AliExpress confirmés en deux le
 d'écart. Banc local 9/9 (doublon de même icône teinté sans lecture) ; `cargo test` 334 ;
 `tester-ui` 143/143 ; bancs rail, épinglés, journal bons.
 
+## 37. 2026-12-12 — « Déposer ici pour ouvrir un nouveau fil » se voit enfin
+
+Constat de Clément : « ne fonctionne pas ». Banc `outils/eprouver-depot-nouveau-fil.mjs` (vrai
+glisser par `Input.dispatchDragEvent`, rail de 43 onglets) : le dépôt marchait — l'onglet
+passait dans un fil neuf — mais ce fil automatique d'un seul onglet s'affichait en simple ligne
+(sans en-tête, règle des fils « seuls » du 04/12), tout en bas d'un rail long, hors de l'écran.
+
+- Le fil né d'un dépôt prend le nom du site de l'onglet (`weave::nommer`) avec `auto_nom` faux :
+  c'est une décision, il garde son en-tête (renommable d'un double-clic).
+- Le rail amène ce fil à l'écran et le fait briller 1,6 s (`ongletAMontrer`, `.vient-de-naitre`).
+
+Banc 4/4 (2/4 sur la 0.4.140 installée : pas d'en-tête, hors de l'écran).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

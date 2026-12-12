@@ -844,7 +844,18 @@ impl App {
         // Sans ce cas, le depot etait ignore (aucun fil ne porte l'id 0).
         let fil = if fil == 0 {
             let id_fil = self.prochain_id_fil();
-            self.session.fils.push(Fil::neuf(id_fil, format!("Fil {id_fil}"), maintenant_ms()));
+            // Le fil né d'un dépôt est une DÉCISION : il prend le nom du site de l'onglet et le
+            // garde (`auto_nom` faux), donc son en-tête. Automatique, ce fil d'un seul onglet
+            // s'affichait comme une simple ligne, en bas du rail : « Déposer ici… ne fonctionne
+            // pas » (Clément, 2026-12-12) — le dépôt marchait, il ne se voyait pas.
+            let nom = self
+                .trouver(onglet)
+                .map(|o| weave::nommer(&[o], &self.session.onglets))
+                .filter(|n| !n.trim().is_empty() && n != "Fil")
+                .unwrap_or_else(|| "Nouveau fil".to_string());
+            let mut f = Fil::neuf(id_fil, nom, maintenant_ms());
+            f.auto_nom = false;
+            self.session.fils.push(f);
             id_fil
         } else {
             fil

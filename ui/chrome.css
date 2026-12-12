@@ -664,6 +664,8 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
   font-size: 11px;
   transition: all 0.15s;
 }
+/* Le fil qui vient de naître d'un dépôt brille un instant, là où le rail l'a amené. */
+.fil.vient-de-naitre { box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.65), 0 0 18px rgba(94, 234, 212, 0.25); transition: box-shadow 0.4s; }
 .depot.survol-tissage { border-color: rgba(94, 234, 212, 0.6); color: #b9f6ea; background: rgba(94, 234, 212, 0.06); }
 
 /* Bande d'acces rapides sous le logo : 10 places, 5 par ligne (rail deplie), 1 par ligne replie. */

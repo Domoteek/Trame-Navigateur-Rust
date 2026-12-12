@@ -385,6 +385,9 @@ function reditNom(nom, domaine) {
 /* Combien de fois chaque adresse est ouverte : 7 adresses en double chez Clement le 2026-12-04,
    17 onglets sur 76. Rempli par `rendreRail`, lu par `ligneOnglet`. */
 let occurrences = new Map();
+/* Onglet que le rail doit amener à l'écran et faire briller au prochain dessin (après un dépôt
+   sur « Déposer ici pour ouvrir un nouveau fil »). */
+let ongletAMontrer = null;
 
 /* Fil ferme, rail replie : ses icones empilees sur une ligne (3 au plus, la 3e devient « +N »). */
 function pileFil(f, onglets) {
@@ -1470,6 +1473,19 @@ function rendreRail(s) {
   }
 
   conteneur.scrollTop = defilement;
+  if (ongletAMontrer) {
+    const ligne = conteneur.querySelector(`.onglet[data-onglet="${ongletAMontrer}"]`);
+    const fil = ligne && ligne.closest(".fil");
+    // Seulement une fois l'onglet dans son fil neuf (la poussée d'état suit le dépôt).
+    if (fil && fil.querySelector(".fil-tete")) {
+      ongletAMontrer = null;
+      fil.scrollIntoView({ block: "nearest" });
+      fil.classList.add("vient-de-naitre");
+      setTimeout(() => fil.classList.remove("vient-de-naitre"), 1600);
+      rendreBudget();
+      return;
+    }
+  }
   if (mots.length) {
     marquerChoix(true);
     rendreBudget();
@@ -3482,7 +3498,11 @@ function brancherRail() {
     e.preventDefault();
     depot.classList.remove("survol-tissage");
     const id = Number(e.dataTransfer.getData("text/plain"));
-    if (id) ipc({ m: "tisser", onglet: id, fil: 0 });
+    if (id) {
+      // Le fil neuf arrive en bas d'un rail souvent long : le rail ira le montrer.
+      ongletAMontrer = id;
+      ipc({ m: "tisser", onglet: id, fil: 0 });
+    }
   });
   // Ranger les groupes du rail : le pointeur est suivi sur le document, parce que la carte
   // saisie ne recoit plus les evenements des qu'on la fait glisser hors de sa tete.
