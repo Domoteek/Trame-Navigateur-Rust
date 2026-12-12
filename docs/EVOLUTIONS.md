@@ -2430,6 +2430,30 @@ Trame (`ressources/trame.ico` embarquée) : 40 alertes « 404 » en moins, une p
 Banc `outils/eprouver-journal.mjs` (réduit par ShowWindowAsync 7, sans focus) : 5/5, et 1/5 sur
 le binaire 0.4.130 installé ; `cargo test` 326.
 
+## 28. 2026-12-12 — Les pages trop larges s'ajustent toutes seules (branche du 28/11 intégrée)
+
+Point 6 du plan d'amélioration du 12/12. Codé le 28/11 dans la branche `ajuster-largeur`, jamais
+fusionné (une autre session avait app.rs en cours). Ce qu'elle disait alors :
+
+Constat de Clément : AliExpress coupé à droite, avec une barre de défilement horizontale. La
+version ordinateur du site exige ~1 280 px, alors que le rail n'en laisse que ~1 130. Chrome
+ferait pareil. Demande : « adapter automatiquement ».
+
+- `ui/ajuster.js` (page principale, à la fin du chargement, à 2 s et 5 s, à chaque
+  redimensionnement) mesure `scrollWidth` et `clientWidth`, puis envoie `largeurPage`.
+- `src/app/ajuster.rs` décide : zoom = place à 100 % / largeur de la page, au centième
+  inférieur, par `SetZoomFactor` (jamais de `zoom` CSS). Il ne descend jamais sous 67 % : une
+  page démesurée défile. L'ajustement se défait quand on change de site et remonte quand la
+  fenêtre s'élargit. Ctrl+ / Ctrl- / Ctrl+0 l'emportent pour le site où ils ont été faits.
+- Banc `outils/eprouver-ajuster.mjs [url]` (Trame caché en 1 434 × 895) : une page de 1 300 px
+  passe à 87 % ; une page étroite d'un autre site revient à 100 % ; une page de 3 000 px n'est
+  pas touchée ; Ctrl+0 tient sur le site. AliExpress en vrai passe à 88 %, sans défilement
+  horizontal.
+
+Intégration : le contrôle des messages a été réécrit entre-temps (`Droits::autorise`, jeton de
+0.4.112) — `largeurPage` y rejoint les remontées des scripts de Trame, sans jeton : une page qui
+l'enverrait elle-même ne peut que se dézoomer entre 67 et 100 %.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

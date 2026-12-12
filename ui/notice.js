@@ -76,12 +76,13 @@ window.NOTICE = {
       ],
       "conseils": [
         "Les favoris sortent aussi dans la barre dès que tu tapes leur nom, et en tuiles sur la page Nouvel onglet.",
-        "Les dossiers des favoris importés de Chrome, Edge ou Firefox sont gardés."
+        "Les dossiers des favoris importés de Chrome, Edge ou Firefox sont gardés.",
+        "Un site trop large pour la place laissée par le rail (AliExpress…) est dézoomé tout seul, juste assez pour tenir, jamais sous 67 %. Ctrl+0 le remet à 100 % pour ce site."
       ],
       "actions": [
         { "libelle": "Replier ou déplier le rail", "commande": "rail" }
       ],
-      "mots": ["rail", "accès rapide", "acces", "favori", "favoris", "étoile", "marque-page", "signet", "replier", "barre latérale", "dossier", "dossier de favoris", "renommer un favori", "modifier un favori", "supprimer un favori"],
+      "mots": ["rail", "accès rapide", "acces", "favori", "favoris", "étoile", "marque-page", "signet", "replier", "barre latérale", "dossier", "dossier de favoris", "renommer un favori", "modifier un favori", "supprimer un favori", "page coupée", "trop large", "défilement horizontal", "zoom automatique"],
       "voir": ["onglets-fils", "sauvegarde"]
     },
     {
