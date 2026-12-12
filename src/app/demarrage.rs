@@ -587,7 +587,7 @@ impl App {
         o.couleur_page
             .clone()
             .filter(|c| crate::teinte::lisible(c).is_some())
-            .or_else(|| o.couleur_icone.clone())
+            .or_else(|| o.couleur_icone_valable())
     }
 
     /// Le fond d'une webview avant qu'elle ne peigne : celui de la teinte, pas un bleu fixe.

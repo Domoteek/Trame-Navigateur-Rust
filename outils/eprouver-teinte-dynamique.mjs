@@ -25,6 +25,10 @@ const i = args.indexOf("--exe");
 const EXE = path.resolve(RACINE, i >= 0 ? args[i + 1] : path.join("target", "release", "trame.exe"));
 const PORT = Number(process.env.TRAME_PORT_ESSAI || 9345);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// `--sites url1,url2…` : de vrais sites en onglets (en veille, comme une session restaurée) ;
+// on les affiche un à un et on relève la couleur retenue pour chacun, sans verdict.
+const k = args.indexOf("--sites");
+const SITES = k >= 0 ? args[k + 1].split(",") : null;
 
 // ------------------------------------------------------------------ une icône PNG unie, 32 px
 const TABLE_CRC = Array.from({ length: 256 }, (_, n) => {
@@ -62,11 +66,14 @@ function pngUni([r, g, b]) {
 }
 
 const PAGES = {
-  "/rouge": `<!doctype html><meta charset="utf-8"><title>Rouge</title><meta name="theme-color" content="#e11d48"><link rel="icon" href="/gris.png"><h1>rouge</h1>`,
+  "/rouge": `<!doctype html><meta charset="utf-8"><title>Rouge</title><meta name="theme-color" content="#e11d48"><link rel="icon" href="/rouge.png"><h1>rouge</h1>`,
   "/orange": `<!doctype html><meta charset="utf-8"><title>Orange</title><link rel="icon" href="/orange.png"><h1>orange</h1>`,
   "/gris": `<!doctype html><meta charset="utf-8"><title>Gris</title><link rel="icon" href="/gris.png"><h1>gris</h1>`,
 };
-const IMAGES = { "/orange.png": pngUni([255, 153, 0]), "/gris.png": pngUni([128, 128, 128]) };
+// La page rouge a une icône ROUGE : une icône lue au mauvais moment (avant le chargement de
+// l'onglet affiché) donnait la couleur d'un autre site — piège vu chez Clément le 2026-12-12,
+// que la première version du banc ne voyait pas (l'icône de la page rouge était grise).
+const IMAGES = { "/orange.png": pngUni([255, 153, 0]), "/gris.png": pngUni([128, 128, 128]), "/rouge.png": pngUni([225, 29, 72]) };
 
 class Cdp {
   constructor(ws) {
@@ -147,7 +154,9 @@ async function principale() {
   fs.writeFileSync(
     path.join(profil, "session.json"),
     JSON.stringify({
-      onglets: ["rouge", "orange", "gris"].map((n, k) => ({ id: k + 1, url: `${base}/${n}`, titre: n, fil: 1, cree_le: T + k })),
+      // L'onglet gris porte un faux rouge enregistré par la 0.4.137 (sans l'adresse de l'icône) :
+      // il doit être ignoré.
+      onglets: (SITES || ["rouge", "orange", "gris"].map((n) => `${base}/${n}`)).map((url, k) => ({ id: k + 1, url, titre: url, fil: 1, cree_le: T + k, ...(!SITES && k === 2 ? { couleur_icone: "#fe4749" } : {}) })),
       fils: [{ id: 1, nom: "Couleurs", auto_nom: false, cree_le: T }],
       actif: 1,
       prochain_onglet: 4,
@@ -176,10 +185,29 @@ async function principale() {
     };
     const activer = (id) => rail.evaluer(`window.ipc.postMessage(${JSON.stringify(JSON.stringify({ m: "activer", id }))})`);
 
+    if (SITES) {
+      for (let n = 1; n <= SITES.length; n++) {
+        await activer(n);
+        await pause(9000);
+        const v = await lire();
+        const s = JSON.parse(fs.readFileSync(path.join(profil, "session.json"), "utf8"));
+        console.log(`  ${n} ${SITES[n - 1].padEnd(42)} accent ${v.accent || "(origine)"}  ·  icône retenue ${JSON.stringify(Object.fromEntries(s.onglets.filter((o) => o.couleur_icone).map((o) => [o.id, o.couleur_icone])))}`);
+      }
+      return;
+    }
     console.log("Teinte dynamique");
     let v = await attendre((x) => x.accent === "#e11d48", "rouge");
     verifier(v.accent === "#e11d48", "la page qui annonce #e11d48 donne l'accent", JSON.stringify(v));
     verifier(v.fond === melanger(FOND, [0xe1, 0x1d, 0x48], 0.1), "et voile le fond de 10 % de rouge", v.fond);
+
+    // Réveiller l'onglet orange EN ARRIÈRE-PLAN : son icône arrive alors qu'il est caché ; le
+    // moteur pourrait rendre celle de la page affichée — aucune couleur ne doit être retenue.
+    await rail.evaluer(`window.ipc.postMessage(${JSON.stringify(JSON.stringify({ m: "reveillerFond", id: 2 }))})`);
+    await pause(5000);
+    const s1 = JSON.parse(fs.readFileSync(path.join(profil, "session.json"), "utf8"));
+    const cache = s1.onglets.find((o) => o.id === 2);
+    const v1 = await lire();
+    verifier(!cache.couleur_icone && v1.accent === "#e11d48", "un onglet réveillé en arrière-plan ne prend aucune couleur, l'affiché garde la sienne", JSON.stringify({ couleur: cache.couleur_icone || null, accent: v1.accent }));
 
     await activer(2);
     v = await attendre((x) => x.accent === "#ff9900", "orange");
@@ -188,7 +216,7 @@ async function principale() {
 
     await activer(3);
     v = await attendre((x) => x.accent === "" && x.fond === "", "gris");
-    verifier(v.accent === "" && v.fond === "", "icône grise, rien d'annoncé : l'aspect d'origine", JSON.stringify(v));
+    verifier(v.accent === "" && v.fond === "", "icône grise, rien d'annoncé, faux rouge enregistré ignoré : l'aspect d'origine", JSON.stringify(v));
 
     await activer(1);
     v = await attendre((x) => x.accent === "#e11d48", "retour au rouge");
@@ -207,7 +235,7 @@ async function principale() {
       await pause(500);
     }
     const o2 = session && session.onglets.find((o) => o.id === 2);
-    verifier(o2 && o2.couleur_icone === "#ff9900", "la couleur de l'icône est gardée dans la session (onglet restauré déjà teinté)", o2 && o2.couleur_icone);
+    verifier(o2 && o2.couleur_icone === "#ff9900" && /orange\.png$/.test(o2.couleur_icone_de || ""), "la couleur de l'icône est gardée dans la session, avec l'adresse de son icône", o2 && `${o2.couleur_icone} ← ${o2.couleur_icone_de}`);
   } finally {
     try {
       rail?.ws.close();

@@ -182,6 +182,9 @@ impl App {
                 if let Some(o) = self.onglet_mut(onglet) {
                     if o.favicon.as_deref() != Some(url.as_str()) {
                         o.favicon = if url.is_empty() { None } else { Some(url) };
+                        // Nouvelle icône : la couleur tirée de l'ancienne ne vaut plus.
+                        o.couleur_icone = None;
+                        o.couleur_icone_de = None;
                         self.pousser_etat();
                     }
                 }
@@ -190,11 +193,17 @@ impl App {
             UserEvent::IconeImage { onglet, donnees, couleur } => {
                 // Teinte dynamique : la couleur de l'icône est gardée par onglet, même hors du
                 // mode dynamique (elle sert dès qu'on le choisit).
-                let pousser = self.actif == Some(onglet) && self.reglages.theme == "dynamique";
+                // Seulement pour l'onglet AFFICHÉ, demandé et reçu affiché (`icone_pour_couleur`) :
+                // interrogé sur un onglet caché, le moteur a rendu l'icône d'un autre site (un
+                // même rouge sur viainvest, AliExpress et Réglages chez Clément, 2026-12-12).
+                let demande_affiche = self.icone_pour_couleur.borrow_mut().remove(&onglet);
+                let affiche = demande_affiche && self.actif == Some(onglet);
+                let pousser = affiche && self.reglages.theme == "dynamique";
                 let mut change = false;
-                if let Some(o) = self.onglet_mut(onglet) {
-                    if couleur.is_some() && o.couleur_icone != couleur {
+                if let Some(o) = self.onglet_mut(onglet).filter(|o| affiche && !o.interne()) {
+                    if couleur.is_some() && (o.couleur_icone != couleur || o.couleur_icone_de != o.favicon) {
                         o.couleur_icone = couleur;
+                        o.couleur_icone_de = o.favicon.clone();
                         change = true;
                     }
                 }

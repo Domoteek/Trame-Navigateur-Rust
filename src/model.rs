@@ -107,6 +107,12 @@ pub struct Onglet {
     /// gardée pour qu'un onglet restauré en veille ait déjà sa teinte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub couleur_icone: Option<String>,
+    /// L'adresse de l'icône dont `couleur_icone` a été tirée : une couleur ne vaut que pour
+    /// CETTE icône. 0.4.137 enregistrait des couleurs sans elle, dont beaucoup étaient fausses
+    /// (un même rouge sur viainvest, AliExpress, Réglages… chez Clément le 2026-12-12) : sans
+    /// adresse, la couleur est ignorée et relue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub couleur_icone_de: Option<String>,
 }
 
 fn declencheur_defaut() -> Declencheur {
@@ -139,6 +145,7 @@ impl Onglet {
             revenu: false,
             couleur_page: None,
             couleur_icone: None,
+            couleur_icone_de: None,
         }
     }
 
@@ -149,6 +156,14 @@ impl Onglet {
     /// Ancré ou épinglé : échappe à la décroissance de vitalité et à la veille.
     pub fn protege(&self) -> bool {
         self.ancre || self.epingle
+    }
+
+    /// La couleur de l'icône, si elle a été tirée de l'icône que l'onglet montre maintenant.
+    pub fn couleur_icone_valable(&self) -> Option<String> {
+        match (&self.couleur_icone, &self.couleur_icone_de, &self.favicon) {
+            (Some(c), Some(de), Some(f)) if de == f => Some(c.clone()),
+            _ => None,
+        }
     }
 
     pub fn interne(&self) -> bool {

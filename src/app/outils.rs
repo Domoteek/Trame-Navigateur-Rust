@@ -79,11 +79,20 @@ impl App {
         if h.is_empty() {
             return;
         }
-        // Teinte dynamique : l'image de l'icône donne aussi la couleur du site.
-        let manque = (self.reglages.theme == "dynamique" && o.couleur_icone.is_none())
+        // Teinte dynamique : l'image de l'icône donne aussi la couleur du site — seulement pour
+        // l'onglet affiché, qui a une icône (voir `icone_pour_couleur`).
+        let couleur = self.reglages.theme == "dynamique"
+            && self.actif == Some(onglet)
+            && !o.interne()
+            && o.favicon.is_some()
+            && o.couleur_icone_valable().is_none();
+        let manque = couleur
             || self.acces.iter().any(|a| carnet::hote(&a.url) == h && !carnet::icone_locale(&a.icone))
             || self.favoris.iter().any(|f| carnet::hote(&f.url) == h && !carnet::icone_locale(&f.icone));
         if let (true, Some(w)) = (manque, self.webviews.get(&onglet)) {
+            if couleur {
+                self.icone_pour_couleur.borrow_mut().insert(onglet);
+            }
             crate::moteur_ext::lire_icone(w, self.proxy.clone(), onglet);
         }
     }

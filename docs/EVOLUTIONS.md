@@ -2566,6 +2566,27 @@ grise) 7/7 — 2/7 sur la 0.4.136 installée (orange et gris gardaient le rouge)
 sélection de l'adresse lisible. `cargo test` 334 ; `tester-ui` 143/143 ; bancs rail 24/24,
 épinglés 22/22, journal 5/5, Nouveautés bons.
 
+## 34. 2026-12-12 — Teinte dynamique : le rouge qui collait à tous les onglets
+
+Constat de Clément sur 0.4.137 (viainvest affiché, coquille rouge) : « ça tire toujours vers le
+rouge… ça suit bien les épinglés mais pas les onglets ». Sa session : le MÊME `#fe4749` en
+`couleur_icone` sur viainvest, YouTube, Gmail, Anime-Sama, AliExpress — et Réglages, Nouveautés
+(icône de Trame : bleue, `#59a0fc` calculé). Les couleurs ont été lues pour des onglets qui
+n'étaient pas affichés : le moteur a dû rendre l'icône d'une autre page. Cause exacte non
+reproduite au banc (pages locales) ; correction défensive :
+
+- une couleur d'icône n'est retenue que si l'onglet était l'onglet affiché à la demande ET à
+  la réponse (`App::icone_pour_couleur`), jamais pour une page interne ;
+- elle est liée à l'adresse de l'icône (`Onglet::couleur_icone_de`, `couleur_icone_valable`) :
+  les couleurs de 0.4.137, sans adresse, sont ignorées (le rouge de Clément disparaît seul) ;
+  une nouvelle icône efface l'ancienne couleur ;
+- à l'affichage d'un onglet déjà chargé, la couleur manquante est relue.
+
+Banc `eprouver-teinte-dynamique.mjs` 8/8 (réveil en arrière-plan sans couleur ; faux rouge
+enregistré ignoré — 6/8 sur la 0.4.137 installée, qui affiche `#fe4749` sur l'onglet gris).
+Le banc a aussi gagné une icône rouge pour la page rouge (la sienne était grise : il ne pouvait
+pas voir une couleur passée d'un onglet à l'autre) et un mode `--sites` pour de vrais sites.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
