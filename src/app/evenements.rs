@@ -206,6 +206,31 @@ impl App {
                         donnees.len()
                     );
                 }
+                // L'image générique de WebView2 est la même pour tous les sites : vue pour une autre
+                // icône, elle est écartée (elle ne compte même pas comme lecture).
+                let favicon = self.trouver(onglet).and_then(|o| o.favicon.clone()).unwrap_or_default();
+                let generique = {
+                    let mut vues = self.images_icones.borrow_mut();
+                    match vues.get(&donnees) {
+                        Some(f) => *f != favicon,
+                        None => {
+                            vues.insert(donnees.clone(), favicon.clone());
+                            false
+                        }
+                    }
+                };
+                if generique {
+                    info!("icone de l'onglet {onglet} : image generique ecartee ({} car.)", donnees.len());
+                    if let Some((oid, _, _, _, precedente)) = self.relecture_icone.as_mut() {
+                        if *oid == onglet {
+                            *precedente = None;
+                        }
+                    }
+                    if let Some(e) = self.icone_carnet.borrow_mut().get_mut(&onglet) {
+                        e.0.clear();
+                    }
+                    return;
+                }
                 let pousser = affiche && self.reglages.theme == "dynamique";
                 let mut change = false;
                 // Deux lectures de suite, même image : c'est la vraie icône (la première lecture
@@ -218,7 +243,9 @@ impl App {
                     }
                     _ => false,
                 };
-                if confirmee {
+                // Une couleur trouvée clôt les relectures ; une image confirmée SANS couleur (icône
+                // grise… ou image générique pas encore démasquée) laisse les lectures restantes.
+                if confirmee && couleur.is_some() {
                     if let Some((_, _, lectures, _, _)) = self.relecture_icone.as_mut() {
                         *lectures = u8::MAX; // plus rien à relire pour cette icône
                     }
@@ -236,7 +263,26 @@ impl App {
                         self.pousser_etat();
                     }
                 }
-                self.icone_capturee(onglet, donnees);
+                // Accès rapides et favoris : l'image n'est gardée que confirmée — deux lectures de
+                // suite identiques (lecture du carnet), ou celle que la teinte vient de confirmer.
+                let carnet_confirme = {
+                    let mut lectures = self.icone_carnet.borrow_mut();
+                    match lectures.get_mut(&onglet) {
+                        Some(e) if e.0 == donnees => {
+                            lectures.remove(&onglet);
+                            true
+                        }
+                        Some(e) => {
+                            e.0 = donnees.clone();
+                            false
+                        }
+                        None => false,
+                    }
+                };
+                if carnet_confirme || confirmee {
+                    self.icone_carnet.borrow_mut().remove(&onglet);
+                    self.icone_capturee(onglet, donnees);
+                }
             }
             UserEvent::CookiesEffaces { onglet, site, nombre, erreur } => self.cookies_effaces(onglet, &site, nombre, erreur),
             UserEvent::ZapApercu { cle, octets } => self.zap_apercu_recu(cle, octets),

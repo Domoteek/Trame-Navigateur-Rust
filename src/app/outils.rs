@@ -83,8 +83,44 @@ impl App {
         // image générique (voir `relire_icone_affichee`).
         let manque = self.acces.iter().any(|a| carnet::hote(&a.url) == h && !carnet::icone_locale(&a.icone))
             || self.favoris.iter().any(|f| carnet::hote(&f.url) == h && !carnet::icone_locale(&f.icone));
-        if let (true, Some(w)) = (manque, self.webviews.get(&onglet)) {
-            crate::moteur_ext::lire_icone(w, self.proxy.clone(), onglet);
+        if !manque {
+            self.icone_carnet.borrow_mut().remove(&onglet);
+            return;
+        }
+        let Some(w) = self.webviews.get(&onglet) else { return };
+        // Pendant le chargement, WebView2 rend l'image générique : on attend la page.
+        if o.chargement {
+            self.icone_carnet.borrow_mut().entry(onglet).or_insert((String::new(), 0, 0));
+            return;
+        }
+        let now = maintenant_ms();
+        {
+            let mut lectures = self.icone_carnet.borrow_mut();
+            let e = lectures.entry(onglet).or_insert((String::new(), 0, 0));
+            // Une lecture par seconde au plus : l'événement d'icône et le battement se croisent.
+            if now.saturating_sub(e.2) < 900 {
+                return;
+            }
+            e.1 = e.1.saturating_add(1);
+            e.2 = now;
+        }
+        crate::moteur_ext::lire_icone(w, self.proxy.clone(), onglet);
+    }
+
+    /// Relance chaque seconde, cinq fois au plus, la lecture des icônes d'accès rapides et de
+    /// favoris pas encore confirmées par deux lectures identiques.
+    pub(super) fn relire_icones_carnet(&mut self, now: u64) {
+        let a_relire: Vec<TabId> = {
+            let mut lectures = self.icone_carnet.borrow_mut();
+            lectures.retain(|_, e| e.1 < 5);
+            lectures
+                .iter()
+                .filter(|(_, e)| now.saturating_sub(e.2) >= 1_000)
+                .map(|(id, _)| *id)
+                .collect()
+        };
+        for id in a_relire {
+            self.capturer_icone_si_utile(id);
         }
     }
 

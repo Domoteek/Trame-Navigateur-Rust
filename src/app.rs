@@ -436,6 +436,15 @@ pub struct App {
     /// Relectures de l'icône de l'onglet affiché : (onglet, adresse de l'icône, lectures faites,
     /// dernière lecture, image de la lecture précédente). Voir `relire_icone_affichee`.
     relecture_icone: Option<(TabId, String, u8, u64, Option<String>)>,
+    /// Icônes à garder pour un accès rapide ou un favori, en cours de lecture : onglet → (image
+    /// de la lecture précédente, lectures faites, dernière lecture). Gardée seulement quand deux
+    /// lectures de suite rendent la même image : la première est générique (voir
+    /// `relire_icone_affichee`). Voir `capturer_icone_si_utile`, `relire_icones_carnet`.
+    icone_carnet: std::cell::RefCell<std::collections::HashMap<TabId, (String, u8, u64)>>,
+    /// Chaque image d'icône reçue → l'adresse de l'icône pour laquelle on l'a vue d'abord. Une
+    /// même image rendue pour deux icônes différentes est l'image GÉNÉRIQUE de WebView2 (la même
+    /// pour tous les sites) : jamais gardée (`UserEvent::IconeImage`).
+    images_icones: std::cell::RefCell<std::collections::HashMap<String, String>>,
     apercu_url: String,
     /// Heure du dernier lien ouvert a cote (`ouvrir_lien_a_cote`) : pas de rafale d'onglets.
     dernier_lien_a_cote: u64,
@@ -1037,6 +1046,8 @@ impl App {
             volet_favoris: false,
             icone_pour_couleur: std::cell::RefCell::new(std::collections::HashSet::new()),
             relecture_icone: None,
+            icone_carnet: std::cell::RefCell::new(std::collections::HashMap::new()),
+            images_icones: std::cell::RefCell::new(std::collections::HashMap::new()),
             apercu_url: String::new(),
             dernier_lien_a_cote: 0,
             ombre_apercu: None,

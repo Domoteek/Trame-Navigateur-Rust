@@ -2682,6 +2682,22 @@ texte visible (`innerText` : le bouton Téléchargements a un badge caché) ni n
 0 sans nom avant et après survol, le nom suit un `title` réécrit (25 sur le binaire d'avant).
 `tester-ui` 144/144, banc des infobulles bon, bancs du rail bons.
 
+## 41. 2026-12-12 (soir) — Plan n°2, point 1 : icônes des accès et favoris fiables
+
+Tour complet n°2 : la lecture `GetFavicon` qui rendait une image générique à la teinte gardait
+aussi les icônes des accès rapides et des favoris. Banc `outils/eprouver-icones-acces.mjs`
+(vrais sites, accès sans icône) : sur 0.4.144, YouTube ET viainvest gardaient l'image générique
+(590 car., la même pour les deux).
+
+- Accès/favoris : `icone_carnet` — lecture seulement page chargée, relue chaque seconde (5 au
+  plus, `relire_icones_carnet`), image gardée quand deux lectures de suite concordent.
+- Partout : `images_icones` — une image déjà vue pour une AUTRE icône est l'image générique,
+  écartée sans compter comme lecture.
+- Teinte : pas d'attente du chargement (vitesse), mais une lecture confirmée sans couleur ne
+  clôt plus les relectures.
+
+Banc icônes : YouTube 674 car., viainvest 1 170 car. (bonnes) ; banc teinte 9/9.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
