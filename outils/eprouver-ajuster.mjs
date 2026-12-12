@@ -22,7 +22,8 @@ import { attendreCible, cibles, connecter, pause } from "./cdp.mjs";
 
 const PORT_CDP = Number(process.env.TRAME_PORT_ESSAI || 19481);
 const BINAIRE = process.env.TRAME_BINAIRE || join(process.cwd(), "target", "release", "trame.exe");
-const VRAI_SITE = process.argv[2];
+// `--exe chemin` (passé par tout-eprouver) : le binaire arrive aussi par TRAME_BINAIRE, on saute l'option.
+const VRAI_SITE = process.argv.slice(2).filter((a, i, t) => !a.startsWith("--") && !(t[i - 1] || "").startsWith("--"))[0];
 const profil = mkdtempSync(join(tmpdir(), "trame-ajuster-"));
 
 let echecs = 0;

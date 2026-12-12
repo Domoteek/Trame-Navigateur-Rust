@@ -61,7 +61,12 @@ for (const [fichier, binaire, reseau] of ESSAIS) {
       timeout: 8 * 60_000,
       maxBuffer: 64 * 1024 * 1024,
     });
-  const fin = (r) => `${r.stdout || ""}${r.stderr || ""}`.trim().split("\n").filter(Boolean).pop() || "";
+  // Dernière ligne utile : sur un plantage de Node, la ligne de l'erreur, pas « Node.js v25… ».
+  const fin = (r) => {
+    const lignes = `${r.stdout || ""}${r.stderr || ""}`.trim().split("\n").filter(Boolean);
+    const erreur = lignes.findLast((l) => /^\w*Error\b|ECHEC/.test(l.trim()));
+    return (r.status !== 0 && erreur) || lignes.pop() || "";
+  };
   let r = lancer();
   let etat = r.status === 0 ? "ok" : null;
   let premier = "";
