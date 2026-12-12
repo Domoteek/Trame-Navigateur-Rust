@@ -1,0 +1,42 @@
+/* Trame — LES couleurs de l'interface, en un seul endroit.
+   Lu par la coquille (chrome.css l'importe) et par chaque page interne (Réglages, Nouvel onglet,
+   Téléchargements, Notice, Nouveautés, la trame, le tunnel, le zappeur) : avant le 2026-12-12,
+   chacune recopiait ces valeurs dans son propre :root, et elles avaient fini par diverger.
+   Une page ne redéfinit ici que ce qu'elle veut VRAIMENT différent.
+
+   Les teintes (ui/teintes.js) posent par-dessus fonds, surfaces et accents ; « Défaut » retire
+   ses variables et ces valeurs-ci reviennent. La teinte « defaut » de teintes.js reprend donc
+   exactement ces valeurs — un test Rust (`teinte::tests`) le vérifie. */
+
+:root {
+  --fond: #080b11;
+  --fond-2: #0b0f17;
+  --surface: #101521;
+  --surface-2: #151c2a;
+  --surface-3: #1b2434;
+  --bord: rgba(255, 255, 255, 0.07);
+  --bord-fort: rgba(255, 255, 255, 0.14);
+  --texte: #e9eefa;
+  --texte-2: #97a4bb;
+  /* 2026-12-12 : #616e85 avant, 3,8:1 sur le fond — sous les 4,5:1 recommandés pour un petit
+     texte. #8390a6 tient 5:1 sur tous les fonds et surfaces de toutes les teintes (teintes.js),
+     et reste nettement en retrait de --texte-2. */
+  --texte-3: #8390a6;
+  --vif: #5eead4;
+  --tiede: #fbbf24;
+  --froid: #7c8aa3;
+  --dormant: #8b7cf6;
+  --accent: #60a5fa;
+  --accent-2: #a78bfa;
+  /* Les memes accents en « r, g, b », pour les transparences : rgba(var(--accent-rgb), .2).
+     Poses par ui/teintes.js selon la teinte ; ces valeurs-ci sont celles de « Defaut ». */
+  --accent-rgb: 96, 165, 250;
+  --accent-2-rgb: 167, 139, 250;
+  /* Derivees de la teinte : un texte d'accent lisible sur fond sombre, et une surface plus claire
+     (poignees de defilement, pastilles). Recalculees seules quand ui/teintes.js change l'accent. */
+  --accent-clair: color-mix(in srgb, var(--accent) 40%, #ffffff);
+  --surface-4: color-mix(in srgb, var(--surface-3) 88%, #ffffff);
+  --danger: #f87171;
+  /* Couleur d'avertissement des pages internes (identique à --tiede). */
+  --ambre: #fbbf24;
+}

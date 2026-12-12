@@ -32,20 +32,20 @@
 .trame-bulle {
   position: fixed; z-index: 2147483000; box-sizing: border-box;
   max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px; border-radius: 9px;
-  background: color-mix(in srgb, var(--surface-3, #1b2434) 94%, var(--accent, #60a5fa) 6%);
-  border: 1px solid color-mix(in srgb, var(--bord-fort, rgba(255,255,255,.14)) 70%, rgba(var(--accent-rgb, 96,165,250), .35));
+  background: color-mix(in srgb, var(--surface-3) 94%, var(--accent) 6%);
+  border: 1px solid color-mix(in srgb, var(--bord-fort) 70%, rgba(var(--accent-rgb), .35));
   box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.04) inset;
-  color: var(--texte, #e9eefa); font: 12px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--texte); font: 12px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   text-align: left; white-space: normal; overflow-wrap: anywhere;
   pointer-events: none; opacity: 0; transform: translateY(-3px) scale(.98);
-  transform-origin: var(--pointe, 50%) top;
+  transform-origin: var(--pointe) top;
   transition: opacity .12s ease, transform .14s cubic-bezier(.2,.8,.2,1);
 }
-.trame-bulle.dessus { transform: translateY(3px) scale(.98); transform-origin: var(--pointe, 50%) bottom; }
+.trame-bulle.dessus { transform: translateY(3px) scale(.98); transform-origin: var(--pointe) bottom; }
 .trame-bulle.cote { transform: translateX(-3px) scale(.98); transform-origin: left center; }
 .trame-bulle.visible { opacity: 1; transform: none; }
 .trame-bulle::before {
-  content: ""; position: absolute; top: -5px; left: calc(var(--pointe, 50%) - 4.5px);
+  content: ""; position: absolute; top: -5px; left: calc(var(--pointe) - 4.5px);
   width: 8px; height: 8px; background: inherit; border-left: inherit; border-top: inherit;
   transform: rotate(45deg); border-top-left-radius: 2px;
 }
@@ -61,23 +61,23 @@
 .trame-bulle.carte::before { display: none; }
 .trame-bulle .b-ligne { display: flex; align-items: center; gap: 7px; }
 .trame-bulle .b-titre { font-weight: 600; min-width: 0; }
-.trame-bulle .b-version { color: var(--texte-3, #616e85); font-size: 11px; font-variant-numeric: tabular-nums; }
-.trame-bulle .b-detail { color: var(--texte-2, #97a4bb); font-size: 11.5px; margin-top: 3px; }
+.trame-bulle .b-version { color: var(--texte-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.trame-bulle .b-detail { color: var(--texte-2); font-size: 11.5px; margin-top: 3px; }
 .trame-bulle .b-motif {
-  margin-top: 4px; color: var(--texte-2, #97a4bb); font: 11px/1.4 "Cascadia Mono", Consolas, monospace;
+  margin-top: 4px; color: var(--texte-2); font: 11px/1.4 "Cascadia Mono", Consolas, monospace;
 }
-.trame-bulle .b-pied { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--bord, rgba(255,255,255,.07)); color: var(--texte-2, #97a4bb); font-size: 11.5px; }
+.trame-bulle .b-pied { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--bord); color: var(--texte-2); font-size: 11.5px; }
 .trame-bulle .b-pied .b-ligne + .b-ligne { margin-top: 3px; }
 .trame-bulle .b-geste {
   flex: none; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 600;
-  background: rgba(var(--accent-rgb, 96,165,250), .16);
-  color: color-mix(in srgb, var(--accent, #60a5fa) 60%, #ffffff);
+  background: rgba(var(--accent-rgb), .16);
+  color: color-mix(in srgb, var(--accent) 60%, #ffffff);
 }
 .trame-bulle .b-touches { display: inline-flex; gap: 3px; margin-left: auto; padding-left: 6px; }
 .trame-bulle kbd {
   font: inherit; font-size: 10.5px; font-variant-numeric: tabular-nums; min-width: 18px; padding: 0 5px;
-  text-align: center; border-radius: 4px; background: var(--surface, #101521);
-  border: 1px solid var(--bord-fort, rgba(255,255,255,.14)); border-bottom-width: 2px; color: var(--texte-2, #97a4bb);
+  text-align: center; border-radius: 4px; background: var(--surface);
+  border: 1px solid var(--bord-fort); border-bottom-width: 2px; color: var(--texte-2);
 }
 @media (prefers-reduced-motion: reduce) {
   .trame-bulle, .trame-bulle.dessus, .trame-bulle.cote { transition: opacity .1s; transform: none; }

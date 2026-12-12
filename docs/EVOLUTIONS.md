@@ -2467,6 +2467,35 @@ Banc `eprouver-filtre-rail.mjs` étendu : 24/24 (ordre réel par `dernier_focus`
 session, sous-titre, retour au rail, copie ouverte puis fermée d'un clic) ; `tester-ui` 143/143 ;
 `cargo test` 330.
 
+## 30. 2026-12-12 — Un gris lisible, et UNE palette pour toute l'interface (point 7)
+
+Le petit texte gris (`--texte-3`, site sous le titre, compteurs, Revue) était à 3,8:1 sur le
+fond, sous les 4,5:1 recommandés, et souvent en 9-10 px. Il passe à `#8390a6` (≥ 5:1 sur tous
+les fonds et surfaces de toutes les teintes, 4,5:1 sur la surface la plus claire, toujours en
+retrait de `--texte-2`) ; le texte lu passe de 10 à 10,5 px (site, Revue, capsules, astuces,
+sections), les étiquettes de 9 à 9,5 px. Initiales et touches inchangées.
+
+Remarque de Clément en cours de route : « une couleur collée en dur, y a pas un système de
+thème ? ». Il n'y en avait qu'un pour les fonds et l'accent (`teintes.js`) : la palette de base
+était recopiée dans le `:root` de chrome.css ET de 8 pages internes (et avait divergé : `--bord`
+à 0,07/0,08/0,09). Désormais :
+
+- **`ui/palette.css`** : la seule définition des couleurs de l'interface. chrome.css l'importe,
+  chaque page interne la lie ; une page ne garde dans son `:root` que ses écarts voulus (bords
+  un peu plus marqués des pages, fond du zappeur, surfaces du tunnel, `--ok` des téléchargements).
+- **`teintes.js`** : la teinte `defaut` porte aussi les trois gris de texte. `src/teinte.rs` les
+  passe aux scripts posés dans les sites (`T.texte`, `T.texte2`) : popup de mise à jour, carte
+  Nouveautés, aide, coup d'œil n'ont plus de `#e9eefa` en dur. Les infobulles n'ont plus de
+  valeurs de repli recopiées ; la vue Trame et une icône des Réglages lisent `var(--texte)`.
+- **Test** `teinte::tests::palette_css_et_teinte_defaut_concordent` : palette.css et la teinte
+  `defaut` ne peuvent plus diverger. Restent volontairement en dur : les couleurs des catégories
+  de téléchargements (du contenu, pas du thème) et les palettes de secours des scripts injectés
+  (seulement quand Rust ne les a pas remplacées, en banc).
+
+Vérifié : variables calculées des 9 pages (Playwright, toutes reçoivent la palette, écarts
+conservés) ; `cargo test` 332 ; `tester-ui` 143/143 ; bancs rail 24/24, journal 5/5,
+Nouveautés (popup et carte injectés) bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
