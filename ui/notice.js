@@ -42,6 +42,7 @@ window.NOTICE = {
       "chapeau": "Chaque onglet rejoint un fil : celui de la page d'où il vient, ou celui de son site. Un fil garde son nom et ses onglets d'un démarrage à l'autre.",
       "etapes": [
         { "titre": "Retrouver un onglet", "texte": "Tape quelques lettres dans « Filtrer les onglets », en haut du rail (Ctrl+Maj+F) : titre, site ou nom du fil. Le rail ne garde que les onglets trouvés, dans leurs fils. ↑ ↓ choisissent, Entrée ouvre, la croix ou Échap remettent tout." },
+        { "titre": "Les plus récents d'abord", "texte": "Le bouton horloge en haut du rail montre tous les onglets à plat, du plus récemment vu au plus ancien, avec leur fil en petit. Un second clic rend le rail habituel. Le filtre marche aussi dans cette vue." },
         { "titre": "Ranger par site", "texte": "Quand plusieurs fils ne contiennent qu'un même site (quatre fils « github.com »), un bouton apparaît en haut du rail : il montre ce qu'il va rassembler, tu décoches ce que tu veux garder à part, puis « Ranger ». « Défaire » reste proposé 30 secondes. Un nom de fil donné à la main est gardé." },
         { "titre": "Renommer un fil", "texte": "Double-clic sur le nom du fil, dans le rail." },
         { "titre": "Ranger les fils", "texte": "Fais glisser la tête d'un fil (son nom) au-dessus ou au-dessous d'un autre. Un trait montre où il tombera." },
@@ -53,6 +54,7 @@ window.NOTICE = {
         "Ctrl+Maj+T rouvre le dernier onglet fermé. Ctrl+1 à Ctrl+9 vont à l'onglet n° 1 à 9.",
         "Un lien du même site s'ouvre dans l'onglet. Un lien vers un autre site (la description d'une vidéo, par exemple) s'ouvre dans un nouvel onglet juste à côté : la page d'où tu viens reste là, et fermer le nouvel onglet t'y ramène. Les résultats d'un moteur de recherche restent dans l'onglet.",
         "Ctrl+clic ou clic du milieu sur un lien : nouvel onglet à côté, sans quitter ta page.",
+        "Une même adresse ouverte plusieurs fois porte un badge « ×2 » : un clic dessus garde cet onglet et ferme les copies (Ctrl+Maj+T rouvre la dernière).",
         "Un onglet ouvert seul (depuis la barre, ou un nouvel onglet mené sur un site) rejoint le fil de ce site s'il en existe un, au lieu d'ouvrir un fil de plus.",
         "Le filtre ne cherche que dans les onglets ouverts. En bas de la liste filtrée, « Chercher aussi… » passe la même recherche à la Couture : historique, favoris et pages lues."
       ],
@@ -61,7 +63,7 @@ window.NOTICE = {
         { "libelle": "Rouvrir le dernier fermé", "commande": "rouvrir" },
         { "libelle": "Nouvel onglet", "commande": "nouvel-onglet" }
       ],
-      "mots": ["onglet", "onglets", "fil", "fils", "groupe", "filtrer", "filtre", "retrouver", "chercher un onglet", "trouver un onglet", "même site", "regrouper", "ranger par site", "lien", "liens", "autre site", "nouvel onglet", "clic du milieu", "renommer", "ranger", "veille", "endormi", "dormir", "ancrer", "rouvrir", "fermé", "dupliquer", "réveiller"],
+      "mots": ["onglet", "onglets", "fil", "fils", "groupe", "filtrer", "filtre", "retrouver", "chercher un onglet", "trouver un onglet", "même site", "regrouper", "ranger par site", "récents", "dernier onglet", "doublon", "copie", "en double", "lien", "liens", "autre site", "nouvel onglet", "clic du milieu", "renommer", "ranger", "veille", "endormi", "dormir", "ancrer", "rouvrir", "fermé", "dupliquer", "réveiller"],
       "voir": ["rail-acces", "trame", "rendez-vous"]
     },
     {

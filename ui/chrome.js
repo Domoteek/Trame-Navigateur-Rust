@@ -574,6 +574,56 @@ function ligneAilleurs(q) {
   return b;
 }
 
+/* =================================================================== RÉCENTS
+   Point 3 du plan du 2026-12-12 : un bouton de la tête du rail montre TOUS les onglets à plat,
+   du plus récemment vu au plus ancien, le nom du fil en petit — pour « ce que je regardais il y
+   a cinq minutes ». Un second clic rend le rail habituel. Le filtre s'y applique aussi. Ce n'est
+   qu'une vue : rien n'est déplacé, et elle ne survit pas au redémarrage. */
+let vueRecents = false;
+const vuIlYA = (o) => (o.derniereVisite == null ? Infinity : o.derniereVisite);
+function ongletsRecents(s) {
+  return s.onglets.filter((o) => !o.rdv).sort((a, b) => vuIlYA(a) - vuIlYA(b) || b.id - a.id);
+}
+function basculerRecents() {
+  vueRecents = !vueRecents;
+  const b = document.getElementById("btn-recents");
+  if (b) b.classList.toggle("ouvert", vueRecents);
+  const fils = document.getElementById("fils");
+  if (fils) fils.scrollTop = 0;
+  if (etat) rendreRail(etat);
+}
+/** La vue Récents : une liste plate, rend le nombre de lignes trouvées par le filtre. */
+function rendreRecents(conteneur, s, mots) {
+  const liste = elem("div", "recents");
+  let trouves = 0;
+  for (const o of ongletsRecents(s)) {
+    const f = (s.fils || []).find((x) => x.id === o.fil) || {};
+    if (mots.length && !ongletCorrespond(o, f.nom, mots)) continue;
+    const ligne = ligneOnglet(o);
+    ligne.draggable = false; // ranger se fait dans le rail habituel, pas dans une vue triée
+    const dom = ligne.querySelector(".domaine") || ligne.querySelector(".texte").appendChild(elem("span", "domaine", ""));
+    const quand = o.actif ? "affiché" : ageCourt(vuIlYA(o));
+    dom.textContent = [quand, o.domaine || (o.interne ? "page interne" : ""), f.nom].filter(Boolean).join(" · ");
+    if (mots.length) {
+      trouves++;
+      ligne.classList.add("trouve");
+      surlignerTexte(ligne.querySelector(".titre"), mots);
+      surlignerTexte(dom, mots);
+    }
+    liste.appendChild(ligne);
+  }
+  conteneur.appendChild(liste);
+  return trouves;
+}
+/** « 3 min », « 2 h », « 4 j » : depuis le dernier affichage. */
+function ageCourt(secondes) {
+  if (!isFinite(secondes) || secondes >= REVUE_INFINI) return "jamais vu";
+  if (secondes < 60) return "à l'instant";
+  if (secondes < 3600) return `${Math.floor(secondes / 60)} min`;
+  if (secondes < 86400) return `${Math.floor(secondes / 3600)} h`;
+  return `${Math.floor(secondes / 86400)} j`;
+}
+
 /* =================================================================== RANGER PAR SITE
    Variante 2B de docs/maquettes/rail-filtre.html : un bouton dans la tête du rail, un aperçu à
    cocher, « Ranger », puis « Défaire » pendant 30 s. Seuls les groupes d'un seul site sont
@@ -652,6 +702,8 @@ function montrerDefaire(texte) {
   const zone = document.getElementById("ranger-defaire");
   if (!zone) return;
   document.getElementById("ranger-defaire-txt").textContent = texte;
+  document.getElementById("ranger-defaire-btn").hidden = false;
+  clearTimeout(minuterieToastRail);
   zone.hidden = false;
   clearTimeout(minuterieDefaire);
   minuterieDefaire = setTimeout(() => (zone.hidden = true), 30000);
@@ -660,6 +712,29 @@ function montrerDefaire(texte) {
     zone.hidden = true;
     ipc({ m: "rangerParSiteDefaire" });
   };
+}
+
+/** Ferme les autres onglets ouverts sur exactement la même adresse que `o`, qui reste. */
+function fermerCopies(o) {
+  if (!etat) return;
+  const autres = etat.onglets.filter((x) => x.url === o.url && x.id !== o.id);
+  for (const x of autres) ipc({ m: "fermer", id: x.id });
+  if (autres.length) toastRail(autres.length === 1 ? "1 copie fermée — Ctrl+Maj+T la rouvre." : `${autres.length} copies fermées — Ctrl+Maj+T rouvre la dernière.`);
+}
+/** Petit message en bas du rail (le toast de Trame vit dans la barre, pas ici). */
+let minuterieToastRail = null;
+function toastRail(texte) {
+  const zone = document.getElementById("ranger-defaire");
+  if (!zone) return;
+  document.getElementById("ranger-defaire-txt").textContent = texte;
+  const btn = document.getElementById("ranger-defaire-btn");
+  btn.hidden = true;
+  zone.hidden = false;
+  clearTimeout(minuterieToastRail);
+  minuterieToastRail = setTimeout(() => {
+    zone.hidden = true;
+    btn.hidden = false;
+  }, 5000);
 }
 
 function ligneOnglet(o) {
@@ -689,8 +764,14 @@ function ligneOnglet(o) {
   // propose — le principe du concept est de suggerer, jamais de reorganiser d'office.
   const copies = occurrences.get(o.url) || 1;
   if (copies > 1) {
-    const dbl = elem("span", "marque-mini double", `×${copies}`);
-    dbl.title = `La même adresse est ouverte ${copies} fois — rien n'est fermé`;
+    // Point 4 du plan du 2026-12-12 : le compte devient un bouton. Il garde CET onglet et ferme
+    // les autres ouverts sur exactement la même adresse — jamais d'office, toujours d'un clic.
+    const dbl = elem("button", "marque-mini double", `×${copies}`);
+    dbl.title = `Fermer les copies : la même adresse est ouverte ${copies} fois — garder celle-ci et fermer les ${copies - 1} autre(s)`;
+    dbl.onclick = (e) => {
+      e.stopPropagation();
+      fermerCopies(o);
+    };
     marques.appendChild(dbl);
   }
   const cote = etat && etat.carnet && etat.carnet.cote;
@@ -1128,7 +1209,13 @@ function rendreRail(s) {
 
   const conteneur = document.getElementById("fils");
   majBoutonRanger(s);
-  const signature = signatureDuRail(s) + "#filtre:" + filtreRail;
+  // Vue Récents : l'ordre compte (il change à chaque onglet affiché), et l'âge affiché à la minute.
+  // Rail replié (64 px) : pas de place pour une liste à plat, le rail habituel reste.
+  const recents = vueRecents && window.innerWidth >= 130;
+  const ordreRecents = recents
+    ? ongletsRecents(s).map((o) => o.id + ":" + ageCourt(vuIlYA(o))).join(",")
+    : "";
+  const signature = signatureDuRail(s) + "#filtre:" + filtreRail + "#recents:" + ordreRecents;
   // Pendant un rangement, on ne reconstruit rien : la carte saisie doit survivre au geste. Les
   // poussees de l'hote (une toutes les 400 ms) sont rattrapees au relachement, parce que
   // `signatureRail` n'a pas ete mis a jour.
@@ -1156,8 +1243,8 @@ function rendreRail(s) {
   for (const o of s.onglets) occurrences.set(o.url, (occurrences.get(o.url) || 0) + 1);
 
   const mots = motsDuFiltre();
-  let trouves = 0;
-  for (const f of s.fils) {
+  let trouves = recents ? rendreRecents(conteneur, s, mots) : 0;
+  for (const f of recents ? [] : s.fils) {
     const onglets = s.onglets.filter((o) => o.fil === f.id && !o.rdv);
     if (!onglets.length) continue;
     // Filtre : les onglets qui correspondent (tous, sans filtre).
@@ -3284,6 +3371,7 @@ function brancherRail() {
   document.getElementById("btn-nouvel").onclick = () => ipc({ m: "nouvelOnglet" });
   brancherFiltre();
   document.getElementById("btn-ranger-site").onclick = ouvrirRangerSite;
+  document.getElementById("btn-recents").onclick = basculerRecents;
   // Clic droit sur le logo : la liste des commandes (elle ne s'affiche plus sous la barre vide).
   const marque = document.querySelector(".rail-tete .marque");
   if (marque) {
