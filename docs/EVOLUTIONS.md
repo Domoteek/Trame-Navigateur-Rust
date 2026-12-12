@@ -2698,6 +2698,16 @@ aussi les icônes des accès rapides et des favoris. Banc `outils/eprouver-icone
 
 Banc icônes : YouTube 674 car., viainvest 1 170 car. (bonnes) ; banc teinte 9/9.
 
+## 42. 2026-12-12 (soir) — Plan n°2, point 2 : tous les essais d'une commande, avant chaque setup
+
+`outils/tout-eprouver.mjs [--exe] [--reseau]` : `tester-ui` + 11 bancs du vrai binaire (rail,
+épinglés, dépôt, teinte, plein écran, journal, accessibilité, rangement, ajustement, Nouveautés,
+infobulles) ; `--reseau` ajoute les icônes des accès (vrais sites). ~4 min 20. Un essai qui échoue
+est relancé une fois : `eprouver-bulles` (clic droit simulé du rail replié) et le plein écran
+(jeu en plein écran au premier plan) ont des ratés passagers — mesurés aussi sur 0.4.144 ; une
+vraie régression échoue deux fois. `faire-setup.mjs` le lance (étape « 1 bis ») AVANT de signer
+et s'arrête si un essai échoue (`--sans-bancs` pour passer outre, cas exceptionnel).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

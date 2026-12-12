@@ -40,6 +40,8 @@ const SIGNER_AZURE = "D:/LIFE/_tools/signature/signer.ps1";
 
 const args = process.argv.slice(2);
 const SANS_BUILD = args.includes("--sans-build");
+// `--sans-bancs` : ne pas lancer tous les essais avant de signer (cas exceptionnel, à dire).
+const SANS_BANCS = args.includes("--sans-bancs");
 const SANS_SIGNATURE = args.includes("--sans-signature");
 const AUTO_SIGNE = args.includes("--auto-signe");
 
@@ -256,6 +258,18 @@ function main() {
 
   construire();
   if (!fs.existsSync(EXE)) echouer("target/release/trame.exe absent");
+
+  // Tous les essais sur CE binaire, avant de le signer : une régression bloque la fabrication
+  // (plan n°2, 2026-12-12 — avant, chaque banc se lançait à la main, un oubli suffisait).
+  dire("1 bis. tous les essais (outils/tout-eprouver.mjs)");
+  if (SANS_BANCS) {
+    dire("   ignores (--sans-bancs)");
+  } else {
+    const essais = lancer(process.execPath, [path.join(ICI, "tout-eprouver.mjs"), "--exe", EXE], { timeout: 60 * 60_000 });
+    const bilan = essais.sortie.split("\n").filter((l) => /essais bons|ÉCHEC|instable/.test(l));
+    for (const l of bilan) dire(`   ${l.trim()}`);
+    if (essais.code !== 0) echouer(`des essais echouent, rien n'est signe :\n${essais.sortie.slice(-3000)}`);
+  }
 
   // L'executable est signe AVANT la compilation du setup : c'est celui-la qui sera installe.
   dire("2. signature de l'executable");
