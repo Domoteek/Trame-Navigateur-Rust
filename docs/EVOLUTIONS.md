@@ -2639,6 +2639,23 @@ passait dans un fil neuf — mais ce fil automatique d'un seul onglet s'affichai
 
 Banc 4/4 (2/4 sur la 0.4.140 installée : pas d'en-tête, hors de l'écran).
 
+## 38. 2026-12-12 — Plein écran : un vrai clic juste après une sortie est suivi
+
+Demande de Clément : « vérifie que le choix du mode plein écran fonctionne ». Banc
+`outils/eprouver-plein-ecran-modes.mjs` (geste `userGesture` par CDP) sur 0.4.141 : les trois
+modes marchent (fenêtre 1 440 px, écran 1 920 px, page avec rail et barre), le choix est
+enregistré, la sortie rend l'interface. Défaut reproduit : relancer le plein écran moins de
+1,5 s après en être sorti → vidéo en plein écran coincée dans la zone de page (la garde
+`plein_ecran_quitte` avalait le vrai clic).
+
+Correction trouvée non committée dans le dossier (auteur inconnu, 19 h 11), éprouvée puis
+committée avec l'accord de Clément : `plein_ecran_a_revoir` — un plein écran écarté par la garde
+est relu au moteur (`moteur_ext::est_plein_ecran`, `ContainsFullScreenElement`) quand elle
+expire ; si la page y est toujours, on y entre. Banc 13/13 (12/13 sur 0.4.141).
+
+Laissés de côté, non validés : Saute-pub 3.2.0 (« mode discret » sans ×16, même auteur) — à
+décider par Clément ; publié depuis un worktree pour ne pas l'embarquer.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -82,6 +82,7 @@ impl App {
             if let Some((quitte, quand)) = self.plein_ecran_quitte {
                 if quitte == onglet && maintenant_ms().saturating_sub(quand) < 1_500 {
                     info!("onglet {onglet} : plein ecran ignore (on vient d'en sortir)");
+                    self.plein_ecran_a_revoir = Some((onglet, quand + 1_500));
                     return;
                 }
             }

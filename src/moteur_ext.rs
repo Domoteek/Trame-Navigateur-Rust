@@ -506,6 +506,15 @@ pub fn reprendre(webview: &WebView) {
     }
 }
 
+/// La page est-elle en plein ecran, maintenant ? Relu au moteur (et non pris a l'evenement) :
+/// sert a verifier, apres coup, un plein ecran ecarte parce qu'il suivait de trop pres une sortie.
+pub fn est_plein_ecran(webview: &WebView) -> bool {
+    let mut valeur = BOOL(0);
+    unsafe { webview.webview().ContainsFullScreenElement(&mut valeur) }
+        .map(|_| valeur.as_bool())
+        .unwrap_or(false)
+}
+
 /// La page joue-t-elle du son ? Une page qui joue de la musique n'est jamais mise en pause.
 pub fn joue_du_son(webview: &WebView) -> bool {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;

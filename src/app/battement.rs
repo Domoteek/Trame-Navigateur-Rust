@@ -68,6 +68,18 @@ impl App {
             self.pousser_etat();
         }
 
+        // Plein écran écarté juste après une sortie : la garde passée, on relit l'état réel.
+        if let Some((id, quand)) = self.plein_ecran_a_revoir {
+            if now >= quand {
+                self.plein_ecran_a_revoir = None;
+                let encore = self.webviews.get(&id).map(crate::moteur_ext::est_plein_ecran).unwrap_or(false);
+                if encore && self.plein_ecran.is_none() {
+                    info!("onglet {id} : plein ecran confirme apres coup");
+                    self.sur_plein_ecran(id, true);
+                }
+            }
+        }
+
         self.ajuster_memoire(now);
         self.relire_icone_affichee(now);
         self.secours_chargement(now);

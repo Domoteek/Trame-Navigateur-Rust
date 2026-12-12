@@ -232,6 +232,10 @@ pub struct App {
     /// faisait rentrer dans le plein écran qu'on venait de quitter — la fenêtre sautait (constat de
     /// Clément, 2026-11-27).
     plein_ecran_quitte: Option<(TabId, u64)>,
+    /// Plein écran écarté par la garde ci-dessus, à relire au moteur à l'heure dite : si la page
+    /// y est toujours, c'était un vrai clic (re-entrée rapide) et on y entre. Sans cette relecture,
+    /// la vidéo restait en plein écran DANS la zone de contenu, et il fallait recliquer.
+    plein_ecran_a_revoir: Option<(TabId, u64)>,
     fenetre_basculee: bool,
     profil: Profil,
     proxy: EventLoopProxy<UserEvent>,
@@ -925,7 +929,8 @@ impl App {
         let mut app = App {
             window,
             plein_ecran: None,
-    plein_ecran_quitte: None,
+            plein_ecran_quitte: None,
+            plein_ecran_a_revoir: None,
             fenetre_basculee: false,
             profil,
             proxy,
