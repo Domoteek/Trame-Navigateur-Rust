@@ -38,7 +38,10 @@ async function capturer(cdp, nom) {
 }
 
 const T = 1_700_000_000_000;
-const onglet = (id, url, titre, fil) => ({ id, url, titre, fil, cree_le: T + id });
+const MAINTENANT = Date.now();
+// `dernier_focus` : l'onglet 4 vu il y a 10 min, le 1 il y a une heure, les autres jamais.
+const VUS = { 4: MAINTENANT - 10 * 60_000, 1: MAINTENANT - 3600_000 };
+const onglet = (id, url, titre, fil) => ({ id, url, titre, fil, cree_le: T + id, dernier_focus: VUS[id] || 0 });
 const fil = (id, nom, auto_nom) => ({ id, nom, auto_nom, cree_le: T + id });
 const SESSION = {
   onglets: [
@@ -243,6 +246,31 @@ async function principale() {
       return { groupes: ${NB_FILS}, dansGithub: f ? f.querySelectorAll(".onglet").length : 0 };
     })()`);
     verifier(github.groupes === 3 && github.dansGithub === 3, "GitHub ouvert par l'accès rapide rejoint le groupe github.com", JSON.stringify(github));
+
+    console.log("Récents");
+    await cdp.evaluer(`document.getElementById("btn-recents").click()`);
+    await cdp.attendre(`document.querySelectorAll("#fils .recents .onglet").length === 7`, "la vue Récents montre les 7 onglets");
+    await capturer(cdp, "rail-recents.png");
+    const ordre = await cdp.evaluer(`[...document.querySelectorAll("#fils .recents .onglet")].map((l) => Number(l.dataset.onglet))`);
+    const sousTitre = await cdp.evaluer(`document.querySelector('#fils .recents .onglet[data-onglet="4"] .domaine').textContent`);
+    // L'onglet affiché (celui que l'accès rapide vient d'ouvrir) passe devant tous les autres.
+    const affiche = await cdp.evaluer(`Number(document.querySelector("#fils .onglet.actif").dataset.onglet)`);
+    verifier(ordre[0] === affiche && ordre.indexOf(4) < ordre.indexOf(1) && ordre.indexOf(1) < ordre.indexOf(2), "du plus récemment vu au plus ancien (affiché d'abord, 10 min, 1 h, jamais)", `affiché ${affiche}, ordre ${JSON.stringify(ordre)}`);
+    verifier(/10 min · amazon\.fr · Achats Amazon/.test(sousTitre), "chaque ligne dit quand, le site et le fil", sousTitre);
+    verifier(await cdp.evaluer(`document.getElementById("btn-recents").classList.contains("ouvert") && !document.querySelector("#fils .fil")`), "le bouton est allumé, plus de groupes");
+    await cdp.evaluer(`document.getElementById("btn-recents").click()`);
+    await cdp.attendre(`${NB_FILS} === 3 && !document.querySelector("#fils .recents")`, "un second clic rend le rail habituel");
+    verifier(true, "un second clic rend le rail habituel");
+
+    console.log("Fermer les copies");
+    await cdp.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "nouvelOnglet", url: "https://github.com/alpha" }))`);
+    await cdp.attendre(`document.querySelectorAll("#fils .onglet").length === 8`, "une copie de « Repo alpha » est ouverte");
+    await cdp.attendre(`document.querySelectorAll("#fils .marque-mini.double").length === 2`, "les deux copies portent ×2");
+    await capturer(cdp, "rail-copies.png");
+    await cdp.evaluer(`document.querySelector('#fils .onglet[data-onglet="1"] .marque-mini.double').click()`);
+    await cdp.attendre(`document.querySelectorAll("#fils .onglet").length === 7 && !document.querySelector("#fils .marque-mini.double")`, "la copie est fermée");
+    const reste = await cdp.evaluer(`({ un: !!document.querySelector('#fils .onglet[data-onglet="1"]'), message: document.getElementById("ranger-defaire-txt").textContent })`);
+    verifier(reste.un && /1 copie fermée/.test(reste.message), "un clic sur ×2 garde cet onglet et ferme l'autre", JSON.stringify(reste));
 
     // Persistance : la session écrite garde le rangement.
     const fichier = path.join(profil, "session.json");

@@ -2454,6 +2454,19 @@ Intégration : le contrôle des messages a été réécrit entre-temps (`Droits:
 0.4.112) — `largeurPage` y rejoint les remontées des scripts de Trame, sans jeton : une page qui
 l'enverrait elle-même ne peut que se dézoomer entre 67 et 100 %.
 
+## 29. 2026-12-12 — « Récents » et « Fermer les copies » (plan d'amélioration, points 3 et 4)
+
+1. **Récents** (`ui/chrome.js`, « RÉCENTS ») : bouton horloge de la tête du rail, tous les
+   onglets à plat triés par `derniereVisite` (l'affiché en tête), chaque ligne dit « 10 min ·
+   site · fil ». Second clic = rail habituel ; le filtre s'y applique ; pas de glisser-ranger
+   dans cette vue ; ignorée en rail replié. Simple vue, rien n'est déplacé ni enregistré.
+2. **Fermer les copies** : le badge « ×N » devient un bouton — il garde cet onglet et ferme les
+   autres de même adresse exacte ; message en bas du rail (Ctrl+Maj+T rouvre la dernière).
+
+Banc `eprouver-filtre-rail.mjs` étendu : 24/24 (ordre réel par `dernier_focus` écrit dans la
+session, sous-titre, retour au rail, copie ouverte puis fermée d'un clic) ; `tester-ui` 143/143 ;
+`cargo test` 330.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
