@@ -88,8 +88,8 @@ impl App {
         }
     }
 
-    /// Teinte dynamique : lit l'icône de l'onglet affiché, une fois la page chargée, toutes les
-    /// 1,5 s et quatre fois au plus ; la couleur n'est retenue que quand DEUX lectures de suite
+    /// Teinte dynamique : lit l'icône de l'onglet affiché à chaque battement (une seconde), six
+    /// fois au plus ; la couleur n'est retenue que quand DEUX lectures de suite
     /// rendent la même image (`UserEvent::IconeImage`). Lue à l'instant où la page annonce son
     /// icône, l'image rendue par WebView2 était la même pour tous les sites (590 octets :
     /// Anime-Sama, YouTube, viainvest — banc du 2026-12-12), la vraie n'arrivant qu'à la lecture
@@ -99,7 +99,9 @@ impl App {
             return;
         }
         let Some(o) = self.actif.and_then(|id| self.trouver(id)) else { return };
-        if o.interne() || o.chargement || o.couleur_icone_valable().is_some() {
+        // Pas besoin d'attendre la fin du chargement : l'image générique ne vient qu'à l'instant
+        // de l'annonce de l'icône, et deux lectures concordantes l'écartent de toute façon.
+        if o.interne() || o.couleur_icone_valable().is_some() || self.couleur_meme_icone(o).is_some() {
             return;
         }
         let Some(favicon) = o.favicon.clone() else { return };
@@ -107,12 +109,12 @@ impl App {
         let (lectures, derniere, image) = match &self.relecture_icone {
             Some((oid, f, n, t, i)) if *oid == id && *f == favicon => (*n, *t, i.clone()),
             _ => {
-                // Premier regard sur cette page : on laisse 1,5 s à l'icône pour arriver.
+                // Premier regard sur cette page : on laisse un battement à l'icône pour arriver.
                 self.relecture_icone = Some((id, favicon, 0, now, None));
                 return;
             }
         };
-        if lectures >= 4 || now.saturating_sub(derniere) < 1_500 {
+        if lectures >= 6 || now.saturating_sub(derniere) < 700 {
             return;
         }
         let Some(w) = self.webviews.get(&id) else { return };

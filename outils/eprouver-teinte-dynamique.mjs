@@ -29,6 +29,10 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // on les affiche un à un et on relève la couleur retenue pour chacun, sans verdict.
 const k = args.indexOf("--sites");
 const SITES = k >= 0 ? args[k + 1].split(",") : null;
+// `--pause <ms>` : temps passé sur chaque site en mode `--sites` (9 s par défaut ; Clément passe
+// d'un onglet à l'autre en 2 à 3 s).
+const kp = args.indexOf("--pause");
+const PAUSE_SITE = kp >= 0 ? Number(args[kp + 1]) : 9000;
 
 // ------------------------------------------------------------------ une icône PNG unie, 32 px
 const TABLE_CRC = Array.from({ length: 256 }, (_, n) => {
@@ -156,7 +160,7 @@ async function principale() {
     JSON.stringify({
       // L'onglet gris porte un faux rouge enregistré par la 0.4.137 (sans l'adresse de l'icône) :
       // il doit être ignoré.
-      onglets: (SITES || ["rouge", "orange", "gris"].map((n) => `${base}/${n}`)).map((url, k) => ({ id: k + 1, url, titre: url, fil: 1, cree_le: T + k, ...(!SITES && k === 2 ? { couleur_icone: "#fe4749" } : {}) })),
+      onglets: (SITES || ["rouge", "orange", "gris", "orange?bis"].map((n) => `${base}/${n}`)).map((url, k) => ({ id: k + 1, url, titre: url, fil: 1, cree_le: T + k, ...(!SITES && k === 2 ? { couleur_icone: "#fe4749" } : {}) })),
       fils: [{ id: 1, nom: "Couleurs", auto_nom: false, cree_le: T }],
       actif: 1,
       prochain_onglet: 4,
@@ -188,7 +192,7 @@ async function principale() {
     if (SITES) {
       for (let n = 1; n <= SITES.length; n++) {
         await activer(n);
-        await pause(9000);
+        await pause(PAUSE_SITE);
         const v = await lire();
         const s = JSON.parse(fs.readFileSync(path.join(profil, "session.json"), "utf8"));
         console.log(`  ${n} ${SITES[n - 1].padEnd(42)} accent ${v.accent || "(origine)"}  ·  icône retenue ${JSON.stringify(Object.fromEntries(s.onglets.filter((o) => o.couleur_icone).map((o) => [o.id, o.couleur_icone])))}`);
@@ -218,6 +222,13 @@ async function principale() {
     await activer(3);
     v = await attendre((x) => x.accent === "" && x.fond === "", "gris");
     verifier(v.accent === "" && v.fond === "", "icône grise, rien d'annoncé, faux rouge enregistré ignoré : l'aspect d'origine", JSON.stringify(v));
+
+    // Un second onglet avec la même icône (orange) : la couleur déjà confirmée sert tout de suite,
+    // avant même la première lecture de sa propre icône (une seconde).
+    await activer(4);
+    v = await attendre((x) => x.accent === "#ff9900", "doublon orange", 6000);
+    const journalDoublon = fs.readFileSync(path.join(profil, "trame.log"), "utf8");
+    verifier(v.accent === "#ff9900" && !/icone de l'onglet 4 /.test(journalDoublon), "un onglet de même icône prend la couleur déjà confirmée, sans relire", JSON.stringify(v));
 
     await activer(1);
     v = await attendre((x) => x.accent === "#e11d48", "retour au rouge");

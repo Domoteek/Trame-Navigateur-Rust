@@ -588,6 +588,19 @@ impl App {
             .clone()
             .filter(|c| crate::teinte::lisible(c).is_some())
             .or_else(|| o.couleur_icone_valable())
+            .or_else(|| self.couleur_meme_icone(o))
+    }
+
+    /// La couleur déjà confirmée pour la même icône dans un autre onglet : six onglets YouTube
+    /// n'ont pas à attendre chacun leurs deux lectures (Clément, 2026-12-12 : « le mode
+    /// dynamique ne marche plus du tout » — il passait d'un onglet à l'autre en moins de 3 s).
+    pub(super) fn couleur_meme_icone(&self, o: &Onglet) -> Option<String> {
+        let favicon = o.favicon.as_ref()?;
+        self.session
+            .onglets
+            .iter()
+            .filter(|x| x.id != o.id && x.favicon.as_ref() == Some(favicon))
+            .find_map(|x| x.couleur_icone_valable())
     }
 
     /// Le fond d'une webview avant qu'elle ne peigne : celui de la teinte, pas un bleu fixe.

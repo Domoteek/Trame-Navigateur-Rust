@@ -2610,6 +2610,22 @@ Vrais sites, deux lectures concordantes chacun : Anime-Sama et GitHub sans coule
 `#ff0536`, viainvest `#1b116c` (accent éclairci `#5f5898`), AliExpress `#ea4207`. Banc local
 8/8, `cargo test` 334, `tester-ui` 143/143, bancs rail, épinglés, journal bons.
 
+## 36. 2026-12-12 — Teinte dynamique : plus vite, et partagée entre onglets de même icône
+
+Retour de Clément sur 0.4.139 : « le mode dynamique ne marche plus du tout ». Son journal : une
+seule couleur lue (LinkedIn, juste) — il passait d'un onglet à l'autre en 2 à 3 s, alors que la
+lecture attendait la fin du chargement puis 1,5 s, puis 1,5 s encore (3 à 10 s).
+
+- Plus d'attente de la fin du chargement : lecture à chaque battement (1 s), six au plus ;
+  l'image générique ne vient qu'à l'annonce de l'icône, et la règle des deux lectures
+  concordantes l'écarte. Couleur en ~2 s après l'annonce de l'icône.
+- `App::couleur_meme_icone` : la couleur confirmée pour une icône sert à tous les onglets de la
+  même icône (6 onglets YouTube, 4 Anime-Sama chez Clément), sans relire.
+
+Vrais sites à 5 s chacun : YouTube, viainvest, AliExpress confirmés en deux lectures à 1 s
+d'écart. Banc local 9/9 (doublon de même icône teinté sans lecture) ; `cargo test` 334 ;
+`tester-ui` 143/143 ; bancs rail, épinglés, journal bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
