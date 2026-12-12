@@ -213,6 +213,9 @@ impl App {
                 "astuces": self.reglages.astuces,
                 "sansEchec": self.etat_sans_echec(),
                 "reparation": self.compte_rendu_reparation.clone(),
+                // Caches du moteur au démarrage (Dépannage) : taille et ce qui a été libéré, en Mo.
+                "cacheMoteurMo": (self.bilan_nettoyage.avant - self.bilan_nettoyage.libere) / 1_048_576,
+                "cacheLibereMo": self.bilan_nettoyage.libere / 1_048_576,
                 "accelerationMaterielle": self.reglages.acceleration_materielle,
                 "accelerationEnCours": self.acceleration_moteur.unwrap_or(self.reglages.acceleration_materielle),
                 "rangement": self.etat_rangement(),

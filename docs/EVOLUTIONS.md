@@ -2708,6 +2708,16 @@ est relancé une fois : `eprouver-bulles` (clic droit simulé du rail replié) e
 vraie régression échoue deux fois. `faire-setup.mjs` le lance (étape « 1 bis ») AVANT de signer
 et s'arrête si un essai échoue (`--sans-bancs` pour passer outre, cas exceptionnel).
 
+## 43. 2026-12-12 (soir) — Plan n°2, point 4 : nettoyage doux des caches du moteur
+
+Le profil du moteur pesait 1,2 Go chez Clément (Cache 190 Mo, Code Cache 568 Mo). `src/nettoyage.rs` :
+au démarrage, moteur pas encore lancé, si `Cache` + `Code Cache` de tous les profils du moteur
+(`Default`, `WV2Profile_*`) dépassent 1 Go, ils sont effacés. Service Workers, cookies, stockage
+des sites : intouchés (hors ligne de Gmail/YouTube). Réglages › Dépannage affiche la taille et ce
+qui a été libéré. Éprouvé : faux Code Cache de 1 126 Mo effacé, Service Worker gardé, ligne
+« nettoyage doux » au journal. Le champ s'appelle `bilan_nettoyage` (`nettoyage` = drapeaux des
+adresses).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -473,6 +473,7 @@
                 <button id="btn-reparer">Réparer</button>
               </div>
               <pre class="resume" id="compte-rendu-reparation" hidden></pre>
+              <p class="note" id="cache-moteur"></p>
               <div class="ligne">
                 <div class="libelle">
                   <b>Mode sans échec</b>
@@ -1860,6 +1861,11 @@
               (se.suspecte ? `Piste : « ${se.suspecte.nom} », réactivée juste avant que Trame ne plante. ` : "") +
               "Désactive celle qui pose problème (ou toutes), puis redémarre normalement. Rien n'est désinstallé, leurs données sont gardées.";
           }
+          // Caches du moteur, mesurés au démarrage (nettoyage doux au-delà de 1 Go).
+          const mo = (n) => (n >= 1024 ? `${(n / 1024).toFixed(1).replace(".", ",")} Go` : `${n} Mo`);
+          $("cache-moteur").textContent =
+            `Caches du moteur au démarrage : ${mo(r.cacheMoteurMo || 0)}. Au-delà de 1 Go, Trame les vide tout seul au démarrage (pages un peu plus lentes la première fois ; connexions et données des sites gardées).` +
+            (r.cacheLibereMo ? ` Ce démarrage-ci en a libéré ${mo(r.cacheLibereMo)}.` : "");
           const cr = $("compte-rendu-reparation");
           cr.hidden = !r.reparation;
           cr.textContent = r.reparation || "";

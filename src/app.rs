@@ -442,6 +442,8 @@ pub struct App {
     /// lectures de suite rendent la même image : la première est générique (voir
     /// `relire_icone_affichee`). Voir `capturer_icone_si_utile`, `relire_icones_carnet`.
     icone_carnet: std::cell::RefCell<std::collections::HashMap<TabId, (String, u8, u64)>>,
+    /// Caches du moteur au démarrage (`nettoyage.rs`) : taille avant, et ce qui a été libéré.
+    bilan_nettoyage: crate::nettoyage::Bilan,
     /// Chaque image d'icône reçue → l'adresse de l'icône pour laquelle on l'a vue d'abord. Une
     /// même image rendue pour deux icônes différentes est l'image GÉNÉRIQUE de WebView2 (la même
     /// pour tous les sites) : jamais gardée (`UserEvent::IconeImage`).
@@ -1052,6 +1054,7 @@ impl App {
             icone_pour_couleur: std::cell::RefCell::new(std::collections::HashSet::new()),
             relecture_icone: None,
             icone_carnet: std::cell::RefCell::new(std::collections::HashMap::new()),
+            bilan_nettoyage: crate::nettoyage::Bilan { avant: 0, libere: 0 },
             images_icones: std::cell::RefCell::new(std::collections::HashMap::new()),
             apercu_url: String::new(),
             dernier_lien_a_cote: 0,
@@ -1126,6 +1129,16 @@ impl App {
         }
         app.charger_donnees();
         app.jalon("donnees du profil lues");
+        // Nettoyage doux, AVANT que le moteur ne se lance (il tiendrait ces fichiers).
+        app.bilan_nettoyage = crate::nettoyage::nettoyer_si_besoin(&app.profil.dossier_webview2(), crate::nettoyage::SEUIL_OCTETS);
+        if app.bilan_nettoyage.libere > 0 {
+            info!(
+                "nettoyage doux : {} Mo de caches du moteur liberes (ils en faisaient {} Mo)",
+                app.bilan_nettoyage.libere / 1_048_576,
+                app.bilan_nettoyage.avant / 1_048_576
+            );
+            app.jalon("caches du moteur vides");
+        }
         app.creer_surfaces();
         app.jalon("surfaces creees (rail, barre)");
         // Les onglets ne sont ouverts qu'une fois le moteur d'extensions interroge (voir

@@ -26,6 +26,7 @@ mod jeton;
 mod log;
 mod maj;
 mod mandataire;
+mod nettoyage;
 mod model;
 mod nouveautes;
 mod ombre;
