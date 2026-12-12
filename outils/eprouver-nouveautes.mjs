@@ -85,6 +85,14 @@ async function portLibre() {
 async function barre() {
   const b = await connecter((await attendreCible(PORT_CDP, "surface=barre")).webSocketDebuggerUrl);
   await b.envoyer("Runtime.enable");
+  // La cible existe avant son document : attendre que la Couture soit là, et que l'hôte ait
+  // poussé un premier état (sinon la saisie part avant que Trame sache quel onglet est affiché).
+  for (let i = 0; i < 60; i++) {
+    const pret = await b.evaluer(`!!document.getElementById("couture") && !!(window.trame && document.body)`).catch(() => false);
+    if (pret) break;
+    await pause(250);
+  }
+  await pause(800);
   return b;
 }
 async function aller(b, url) {
@@ -94,6 +102,17 @@ async function aller(b, url) {
     c.value = ${JSON.stringify(url)};
     c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", altKey: false, bubbles: true, cancelable: true }));
   })()`);
+}
+/** Navigue puis attend la page ; jusqu'à trois essais. Juste après le lancement, l'onglet
+ *  affiché n'est pas toujours prêt et la première saisie de la Couture se perdait (une fois sur
+ *  deux le 2026-12-12 : `site` restait null en partie B). */
+async function allerEtAttendre(b, url, fragment) {
+  for (let essai = 0; essai < 3; essai++) {
+    await aller(b, url);
+    const p = await page(fragment, 10000);
+    if (p) return p;
+  }
+  return null;
 }
 async function page(fragment, delai = 15000) {
   const fin = Date.now() + delai;
@@ -149,8 +168,7 @@ try {
 
   enfant = lancer(profilA);
   let b = await barre();
-  await aller(b, SITE);
-  let site = await page("/site");
+  let site = await allerEtAttendre(b, SITE, "/site");
   // La carte se pose 5 s après le démarrage, une fois les notes lues.
   let carte = null;
   for (let i = 0; i < 30 && !carte; i++) {
@@ -190,8 +208,7 @@ try {
   console.log(`\nB. proposition de mise à jour vers ${v(2)} (sonde, rien n'est téléchargé)`);
   enfant = lancer(join(travail, "profil-b"), { TRAME_SONDE_MAJ: v(2) });
   b = await barre();
-  await aller(b, SITE);
-  site = await page("/site");
+  site = await allerEtAttendre(b, SITE, "/site");
   let popup = null;
   for (let i = 0; i < 40 && !popup; i++) {
     popup = await site.evaluer(`(() => { const c = document.getElementById("trame-popup-maj"); return c ? { texte: c.textContent, lignes: [...c.querySelectorAll("li")].map((x) => x.textContent) } : null; })()`);
