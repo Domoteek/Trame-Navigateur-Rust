@@ -2718,6 +2718,16 @@ qui a été libéré. Éprouvé : faux Code Cache de 1 126 Mo effacé, Service W
 « nettoyage doux » au journal. Le champ s'appelle `bilan_nettoyage` (`nettoyage` = drapeaux des
 adresses).
 
+## 44. 2026-12-12 (soir) — Plan n°2, point 7 : rappel hebdomadaire de la revue
+
+La revue (onglets pas ouverts depuis 3 jours) n'existait que si on pensait à cliquer. Désormais, une
+fois par semaine au plus, un petit message en bas du rail : « N onglets pas ouverts depuis une
+semaine. » avec un bouton **Revue** qui ouvre le volet. Rien ne se ferme ; 20 s puis il part.
+Jamais dans la première minute, jamais rail replié (il attend qu'on le déplie), pas si la revue est
+déjà ouverte. Date retenue dans `localStorage` (`trame.revue.rappel`) ; un passage chaque minute,
+car le rail ne se redessine que si l'état change. Banc : `outils/eprouver-rappel-revue.mjs` (6/6),
+ajouté à `tout-eprouver`.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

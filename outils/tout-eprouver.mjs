@@ -40,6 +40,7 @@ const ESSAIS = [
   ["eprouver-ajuster.mjs", true, false],
   ["eprouver-nouveautes.mjs", true, false],
   ["eprouver-bulles.mjs", true, false],
+  ["eprouver-rappel-revue.mjs", true, false],
   ["eprouver-icones-acces.mjs", true, true],
 ];
 

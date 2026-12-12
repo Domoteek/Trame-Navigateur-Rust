@@ -744,6 +744,7 @@ function montrerDefaire(texte) {
   if (!zone) return;
   document.getElementById("ranger-defaire-txt").textContent = texte;
   document.getElementById("ranger-defaire-btn").hidden = false;
+  document.getElementById("ranger-defaire-btn").textContent = "Défaire";
   clearTimeout(minuterieToastRail);
   zone.hidden = false;
   clearTimeout(minuterieDefaire);
@@ -1654,6 +1655,57 @@ function majCompteRevue(s) {
         ? "Revue : aucun onglet laissé de côté depuis 3 jours"
         : `Revue : ${n} onglet(s) que tu n'as pas ouverts depuis 3 jours — à garder ou à fermer, d'un clic`;
   }
+  rappelHebdoRevue(s);
+}
+
+/* Rappel de la revue, une fois par semaine au plus (plan n°2, point 7) : un petit message en bas
+   du rail, « N onglets pas ouverts depuis une semaine », avec un bouton qui ouvre la revue. Il ne
+   ferme rien et ne revient pas avant sept jours, qu'on clique ou non. Jamais dans la première
+   minute (le démarrage a déjà assez à dire), jamais rail replié (le message n'y est pas visible :
+   le rappel attend alors qu'on le déplie). */
+const CLE_RAPPEL_REVUE = "trame.revue.rappel";
+const RAPPEL_REVUE_MS = 7 * 86400 * 1000;
+const RAPPEL_REVUE_AGE = 7 * 86400; // secondes : pas ouvert depuis une semaine
+const OUVERTURE_RAIL = Date.now();
+// Le rail ne se redessine que quand l'état change : sans ce passage, une session calme ne verrait
+// jamais le rappel.
+setInterval(() => etat && rappelHebdoRevue(etat), 61000);
+function rappelHebdoRevue(s) {
+  const maintenant = Date.now();
+  if (maintenant - OUVERTURE_RAIL < 60000) return;
+  const dernier = lireNombre(CLE_RAPPEL_REVUE);
+  if (dernier && maintenant - dernier < RAPPEL_REVUE_MS) return;
+  const zone = document.getElementById("ranger-defaire");
+  if (!zone || !zone.hidden) return; // un autre message est affiché : on repassera
+  const n = ongletsDeLaRevue(s).filter((o) => (o.derniereVisite == null ? REVUE_INFINI : o.derniereVisite) >= RAPPEL_REVUE_AGE).length;
+  if (n === 0) return;
+  const volet = document.getElementById("volet");
+  if (volet && !volet.hidden && voletMode === "revue") return;
+  document.getElementById("ranger-defaire-txt").textContent =
+    n === 1 ? "1 onglet pas ouvert depuis une semaine." : `${n} onglets pas ouverts depuis une semaine.`;
+  const btn = document.getElementById("ranger-defaire-btn");
+  btn.textContent = "Revue";
+  btn.hidden = false;
+  zone.hidden = false;
+  if (!zone.offsetParent) {
+    // Rail replié : rien n'est visible, on ne compte pas ce rappel.
+    zone.hidden = true;
+    btn.textContent = "Défaire";
+    return;
+  }
+  ecrireNombre(CLE_RAPPEL_REVUE, maintenant);
+  clearTimeout(minuterieDefaire);
+  clearTimeout(minuterieToastRail);
+  const fermer = () => {
+    clearTimeout(minuterieDefaire);
+    zone.hidden = true;
+    btn.textContent = "Défaire";
+  };
+  minuterieDefaire = setTimeout(fermer, 20000);
+  btn.onclick = () => {
+    fermer();
+    basculerVolet("revue");
+  };
 }
 
 function rendreRevue(corps, s) {
