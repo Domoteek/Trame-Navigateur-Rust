@@ -1,10 +1,13 @@
 /* Saute-pub YouTube — extension Trame.
    YouTube signale une publicite en cours par la classe `ad-showing` sur le lecteur
    (`.html5-video-player`). Tant qu'elle est la :
-     - le son est coupe et la lecture passe au plus vite (x16) ;
-     - la video de pub est menee a sa fin (sa duree est connue) ;
+     - le son est coupe ;
      - le bouton « Passer » est clique des qu'il apparait.
-   Quand la pub se termine, le son et la vitesse d'avant sont rendus tels quels.
+   Mode discret depuis la 3.2.0 : plus d'acceleration (x16) ni de saut a la fin de la pub.
+   YouTube reperait ces pubs « lues » en une fraction de seconde, marquait le compte et
+   affichait « les bloqueurs de publicites ne sont pas autorises », meme extension coupee.
+   La pub joue donc a vitesse normale, sans son, jusqu'au bouton « Passer ».
+   Quand la pub se termine, le son d'avant est rendu tel quel.
    YouTube change de page sans recharger : on surveille le document entier, pas seulement le
    lecteur du premier chargement. Le nombre de pubs sautees est garde dans le stockage de
    l'extension. */
@@ -21,7 +24,7 @@
     "button[id^='skip-button']",
   ].join(",");
 
-  let avant = null; // { muted, vitesse } du lecteur avant la pub
+  let avant = null; // { muted } du lecteur avant la pub
   let pubEnCours = false;
 
   const lecteur = () => document.querySelector(".html5-video-player");
@@ -57,17 +60,11 @@
     if (pub && video) {
       if (!pubEnCours) {
         pubEnCours = true;
-        avant = { muted: video.muted, vitesse: video.playbackRate || 1 };
+        avant = { muted: video.muted };
         compter();
-        signaler();
+        signaler("Publicité en sourdine");
       }
       video.muted = true;
-      if (video.playbackRate !== 16) {
-        try { video.playbackRate = 16; } catch (e) {}
-      }
-      if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.25) {
-        try { video.currentTime = video.duration - 0.1; } catch (e) {}
-      }
       const passer = p.querySelector(BOUTONS_PASSER) || document.querySelector(BOUTONS_PASSER);
       if (passer) passer.click();
       return;
@@ -77,7 +74,10 @@
       pubEnCours = false;
       if (video && avant) {
         video.muted = avant.muted;
-        try { video.playbackRate = avant.vitesse === 16 ? 1 : avant.vitesse; } catch (e) {}
+        // Lecteur laisse a x16 par une version d'avant la 3.2.0 : on le remet a vitesse normale.
+        if (video.playbackRate === 16) {
+          try { video.playbackRate = 1; } catch (e) {}
+        }
       }
       avant = null;
     }

@@ -4464,6 +4464,31 @@ async function suite() {
     await p.close();
   });
 
+  // 3.2.0 (2026-12-12) : mode discret — la pub joue à vitesse normale, muette, jusqu'à « Passer ».
+  await cas("saute-pub 3.2 : pub muette à vitesse normale, « Passer » cliqué, son et vitesse rendus", async () => {
+    const p = await ouvrirVoile(`<!doctype html><meta charset="utf-8"><body>
+      <div class="html5-video-player"><video></video><button class="ytp-skip-ad-button" hidden onclick="window.passe=(window.passe||0)+1">Passer</button></div></body>`);
+    await p.evaluate(() => {
+      const v = document.querySelector("video");
+      v.muted = false;
+      v.playbackRate = 16; // laissé ainsi par une version d'avant la 3.2.0
+    });
+    await p.evaluate(() => document.querySelector(".html5-video-player").classList.add("ad-showing"));
+    await p.waitForTimeout(600);
+    const pendant = await p.evaluate(() => ({ muet: document.querySelector("video").muted, vitesse: document.querySelector("video").playbackRate }));
+    egal(pendant.muet, true, "la pub est en sourdine");
+    await p.evaluate(() => { document.querySelector(".ytp-skip-ad-button").hidden = false; document.querySelector("video").playbackRate = 1; });
+    await p.waitForTimeout(1300);
+    egal(await p.evaluate(() => document.querySelector("video").playbackRate), 1, "jamais remis à ×16 pendant la pub");
+    verifier((await p.evaluate(() => window.passe || 0)) >= 1, "« Passer » est cliqué dès qu'il apparaît");
+    await p.evaluate(() => { const v = document.querySelector("video"); v.playbackRate = 16; document.querySelector(".html5-video-player").classList.remove("ad-showing"); });
+    await p.waitForTimeout(600);
+    const apres = await p.evaluate(() => ({ muet: document.querySelector("video").muted, vitesse: document.querySelector("video").playbackRate }));
+    egal(apres.muet, false, "le son d'avant revient");
+    egal(apres.vitesse, 1, "un lecteur resté à ×16 repasse à vitesse normale");
+    await p.close();
+  });
+
   await cas("saute-pub : un voile qui précède de peu sa fenêtre n'est pas touché", async () => {
     const p = await ouvrirVoile(PAGE_VOILE(""));
     await p.waitForTimeout(500);

@@ -2656,6 +2656,17 @@ expire ; si la page y est toujours, on y entre. Banc 13/13 (12/13 sur 0.4.141).
 Laissés de côté, non validés : Saute-pub 3.2.0 (« mode discret » sans ×16, même auteur) — à
 décider par Clément ; publié depuis un worktree pour ne pas l'embarquer.
 
+## 39. 2026-12-12 — Saute-pub 3.2.0 « mode discret » intégré (choix de Clément)
+
+Changement trouvé non committé (même auteur inconnu que la correction du plein écran), laissé
+hors de la 0.4.142 puis intégré à la demande de Clément : plus d'accélération ×16 ni de saut à
+la fin de la pub — YouTube repérait ces pubs « lues » en une fraction de seconde et affichait
+« les bloqueurs de publicités ne sont pas autorisés », même extension coupée. La pub joue à
+vitesse normale, en sourdine, jusqu'au bouton « Passer » ; un lecteur laissé à ×16 par une
+version d'avant repasse à vitesse normale. Notice corrigée. Test `tester-ui` « saute-pub 3.2 »
+(144/144 ; échoue sur 3.1.0 : « remis à ×16 »). L'extension livrée plus récente remplace celle
+du profil au démarrage (3.1.0 gardée dans `extensions-anciennes`).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
