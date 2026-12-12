@@ -1125,13 +1125,25 @@ impl App {
             }
         }
         app.charger_donnees();
+        app.jalon("donnees du profil lues");
         app.creer_surfaces();
+        app.jalon("surfaces creees (rail, barre)");
         // Les onglets ne sont ouverts qu'une fois le moteur d'extensions interroge (voir
         // `UserEvent::MoteurListe`) : les extensions qui lui manquent sont ajoutees AVANT la
         // premiere page, et celles qu'il a deja ne sont pas reinstallees. Filet : 3 s au plus.
         app.moteur_interroge = true;
         app.interroger_moteur();
         app
+    }
+
+    /// Jalon du démarrage dans le journal : « démarrage +N ms : … » depuis la création de
+    /// l'application (plan n°2, point 3 : savoir où passent les 1,2 à 1,4 s avant le premier
+    /// onglet). Seulement pendant les 30 premières secondes.
+    pub(super) fn jalon(&self, etape: &str) {
+        let ecoule = maintenant_ms().saturating_sub(self.demarrage_ms);
+        if ecoule < 30_000 {
+            info!("demarrage +{ecoule} ms : {etape}");
+        }
     }
 
     // ---------------------------------------------------------------- chemins

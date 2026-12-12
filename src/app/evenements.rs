@@ -383,6 +383,7 @@ impl App {
                     .collect::<Vec<_>>()
                     .join(", ");
                 info!("moteur d'extensions : {} chargee(s) — {resume}", chargees.len());
+                self.jalon("le moteur a repondu (extensions)");
                 if !self.extensions_alignees {
                     self.extensions_alignees = true;
                     self.aligner_extensions_au_demarrage(&chargees);
@@ -550,6 +551,9 @@ impl App {
                 "onglet {id} : premier chargement termine en {} ms",
                 maintenant_ms().saturating_sub(debut)
             );
+            if self.actif == Some(id) {
+                self.jalon("onglet affiche charge");
+            }
         }
         if self.recharger_apres_chargement.remove(&id) {
             info!("onglet {id} recharge (differe a la fin de son chargement)");

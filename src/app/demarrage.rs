@@ -871,6 +871,7 @@ impl App {
 
     pub(super) fn restaurer_maintenant(&mut self) {
         self.restaure = true;
+        self.jalon("restauration des onglets");
         self.restaurer();
         self.pousser_etat();
     }

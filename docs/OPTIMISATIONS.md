@@ -11,6 +11,26 @@ machine à 16 cœurs, et distinguent deux choses :
 
 La distinction est le point central : sans elle, on optimise du bruit de moteur.
 
+## 0 ter. 2026-12-12 — où passe le démarrage (plan n°2, point 3)
+
+Jalons au journal (`App::jalon`, « demarrage +N ms : … », 30 premières secondes). Trame cachée,
+6 onglets locaux, trois mesures ; puis une copie des données de Clément (47 onglets, historique
+411 Ko, mémoire de lecture 5,4 Mo) :
+
+| Étape (depuis la création de l'application) | Durée |
+|---|---|
+| données du profil lues | 105-143 ms (112 ms avec les vraies données) |
+| moteur WebView2 + surfaces rail et barre | **550-670 ms** (715 ms) |
+| réponse du moteur sur les extensions | 2-8 ms (pas d'attente) |
+| onglet affiché chargé (page locale) | 260-300 ms |
+
+Avant l'application (processus, verrou, fenêtre) : 200-600 ms selon la machine. Mémoire inchangée
+depuis 0.4.44 : 9 processus, ~527 Mo en mémoire de travail (266 Mo privés).
+
+**Conclusion** : le démarrage est fait à plus de moitié de la création du moteur WebView2, hors de
+portée de Trame ; le reste pèse quelques dizaines de ms. Aucun réordonnancement ne vaut le risque.
+Les jalons restent pour repérer une lenteur chez un utilisateur (« Rapport pour Claude »).
+
 ## 0 bis. 2026-11-23 — changer d'onglet, et l'état poussé (0.4.47)
 
 Banc : vrai binaire, profil neuf, **fenêtre cachée**, une séance type (8 onglets ouverts, 16
