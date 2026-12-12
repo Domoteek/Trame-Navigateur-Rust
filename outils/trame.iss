@@ -61,7 +61,9 @@ Name: "lancement"; Description: "Lancer {#AppName} a la fin de l'installation"; 
 ; `target\release\trame.exe` entre la signature et Inno Setup, et l'installation a embarque un
 ; executable NON SIGNE sous un setup signe. En lisant la copie signee, cet intervalle disparait.
 Source: "..\dist\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\ui\*"; DestDir: "{app}\ui"; Flags: ignoreversion recursesubdirs createallsubdirs
+; notice.pdf exclue : elle vient de dist\ (ligne suivante) ; une copie restee dans ui\ partait en
+; double dans l'installeur (+200 Ko, 2026-12-12).
+Source: "..\ui\*"; DestDir: "{app}\ui"; Excludes: "notice.pdf"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; La notice PDF fabriquee par faire-notice.mjs (etape 3 de faire-setup.mjs).
 Source: "..\dist\notice.pdf"; DestDir: "{app}\ui"; Flags: ignoreversion
 Source: "..\extensions\*"; DestDir: "{app}\extensions"; Flags: ignoreversion recursesubdirs createallsubdirs

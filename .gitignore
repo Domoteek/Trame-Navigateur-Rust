@@ -27,3 +27,24 @@
 # Les adresses du home lab (réseau local et domaine personnel) : sur le PC seulement, jamais dans
 # le dépôt public (retiré le 2026-12-09). Le format d'un fil est décrit dans outils/exemple-fil.json.
 /outils/home-lab.json
+
+# Un profil de Trame lancé avec le dossier du projet pour profil (essai) : jamais dans le dépôt
+# (trouvé à la racine le 2026-12-12, dont 256 Mo de webview2 et des identifiants de tunnel).
+/acces.json
+/avant-restauration-*/
+/demarrages.json
+/ext-storage.json
+/extensions-livrees.json
+/favoris*.json
+/history.jsonl
+/lectures.jsonl
+/reglages.json
+/session.json
+/telechargements.json
+/tunnels/
+/webview2/
+/zap.json
+/trame.log*
+# La notice PDF est fabriquée dans dist/ par faire-setup ; une copie dans ui/ partait en double
+# dans l'installeur.
+/ui/notice.pdf
