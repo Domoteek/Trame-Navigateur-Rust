@@ -72,6 +72,11 @@ pub struct Onglet {
     /// Ancrage : echappe a la decroissance et a la veille.
     #[serde(default)]
     pub ancre: bool,
+    /// Épinglé (2026-12-12, variante 1A de docs/maquettes/epingles-favoris.html) : une tuile en
+    /// haut du rail, hors des fils ; ne s'endort pas, ne se met pas en pause, n'est fermé ni par
+    /// Ctrl+W, ni par « fermer le fil », ni par « fermer les autres ».
+    #[serde(default)]
+    pub epingle: bool,
     /// Mis de cote pour lecture ulterieure : la decroissance est ralentie.
     #[serde(default)]
     pub a_lire: bool,
@@ -114,6 +119,7 @@ impl Onglet {
             temps_actif_ms: 0,
             defilement: 0.0,
             ancre: false,
+            epingle: false,
             a_lire: false,
             vitalite: vitalite_par_defaut(),
             eveille: false,
@@ -126,6 +132,11 @@ impl Onglet {
 
     pub fn domaine(&self) -> String {
         crate::urls::domaine_enregistrable(&self.url)
+    }
+
+    /// Ancré ou épinglé : échappe à la décroissance de vitalité et à la veille.
+    pub fn protege(&self) -> bool {
+        self.ancre || self.epingle
     }
 
     pub fn interne(&self) -> bool {

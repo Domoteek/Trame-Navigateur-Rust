@@ -22,7 +22,7 @@ pub const DELAI_ABANDON_MS: u64 = 5 * 60_000;
 
 /// Applique la decroissance de `dt_ms` a un onglet.
 pub fn decroitre(o: &mut Onglet, dt_ms: f64, now: u64) {
-    if o.ancre {
+    if o.protege() {
         o.vitalite = 1.0;
         return;
     }
@@ -53,7 +53,7 @@ pub fn sur_focus(o: &mut Onglet, now: u64) {
     o.nb_focus = o.nb_focus.saturating_add(1);
     let gain = 0.22 + 0.04 * ((1 + o.nb_focus) as f32).ln();
     o.vitalite = (o.vitalite + gain).min(1.0);
-    if o.ancre {
+    if o.protege() {
         o.vitalite = 1.0;
     }
 }
@@ -73,7 +73,7 @@ pub fn palier(v: f32) -> &'static str {
 
 /// Un onglet doit-il etre endormi a cet instant ?
 pub fn doit_dormir(o: &Onglet) -> bool {
-    !o.ancre && o.eveille && o.vitalite < SEUIL_VEILLE
+    !o.protege() && o.eveille && o.vitalite < SEUIL_VEILLE
 }
 
 #[cfg(test)]

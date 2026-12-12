@@ -424,6 +424,8 @@ pub struct App {
     par_defaut: Option<bool>,
     /// Le panneau droit montre (ou a montre) la fenetre d'une extension, pas les regles.
     zap_montre_extension: bool,
+    /// Le panneau de droite montre le volet « Favoris » (`ui/favoris.html`, 2026-12-12).
+    volet_favoris: bool,
     apercu_url: String,
     /// Heure du dernier lien ouvert a cote (`ouvrir_lien_a_cote`) : pas de rafale d'onglets.
     dernier_lien_a_cote: u64,
@@ -462,6 +464,9 @@ pub struct App {
     memoire_processus: usize,
     demarrage_ms: u64,
     surfaces_verifiees: bool,
+    /// Les épinglés sont réveillés une fois, quelques secondes après le démarrage (après l'onglet
+    /// affiché) : une messagerie épinglée doit recevoir sans qu'on l'ait ouverte.
+    epingles_reveilles: bool,
     derniere_taille: (u32, u32),
     /// La fenetre etait agrandie au dernier redimensionnement (bouton agrandir / restaurer).
     agrandie: bool,
@@ -1008,6 +1013,7 @@ impl App {
             apercu: None,
             par_defaut: None,
             zap_montre_extension: false,
+            volet_favoris: false,
             apercu_url: String::new(),
             dernier_lien_a_cote: 0,
             ombre_apercu: None,
@@ -1029,6 +1035,7 @@ impl App {
             memoire_mo: 0.0,
             memoire_processus: 0,
             demarrage_ms: maintenant_ms(),
+            epingles_reveilles: false,
             surfaces_verifiees: false,
             derniere_taille: (0, 0),
             agrandie: false,
@@ -3028,7 +3035,7 @@ impl App {
                 continue;
             }
             let Some(o) = self.trouver(id) else { continue };
-            if o.chargement || o.interne() {
+            if o.chargement || o.interne() || o.epingle {
                 continue;
             }
             let Some(w) = self.webviews.get(&id) else { continue };
@@ -3522,6 +3529,8 @@ impl App {
                 .keys()
                 .copied()
                 .filter(|id| Some(*id) != actif && !endormir.contains(id) && !self.incrustes.contains(id))
+                // Un épinglé (Gmail, une messagerie) doit rester vivant pour recevoir.
+                .filter(|id| !self.trouver(*id).map(|o| o.epingle).unwrap_or(false))
                 .map(|id| (id, self.trouver(id).map(|o| o.vitalite).unwrap_or(0.0)))
                 .collect();
             candidats.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal));
@@ -3590,6 +3599,24 @@ impl App {
                 self.derniere_taille, taille.width, taille.height
             );
             self.redimensionner();
+        }
+
+        if !self.epingles_reveilles && now.saturating_sub(self.demarrage_ms) > 5_000 {
+            self.epingles_reveilles = true;
+            let dormants: Vec<TabId> = self
+                .session
+                .onglets
+                .iter()
+                .filter(|o| o.epingle && Some(o.id) != self.actif && !self.webviews.contains_key(&o.id))
+                .map(|o| o.id)
+                .collect();
+            for id in dormants {
+                info!("onglet {id} : épinglé, réveillé au démarrage");
+                self.reveiller(id);
+            }
+            if let Some(id) = self.actif {
+                self.montrer_seul(id, !self.vue_trame);
+            }
         }
 
         // Verification unique que l'interface a bien demarre.
@@ -3727,6 +3754,7 @@ impl App {
                     "palier": vitality::palier(o.vitalite),
                     "eveille": o.eveille,
                     "ancre": o.ancre,
+                    "epingle": o.epingle,
                     "alire": o.a_lire,
                     "chargement": o.chargement,
                     "actif": Some(o.id) == self.actif,
@@ -3891,6 +3919,7 @@ impl App {
             "extensions": extensions,
             "capsules": capsules,
             "suggestion": suggestion,
+            "voletFavoris": self.zap_ouvert && self.volet_favoris,
             // « Ranger par site » : les fils d'un même site, que le rail propose de rassembler.
             "rangementSite": weave::regroupements_par_site(&self.session.fils, &self.session.onglets)
                 .into_iter()
@@ -4914,6 +4943,19 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 self.signaler(&format!("{n} onglet(s) endormi(s)."));
                 self.pousser_etat();
             }
+            "epingler" => {
+                let id = v["id"].as_u64().map(|n| n as TabId).or(self.actif);
+                let oui = v["actif"].as_bool().unwrap_or(true);
+                if let Some(id) = id {
+                    if let Some(o) = self.onglet_mut(id) {
+                        o.epingle = oui;
+                        o.vitalite = 1.0;
+                    }
+                    info!("onglet {id} : {}", if oui { "épinglé" } else { "désépinglé" });
+                    self.marquer_modifie();
+                    self.pousser_etat();
+                }
+            }
             "ancrer" => {
                 let id = v["id"].as_u64().map(|n| n as TabId).or(self.actif);
                 let actif = v["actif"].as_bool().unwrap_or(true);
@@ -4984,6 +5026,10 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     self.deplacer_vers_fil(onglet, fil);
                 }
             }
+            "voletFavoris" => {
+                let ouvert = v["ouvert"].as_bool();
+                self.volet_favoris(ouvert);
+            }
             "rangerParSite" => {
                 let choix: Vec<Vec<ThreadId>> = v["groupes"]
                     .as_array()
@@ -5025,7 +5071,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                         .session
                         .onglets
                         .iter()
-                        .filter(|o| o.fil == fil)
+                        .filter(|o| o.fil == fil && !o.epingle)
                         .map(|o| o.id)
                         .collect();
                     for id in ids {
@@ -6470,6 +6516,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             "raccourcis" => self.afficher_calque_raccourcis(),
             "couture" => self.raccourci("couture"),
             "filtrer-rail" => self.raccourci("filtrerRail"),
+            "favoris" => self.volet_favoris(Some(true)),
             "reparer" => self.reparer_trame(),
             "rapport" => self.rapport_pour_claude(),
             // Cote a cote avec l'onglet regarde juste avant (« Essayer » de la Notice, astuce).
@@ -6628,7 +6675,12 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             }
             "fermerOnglet" => {
                 if let Some(id) = self.actif {
-                    self.fermer_onglet(id);
+                    // Un épinglé ne part pas sur un Ctrl+W de réflexe : on le désépingle d'abord.
+                    if self.trouver(id).map(|o| o.epingle).unwrap_or(false) {
+                        self.signaler("Onglet épinglé : clic droit → « Désépingler » pour pouvoir le fermer.");
+                    } else {
+                        self.fermer_onglet(id);
+                    }
                 }
             }
             "reouverture" => self.rouvrir_ferme(),
@@ -6672,6 +6724,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                 self.appliquer_geometrie();
                 self.pousser_etat();
             }
+            // Ctrl+Maj+O : le volet des favoris (comme le gestionnaire de favoris de Chrome).
+            "favorisVolet" => self.volet_favoris(None),
             // Ctrl+Maj+F : le curseur dans le filtre du rail (déplié d'abord s'il était replié).
             "filtrerRail" => {
                 if self.rail_replie {
@@ -7822,7 +7876,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
 
     fn basculer_zap(&mut self) {
         // Si le panneau montre une extension, un clic le referme et le remet en mode zappeur.
-        if self.zap_ouvert && self.panneau_extension.is_some() {
+        if self.zap_ouvert && (self.panneau_extension.is_some() || self.volet_favoris) {
             self.fermer_panneau_droit();
             return;
         }
@@ -7857,8 +7911,45 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
         self.pousser_etat();
     }
 
+    /// Le volet « Favoris » dans le panneau de droite (clic droit sur l'étoile, Ctrl+Maj+O) :
+    /// `ouvert` impose l'état, `None` bascule. Il prend la place du volet Masquer ou d'une
+    /// extension ; le volet Masquer, rouvert ensuite, repart d'un panneau neuf.
+    fn volet_favoris(&mut self, ouvert: Option<bool>) {
+        let ouvrir = ouvert.unwrap_or(!(self.zap_ouvert && self.volet_favoris));
+        if !ouvrir {
+            if self.volet_favoris {
+                self.fermer_panneau_droit();
+            }
+            return;
+        }
+        if self.zap_ouvert && self.volet_favoris {
+            if let Some(w) = &self.zap {
+                let _ = w.focus();
+            }
+            return;
+        }
+        if let Err(e) = self.naviguer_panneau("trame://localhost/favoris.html", None) {
+            alerte!("volet des favoris : {e}");
+            self.signaler("Impossible d'ouvrir le volet des favoris.");
+            return;
+        }
+        self.panneau_extension = None;
+        self.zap_montre_extension = true; // le volet Masquer repartira d'un panneau neuf
+        self.popup_taille = None;
+        self.volet_favoris = true;
+        self.zap_ouvert = true;
+        self.appliquer_geometrie();
+        if let Some(w) = &self.zap {
+            let _ = w.set_visible(true);
+            let _ = w.focus();
+        }
+        info!("panneau droit : volet des favoris");
+        self.pousser_etat();
+    }
+
     fn fermer_panneau_droit(&mut self) {
         self.zap_ouvert = false;
+        self.volet_favoris = false;
         let ancien = self.panneau_extension.take();
         if let Some(id) = ancien {
             info!("panneau droit ferme (extension {id})");
@@ -8091,7 +8182,7 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
             .session
             .onglets
             .iter()
-            .filter(|o| o.fil == fil && o.id != id)
+            .filter(|o| o.fil == fil && o.id != id && !o.epingle)
             .map(|o| o.id)
             .collect();
         let n = autres.len();
