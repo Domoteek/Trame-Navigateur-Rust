@@ -429,6 +429,9 @@ pub struct App {
     /// Icônes demandées pour la teinte dynamique alors que leur onglet était AFFICHÉ : seule leur
     /// réponse donne une couleur (`capturer_icone_si_utile`, `UserEvent::IconeImage`).
     icone_pour_couleur: std::cell::RefCell<std::collections::HashSet<TabId>>,
+    /// Relectures de l'icône de l'onglet affiché : (onglet, adresse de l'icône, lectures faites,
+    /// dernière lecture, image de la lecture précédente). Voir `relire_icone_affichee`.
+    relecture_icone: Option<(TabId, String, u8, u64, Option<String>)>,
     apercu_url: String,
     /// Heure du dernier lien ouvert a cote (`ouvrir_lien_a_cote`) : pas de rafale d'onglets.
     dernier_lien_a_cote: u64,
@@ -1028,6 +1031,7 @@ impl App {
             zap_montre_extension: false,
             volet_favoris: false,
             icone_pour_couleur: std::cell::RefCell::new(std::collections::HashSet::new()),
+            relecture_icone: None,
             apercu_url: String::new(),
             dernier_lien_a_cote: 0,
             ombre_apercu: None,

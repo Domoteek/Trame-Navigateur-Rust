@@ -184,7 +184,7 @@ impl App {
                         o.favicon = if url.is_empty() { None } else { Some(url) };
                         // Nouvelle icône : la couleur tirée de l'ancienne ne vaut plus.
                         o.couleur_icone = None;
-                        o.couleur_icone_de = None;
+                        o.couleur_icone_source = None;
                         self.pousser_etat();
                     }
                 }
@@ -198,12 +198,35 @@ impl App {
                 // même rouge sur viainvest, AliExpress et Réglages chez Clément, 2026-12-12).
                 let demande_affiche = self.icone_pour_couleur.borrow_mut().remove(&onglet);
                 let affiche = demande_affiche && self.actif == Some(onglet);
+                if demande_affiche {
+                    info!(
+                        "teinte : icone de l'onglet {onglet} ({}) -> {} ({} octets)",
+                        self.trouver(onglet).and_then(|o| o.favicon.clone()).map(|f| urls::affichage_court(&f)).unwrap_or_default(),
+                        couleur.as_deref().unwrap_or("aucune couleur"),
+                        donnees.len()
+                    );
+                }
                 let pousser = affiche && self.reglages.theme == "dynamique";
                 let mut change = false;
-                if let Some(o) = self.onglet_mut(onglet).filter(|o| affiche && !o.interne()) {
-                    if couleur.is_some() && (o.couleur_icone != couleur || o.couleur_icone_de != o.favicon) {
+                // Deux lectures de suite, même image : c'est la vraie icône (la première lecture
+                // rend une image générique). Sinon, on garde celle-ci pour la comparer à la suivante.
+                let confirmee = match self.relecture_icone.as_mut() {
+                    Some((oid, _, _, _, precedente)) if *oid == onglet && affiche => {
+                        let ok = precedente.as_deref() == Some(donnees.as_str());
+                        *precedente = Some(donnees.clone());
+                        ok
+                    }
+                    _ => false,
+                };
+                if confirmee {
+                    if let Some((_, _, lectures, _, _)) = self.relecture_icone.as_mut() {
+                        *lectures = u8::MAX; // plus rien à relire pour cette icône
+                    }
+                }
+                if let Some(o) = self.onglet_mut(onglet).filter(|o| confirmee && !o.interne()) {
+                    if couleur.is_some() && (o.couleur_icone != couleur || o.couleur_icone_source != o.favicon) {
                         o.couleur_icone = couleur;
-                        o.couleur_icone_de = o.favicon.clone();
+                        o.couleur_icone_source = o.favicon.clone();
                         change = true;
                     }
                 }

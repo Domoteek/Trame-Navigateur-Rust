@@ -69,6 +69,7 @@ impl App {
         }
 
         self.ajuster_memoire(now);
+        self.relire_icone_affichee(now);
         self.secours_chargement(now);
         self.relever_liens_externes();
         self.outils_tick(now);

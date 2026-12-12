@@ -193,6 +193,7 @@ async function principale() {
         const s = JSON.parse(fs.readFileSync(path.join(profil, "session.json"), "utf8"));
         console.log(`  ${n} ${SITES[n - 1].padEnd(42)} accent ${v.accent || "(origine)"}  ·  icône retenue ${JSON.stringify(Object.fromEntries(s.onglets.filter((o) => o.couleur_icone).map((o) => [o.id, o.couleur_icone])))}`);
       }
+      console.log(fs.readFileSync(path.join(profil, "trame.log"), "utf8").split("\n").filter((l) => /teinte :|favicon|icone/i.test(l)).join("\n"));
       return;
     }
     console.log("Teinte dynamique");
@@ -235,7 +236,7 @@ async function principale() {
       await pause(500);
     }
     const o2 = session && session.onglets.find((o) => o.id === 2);
-    verifier(o2 && o2.couleur_icone === "#ff9900" && /orange\.png$/.test(o2.couleur_icone_de || ""), "la couleur de l'icône est gardée dans la session, avec l'adresse de son icône", o2 && `${o2.couleur_icone} ← ${o2.couleur_icone_de}`);
+    verifier(o2 && o2.couleur_icone === "#ff9900" && /orange\.png$/.test(o2.couleur_icone_source || ""), "la couleur de l'icône est gardée dans la session, avec l'adresse de son icône", o2 && `${o2.couleur_icone} ← ${o2.couleur_icone_source}`);
   } finally {
     try {
       rail?.ws.close();

@@ -79,22 +79,46 @@ impl App {
         if h.is_empty() {
             return;
         }
-        // Teinte dynamique : l'image de l'icône donne aussi la couleur du site — seulement pour
-        // l'onglet affiché, qui a une icône (voir `icone_pour_couleur`).
-        let couleur = self.reglages.theme == "dynamique"
-            && self.actif == Some(onglet)
-            && !o.interne()
-            && o.favicon.is_some()
-            && o.couleur_icone_valable().is_none();
-        let manque = couleur
-            || self.acces.iter().any(|a| carnet::hote(&a.url) == h && !carnet::icone_locale(&a.icone))
+        // La couleur de la teinte dynamique ne vient PAS d'ici : à cet instant WebView2 rend une
+        // image générique (voir `relire_icone_affichee`).
+        let manque = self.acces.iter().any(|a| carnet::hote(&a.url) == h && !carnet::icone_locale(&a.icone))
             || self.favoris.iter().any(|f| carnet::hote(&f.url) == h && !carnet::icone_locale(&f.icone));
         if let (true, Some(w)) = (manque, self.webviews.get(&onglet)) {
-            if couleur {
-                self.icone_pour_couleur.borrow_mut().insert(onglet);
-            }
             crate::moteur_ext::lire_icone(w, self.proxy.clone(), onglet);
         }
+    }
+
+    /// Teinte dynamique : lit l'icône de l'onglet affiché, une fois la page chargée, toutes les
+    /// 1,5 s et quatre fois au plus ; la couleur n'est retenue que quand DEUX lectures de suite
+    /// rendent la même image (`UserEvent::IconeImage`). Lue à l'instant où la page annonce son
+    /// icône, l'image rendue par WebView2 était la même pour tous les sites (590 octets :
+    /// Anime-Sama, YouTube, viainvest — banc du 2026-12-12), la vraie n'arrivant qu'à la lecture
+    /// suivante ; chez Clément cette image générique était rouge et teintait tout.
+    pub(super) fn relire_icone_affichee(&mut self, now: u64) {
+        if self.reglages.theme != "dynamique" {
+            return;
+        }
+        let Some(o) = self.actif.and_then(|id| self.trouver(id)) else { return };
+        if o.interne() || o.chargement || o.couleur_icone_valable().is_some() {
+            return;
+        }
+        let Some(favicon) = o.favicon.clone() else { return };
+        let id = o.id;
+        let (lectures, derniere, image) = match &self.relecture_icone {
+            Some((oid, f, n, t, i)) if *oid == id && *f == favicon => (*n, *t, i.clone()),
+            _ => {
+                // Premier regard sur cette page : on laisse 1,5 s à l'icône pour arriver.
+                self.relecture_icone = Some((id, favicon, 0, now, None));
+                return;
+            }
+        };
+        if lectures >= 4 || now.saturating_sub(derniere) < 1_500 {
+            return;
+        }
+        let Some(w) = self.webviews.get(&id) else { return };
+        self.relecture_icone = Some((id, favicon, lectures + 1, now, image));
+        self.icone_pour_couleur.borrow_mut().insert(id);
+        crate::moteur_ext::lire_icone(w, self.proxy.clone(), id);
     }
 
     /// Les onglets deja ouverts sur les sites des acces rapides et des favoris (apres un ajout).

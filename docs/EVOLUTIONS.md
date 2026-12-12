@@ -2587,6 +2587,29 @@ enregistré ignoré — 6/8 sur la 0.4.137 installée, qui affiche `#fe4749` sur
 Le banc a aussi gagné une icône rouge pour la page rouge (la sienne était grise : il ne pouvait
 pas voir une couleur passée d'un onglet à l'autre) et un mode `--sites` pour de vrais sites.
 
+## 35. 2026-12-12 — Teinte dynamique : la vraie cause du rouge (image générique de WebView2)
+
+Retour de Clément sur 0.4.138 : Anime-Sama ouvert par son accès rapide = bonne couleur ; le
+même site repris dans un onglet existant = rouge. Sa session : `#fe4749` sur l'onglet Anime-Sama,
+retenu pendant qu'il était affiché et lié à la vraie icône — qui est noire et blanche.
+
+Mesure (journal ajouté : « teinte : icone de l'onglet … ») avec de vrais sites : la lecture
+faite à l'instant où la page annonce son icône rend TOUJOURS la même image de 590 octets
+(Anime-Sama, YouTube, viainvest) ; la vraie n'arrive qu'à la lecture suivante (894, 674,
+1 170 octets). Chez Clément cette image générique était rouge.
+
+- Plus aucune couleur tirée de la lecture de l'événement d'icône (`capturer_icone_si_utile` ne
+  sert plus qu'aux accès rapides et favoris).
+- `relire_icone_affichee` (battement) : onglet affiché, chargé, 1,5 s après, puis toutes les
+  1,5 s, 4 lectures au plus ; couleur retenue seulement si DEUX lectures de suite rendent la
+  même image (`relecture_icone`).
+- Champ enregistré renommé `couleur_icone_source` : les couleurs de 0.4.137 et 0.4.138 sont
+  ignorées et relues.
+
+Vrais sites, deux lectures concordantes chacun : Anime-Sama et GitHub sans couleur, YouTube
+`#ff0536`, viainvest `#1b116c` (accent éclairci `#5f5898`), AliExpress `#ea4207`. Banc local
+8/8, `cargo test` 334, `tester-ui` 143/143, bancs rail, épinglés, journal bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
