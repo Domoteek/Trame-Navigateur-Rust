@@ -9056,7 +9056,7 @@ const POPUP_MAJ: &str = r#"(function () {
   if (ancien) ancien.remove();
   var boite = document.createElement('div');
   boite.id = id;
-  boite.setAttribute('style', 'position:fixed;z-index:2147483647;right:22px;bottom:22px;width:340px;padding:18px 20px;border-radius:14px;background:' + T.surface + ';color:#e9eefa;font:14px system-ui;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.35)');
+  boite.setAttribute('style', 'position:fixed;z-index:2147483647;right:22px;bottom:22px;width:340px;padding:18px 20px;border-radius:14px;background:' + T.surface + ';color:' + T.texte + ';font:14px system-ui;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.35)');
   var titre = document.createElement('div');
   titre.textContent = 'Une nouvelle version de Trame est disponible';
   titre.setAttribute('style', 'font-weight:600;font-size:14.5px;margin-bottom:7px;line-height:1.3');
@@ -9113,7 +9113,7 @@ const POPUP_MAJ: &str = r#"(function () {
     });
     rangee.appendChild(lire);
   }
-  bouton('Plus tard', T.surface2, '#e9eefa', 'majPlusTard');
+  bouton('Plus tard', T.surface2, T.texte, 'majPlusTard');
   // Texte sombre sur l'accent : lisible sur le bleu comme sur l'ambre ou la menthe. Mais en teinte
   // « dynamique », l'accent est celui du SITE, parfois presque noir (GitHub) : le bouton principal
   // se fondait dans la boite (vu par Clement le 2026-11-27). Sous une clarte de 0,2 (le violet des teintes est a 0,34), il garde le

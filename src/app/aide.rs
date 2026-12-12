@@ -48,7 +48,7 @@ const ASTUCE_JS: &str = r#"(function () {
   if (ancien) ancien.remove();
   var boite = document.createElement('div');
   boite.id = id;
-  boite.setAttribute('style', 'position:fixed;z-index:2147483647;right:22px;bottom:22px;width:360px;padding:16px 18px;border-radius:14px;background:' + T.surface2 + ';color:#e9eefa;font:13.5px/1.5 "Segoe UI",system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.45)');
+  boite.setAttribute('style', 'position:fixed;z-index:2147483647;right:22px;bottom:22px;width:360px;padding:16px 18px;border-radius:14px;background:' + T.surface2 + ';color:' + T.texte + ';font:13.5px/1.5 "Segoe UI",system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.45)');
   var titre = document.createElement('div');
   titre.textContent = 'Astuce';
   titre.setAttribute('style', 'font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:' + T.clair + ';margin-bottom:5px;font-weight:600');

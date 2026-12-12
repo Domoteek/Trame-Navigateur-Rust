@@ -29,7 +29,7 @@ const CARTE_A_JOUR: &str = r#"(function () {
   if (ancien) ancien.remove();
   var boite = document.createElement('div');
   boite.id = id;
-  boite.setAttribute('style', 'position:fixed;z-index:2147483646;right:22px;bottom:22px;width:350px;padding:16px 18px;border-radius:14px;background:' + T.surface + ';color:#e9eefa;font:14px system-ui;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.35)');
+  boite.setAttribute('style', 'position:fixed;z-index:2147483646;right:22px;bottom:22px;width:350px;padding:16px 18px;border-radius:14px;background:' + T.surface + ';color:' + T.texte + ';font:14px system-ui;box-shadow:0 18px 50px rgba(0,0,0,.6);border:1px solid rgba(' + T.rgb + ',.35)');
   var titre = document.createElement('div');
   titre.textContent = 'Trame est à jour : ' + D.version;
   titre.setAttribute('style', 'font-weight:600;font-size:14px;margin-bottom:5px;line-height:1.3');
@@ -49,7 +49,7 @@ const CARTE_A_JOUR: &str = r#"(function () {
     });
     rangee.appendChild(b);
   }
-  bouton('Fermer', T.surface2, '#e9eefa', null);
+  bouton('Fermer', T.surface2, T.texte, null);
   bouton('Voir les nouveautés', T.accent, '#0b0f17', 'nouveautesVoir');
   boite.appendChild(titre);
   boite.appendChild(detail);

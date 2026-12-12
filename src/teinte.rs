@@ -14,6 +14,9 @@ pub struct Palette {
     pub surface: String,
     pub surface2: String,
     pub accent: String,
+    /// Texte principal et texte secondaire : ceux de « Défaut » pour toutes les teintes.
+    pub texte: String,
+    pub texte2: String,
 }
 
 /// Une valeur `cle: "#xxxxxx"` dans le bloc de la teinte `id` de `teintes.js`.
@@ -35,6 +38,8 @@ pub fn palette(id: &str, site: Option<&str>) -> Palette {
         surface: base("surface"),
         surface2: base("surface2"),
         accent: base("accent"),
+        texte: base("texte"),
+        texte2: base("texte2"),
     };
     if id == "dynamique" {
         if let Some(a) = site.and_then(lisible) {
@@ -99,8 +104,8 @@ pub fn js(p: &Palette) -> String {
     // Un accent eclairci pour le texte sur fond sombre : 40 % d'accent, 60 % de blanc.
     let m = |c: u8| ((c as u16 * 2 + 255 * 3) / 5) as u8;
     format!(
-        "{{\"fond\":\"{}\",\"surface\":\"{}\",\"surface2\":\"{}\",\"accent\":\"{}\",\"rgb\":\"{r}, {g}, {b}\",\"clair\":\"#{:02x}{:02x}{:02x}\"}}",
-        p.fond, p.surface, p.surface2, p.accent, m(r), m(g), m(b)
+        "{{\"fond\":\"{}\",\"surface\":\"{}\",\"surface2\":\"{}\",\"accent\":\"{}\",\"rgb\":\"{r}, {g}, {b}\",\"clair\":\"#{:02x}{:02x}{:02x}\",\"texte\":\"{}\",\"texte2\":\"{}\"}}",
+        p.fond, p.surface, p.surface2, p.accent, m(r), m(g), m(b), p.texte, p.texte2
     )
 }
 
@@ -112,6 +117,35 @@ pub fn injecter(script: &str, p: &Palette) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `ui/palette.css` et la teinte « defaut » de `ui/teintes.js` disent la même chose : sans
+    /// cela, choisir « Défaut » ne rendrait pas l'aspect d'origine, et les scripts posés dans les
+    /// sites n'auraient pas les couleurs de la coquille.
+    #[test]
+    fn palette_css_et_teinte_defaut_concordent() {
+        const PALETTE_CSS: &str = include_str!("../ui/palette.css");
+        let css = |var: &str| -> String {
+            let motif = format!("{var}: ");
+            let i = PALETTE_CSS.find(&motif).unwrap_or_else(|| panic!("{var} absent de palette.css")) + motif.len();
+            PALETTE_CSS[i..i + PALETTE_CSS[i..].find(';').unwrap()].trim().to_string()
+        };
+        for (var, cle) in [
+            ("--fond", "fond"), ("--fond-2", "fond2"), ("--surface", "surface"), ("--surface-2", "surface2"),
+            ("--surface-3", "surface3"), ("--accent", "accent"), ("--accent-2", "accent2"),
+            ("--texte", "texte"), ("--texte-2", "texte2"), ("--texte-3", "texte3"),
+        ] {
+            assert_eq!(Some(css(var)), lire("defaut", cle), "{var} (palette.css) ≠ defaut.{cle} (teintes.js)");
+        }
+    }
+
+    #[test]
+    fn les_scripts_des_pages_recoivent_les_couleurs_de_texte() {
+        for id in ["defaut", "violet", "dynamique"] {
+            let js = js(&palette(id, Some("#e11d48")));
+            assert!(js.contains("\"texte\":\"#e9eefa\""), "{id} : {js}");
+            assert!(js.contains("\"texte2\":\"#97a4bb\""), "{id} : {js}");
+        }
+    }
 
     #[test]
     fn la_table_js_est_lue_pour_chaque_teinte() {

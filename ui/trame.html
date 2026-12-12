@@ -4,22 +4,10 @@
     <meta charset="utf-8" />
     <meta name="color-scheme" content="dark" />
     <title>La trame</title>
+    <link rel="stylesheet" href="palette.css" />
     <style>
       :root {
-        --fond: #080b11;
-        --fond-2: #0b0f17;
-        --surface-2: #151c2a;
-        --surface-3: #1b2434;
-        --accent-rgb: 96, 165, 250;
-        --accent-2-rgb: 167, 139, 250;
         --bord: rgba(255, 255, 255, 0.08);
-        --texte: #e9eefa;
-        --texte-2: #97a4bb;
-        --texte-3: #616e85;
-        --vif: #5eead4;
-        --tiede: #fbbf24;
-        --froid: #7c8aa3;
-        --dormant: #8b7cf6;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -63,7 +51,7 @@
       .noeud { cursor: pointer; transition: r 0.2s; }
       .noeud:hover { filter: brightness(1.35); }
       .nom-fil { font-size: 12px; font-weight: 600; fill: #cfd9ea; }
-      .meta-fil { font-size: 10px; fill: #616e85; }
+      .meta-fil { font-size: 10px; fill: var(--texte-3); }
       .axe { font-size: 10px; fill: #4b5769; }
       .vide { color: var(--texte-3); font-size: 13px; padding: 40px 26px; }
       #infobulle {
@@ -249,11 +237,13 @@
                 cx: x, cy, r,
                 fill: COULEURS[o.palier] || "#7c8aa3",
                 opacity: o.eveille ? 0.95 : 0.45,
-                stroke: o.ancre ? "#e9eefa" : "rgba(0,0,0,0.35)",
+                stroke: "rgba(0,0,0,0.35)",
                 "stroke-width": o.ancre ? 1.5 : 0.5,
                 class: "noeud",
               });
               noeud.dataset.id = o.id;
+              // Un onglet ancré est cerclé de la couleur du texte (style : un attribut SVG ne lit pas var()).
+              if (o.ancre) noeud.style.stroke = "var(--texte)";
               noeud.addEventListener("pointerenter", (e) => infobulle(e, o));
               noeud.addEventListener("pointerleave", cacherInfobulle);
               noeud.addEventListener("pointerdown", (e) => {

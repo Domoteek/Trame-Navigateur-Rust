@@ -6,8 +6,10 @@
  * désormais les fonds ET les surfaces ET l'accent, et chaque bleu de chrome.css passe par
  * `--accent-rgb` au lieu d'être écrit en dur.
  *
- * `defaut` reprend exactement les valeurs de `:root` (chrome.css) : choisir « Défaut » retire
- * les variables posées, et l'aspect d'origine revient tel quel.
+ * `defaut` reprend exactement les valeurs de `ui/palette.css` (vérifié par `teinte::tests`) :
+ * choisir « Défaut » retire les variables posées, et l'aspect d'origine revient tel quel. Ses
+ * trois gris de texte servent aussi aux scripts posés dans les sites (`src/teinte.rs`), qui ne
+ * voient pas les variables CSS de Trame ; les autres teintes gardent ces gris.
  */
 (function () {
   const TEINTES = {
@@ -15,6 +17,7 @@
       nom: "Défaut",
       fond: "#080b11", fond2: "#0b0f17", surface: "#101521", surface2: "#151c2a", surface3: "#1b2434",
       accent: "#60a5fa", accent2: "#a78bfa",
+      texte: "#e9eefa", texte2: "#97a4bb", texte3: "#8390a6",
     },
     menthe: {
       nom: "Menthe",

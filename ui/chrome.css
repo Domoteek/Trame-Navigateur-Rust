@@ -1,33 +1,10 @@
 /* Trame — langage visuel des surfaces d'interface.
    Trois surfaces partagent cette feuille : le rail, la barre (la Couture), le panneau.
-   Le contenu des onglets ne l'utilise jamais : les pages distantes gardent leur propre style. */
+   Le contenu des onglets ne l'utilise jamais : les pages distantes gardent leur propre style.
+   Les couleurs vivent dans palette.css, partagé avec les pages internes. */
+@import url("palette.css");
 
 :root {
-  --fond: #080b11;
-  --fond-2: #0b0f17;
-  --surface: #101521;
-  --surface-2: #151c2a;
-  --surface-3: #1b2434;
-  --bord: rgba(255, 255, 255, 0.07);
-  --bord-fort: rgba(255, 255, 255, 0.14);
-  --texte: #e9eefa;
-  --texte-2: #97a4bb;
-  --texte-3: #616e85;
-  --vif: #5eead4;
-  --tiede: #fbbf24;
-  --froid: #7c8aa3;
-  --dormant: #8b7cf6;
-  --accent: #60a5fa;
-  --accent-2: #a78bfa;
-  /* Les memes accents en « r, g, b », pour les transparences : rgba(var(--accent-rgb), .2).
-     Poses par ui/teintes.js selon la teinte ; ces valeurs-ci sont celles de « Defaut ». */
-  --accent-rgb: 96, 165, 250;
-  --accent-2-rgb: 167, 139, 250;
-  /* Derivees de la teinte : un texte d'accent lisible sur fond sombre, et une surface plus claire
-     (poignees de defilement, pastilles). Recalculees seules quand ui/teintes.js change l'accent. */
-  --accent-clair: color-mix(in srgb, var(--accent) 40%, #ffffff);
-  --surface-4: color-mix(in srgb, var(--surface-3) 88%, #ffffff);
-  --danger: #f87171;
   --r: 12px;
   --r-s: 9px;
   --ombre: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -267,7 +244,7 @@ input {
 .recents .noeud { display: none; }
 .ranger-defaire button[hidden] { display: none; }
 /* « ×2 » : un bouton qui ferme les copies. */
-button.marque-mini.double { border: 0; font: inherit; font-size: 9px; cursor: pointer; }
+button.marque-mini.double { border: 0; font: inherit; font-size: 9.5px; cursor: pointer; }
 button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #fff3cf; }
 #btn-ranger-site.ouvert { background: rgba(var(--accent-rgb), 0.18); color: var(--texte); }
 .ranger-site { flex: 1 1 auto; overflow-y: auto; padding: 4px 12px 12px; }
@@ -417,7 +394,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
   transition: transform 0.18s ease, color 0.15s;
   border-radius: 5px;
 }
-.chev:hover { color: #e9eefa; background: rgba(255, 255, 255, 0.08); }
+.chev:hover { color: var(--texte); background: rgba(255, 255, 255, 0.08); }
 .fil.replie .chev { transform: rotate(-90deg); }
 .fil-nom {
   flex: 1;
@@ -586,7 +563,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 }
 .onglet.endormi .titre { color: #7e8ba1; }
 .onglet .domaine {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--texte-3);
   white-space: nowrap;
   overflow: hidden;
@@ -594,7 +571,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 }
 .marques { display: flex; gap: 3px; flex: 0 0 auto; align-items: center; }
 .marque-mini {
-  font-size: 9px;
+  font-size: 9.5px;
   padding: 0 4px;
   height: 14px;
   border-radius: 4px;
@@ -809,7 +786,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 }
 .capsule-item:hover { border-color: var(--bord-fort); background: rgba(255, 255, 255, 0.04); }
 .capsule-item .nom { font-size: 12px; }
-.capsule-item .chemin { font-size: 10px; color: var(--texte-3); word-break: break-all; }
+.capsule-item .chemin { font-size: 10.5px; color: var(--texte-3); word-break: break-all; }
 .vide { color: var(--texte-3); font-size: 11.5px; line-height: 1.5; }
 
 /* ---- la revue : les onglets laisses de cote depuis trois jours ---- */
@@ -831,7 +808,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
   flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: #cfd9ea;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.revue-info { font-size: 10px; color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.revue-info { font-size: 10.5px; color: var(--texte-3); font-variant-numeric: tabular-nums; }
 .revue-ligne { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 6px; }
 .revue-ligne:hover { background: rgba(255, 255, 255, 0.04); }
 /* L'onglet affiché en ce moment : il se voit, pour ne pas le fermer par inadvertance. */
@@ -843,11 +820,11 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .revue-age {
-  font-size: 10px; color: var(--texte-3);
+  font-size: 10.5px; color: var(--texte-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .revue-bouton {
-  flex: 0 0 auto; font-size: 10px; padding: 3px 7px; border-radius: 6px;
+  flex: 0 0 auto; font-size: 10.5px; padding: 3px 7px; border-radius: 6px;
   border: 1px solid var(--bord); color: var(--texte-2); background: rgba(255, 255, 255, 0.03);
 }
 .revue-bouton:hover {
@@ -953,7 +930,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 }
 .couture input::placeholder { color: var(--texte-3); }
 .astuce {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--texte-3);
   border: 1px solid var(--bord);
   border-radius: 5px;
@@ -1244,7 +1221,7 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 .txt-budget.limite { color: var(--tiede); }
 .menu-cout { font-size: 10.5px; color: var(--texte-3); padding: 0 8px 6px; font-variant-numeric: tabular-nums; }
 .menu-section {
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--texte-3);
@@ -1861,7 +1838,7 @@ body[data-fenetre="rail"] .pastilles { display: flex; }
 .calque-tete b { font-size: 15px; font-weight: 600; }
 .calque-tete span { color: var(--texte-3); font-size: 11.5px; }
 .calque-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 26px; }
-.calque-groupe { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texte-3); font-weight: 600; margin: 4px 0 4px; }
+.calque-groupe { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texte-3); font-weight: 600; margin: 4px 0 4px; }
 .calque-ligne {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: var(--texte-2); font-size: 12px;
