@@ -325,6 +325,11 @@ pub struct App {
     /// Facteur de zoom par onglet (1.0 = taille normale). Non persiste : c'est un confort de
     /// lecture, pas un fait de profil.
     zooms: std::collections::HashMap<TabId, f64>,
+    /// Onglets dont le zoom a ete choisi a la main, et sur quel site (rempli a la mesure
+    /// suivante) : plus d'ajustement automatique sur ce site (`app/ajuster.rs`).
+    zoom_manuel: std::collections::HashMap<TabId, Option<String>>,
+    /// Onglets dezoomes automatiquement pour tenir en largeur (`app/ajuster.rs`).
+    ajustements: std::collections::HashMap<TabId, ajuster::Ajustement>,
     /// Extensions trouvees dans Chrome/Edge lors du dernier scan (import possible).
     chrome_disponibles: Vec<Value>,
 
@@ -524,6 +529,7 @@ pub struct App {
 }
 
 mod aide;
+mod ajuster;
 mod depannage;
 mod nouveautes;
 mod rangement;
@@ -953,6 +959,8 @@ impl App {
                 .filter(|s| !s.is_empty())
                 .and_then(|s| analyser_sonde_etat(&s)),
             zooms: std::collections::HashMap::new(),
+            zoom_manuel: std::collections::HashMap::new(),
+            ajustements: std::collections::HashMap::new(),
             chrome_disponibles: Vec::new(),
             extensions: Vec::new(),
             historique: Vec::new(),
@@ -1910,6 +1918,7 @@ impl App {
                 crate::jeton::poser(RACCOURCIS),
                 extensions::script_de_debut(&self.extensions)
             ))
+            .with_initialization_script(AJUSTER)
             // Aussi dans les cadres : un lecteur YouTube integre a un autre site doit avoir sa
             // pastille (`with_initialization_script` ne vise que la page principale).
             .with_initialization_script_for_main_only(&crate::teinte::injecter(INCRUSTATION, &palette_onglet), false)
@@ -6279,6 +6288,11 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
                     self.ouvrir_apercu(&url);
                 }
             }
+            "largeurPage" => {
+                if let Source::Onglet(id) = source {
+                    self.traiter_largeur_page(id, &v);
+                }
+            }
             "lienACote" => {
                 // Lien vers un autre site, Ctrl+clic ou clic du milieu (`ui/raccourcis.js`).
                 let url = v["url"].as_str().unwrap_or("").to_string();
@@ -6538,6 +6552,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
     /// une page de documentation grossie ne doit pas grossir la banque en ligne).
     fn zoom_pas(&mut self, sens: i32) {
         let Some(id) = self.actif else { return };
+        self.zoom_manuel.insert(id, None);
+        self.ajustements.remove(&id);
         let actuel = *self.zooms.get(&id).unwrap_or(&1.0);
         let suivant = zoom_suivant(actuel, sens);
         self.appliquer_zoom(id, suivant);
@@ -6545,6 +6561,8 @@ fn etat_tunnels(racine: &std::path::Path) -> serde_json::Value {
 
     fn zoom_reinitialiser(&mut self) {
         if let Some(id) = self.actif {
+            self.zoom_manuel.insert(id, None);
+            self.ajustements.remove(&id);
             self.appliquer_zoom(id, 1.0);
         }
     }
@@ -9017,6 +9035,9 @@ const ZAP_VIVANT_JS: &str = include_str!("../ui/zap-vivant.js");
 /// il est embarque a la compilation et teste par `outils/tester-ui.mjs` (vraies frappes).
 const RACCOURCIS: &str = include_str!("../ui/raccourcis.js");
 
+/// Mesure de la largeur des pages, pour l'ajustement automatique (`app/ajuster.rs`).
+const AJUSTER: &str = include_str!("../ui/ajuster.js");
+
 /// Le popup d'annonce d'une mise a jour, injecte dans l'onglet actif.
 ///
 /// Pourquoi pas une fenetre a part : Trame n'en cree aucune (une seule `WindowBuilder`, celle de
@@ -9349,6 +9370,8 @@ impl Droits {
             // (cloisonne par site), teinte (validee), zappeur, pastille video.
             "extCall" | "defilement" | "pret" | "hello" | "clicPage" | "zapChoisi" | "zapChoixFini" | "zapCompte" | "flottant"
             | "couleur" => !self.apercu,
+            // Mesure de `ui/ajuster.js` : au pire, une page se dézoome elle-même entre 67 et 100 %.
+            "largeurPage" => !self.apercu,
             // Gestes de l'utilisateur relayes par `ui/raccourcis.js`.
             "raccourci" | "lienACote" | "coupDoeil" => !self.apercu && (!self.distant || self.signe),
             // L'apercu n'a droit qu'a ses deux boutons.
