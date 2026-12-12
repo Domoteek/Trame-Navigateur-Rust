@@ -107,6 +107,8 @@ pub enum UserEvent {
     IconeImage {
         onglet: TabId,
         donnees: String,
+        /// Couleur dominante de l'image (`teinte::couleur_dominante`), pour la teinte dynamique.
+        couleur: Option<String>,
     },
     /// Vignette d'un element choisi au zappeur (`moteur_ext::capturer_zone`), `None` si ratee.
     ZapApercu {
@@ -289,8 +291,6 @@ pub struct App {
     /// coule (id du telechargement -> onglet). Le refermer des le `DownloadStarting` annulait le
     /// telechargement (mesure du 2026-11-26 : 0 octet recu).
     onglets_du_telechargement: std::collections::HashMap<u64, TabId>,
-    /// Couleur annoncee par la page visible (`<meta name="theme-color">`), en mode dynamique.
-    teinte_site: Option<String>,
     /// Un etat attend d'etre envoye aux surfaces (voir pousser_etat / ider_etat).
     etat_a_envoyer: bool,
     /// Dernier envoi reel de l'etat : au plus un par image (16 ms).
@@ -954,7 +954,6 @@ impl App {
             telechargements: Vec::new(),
             dossier_dl: std::rc::Rc::new(std::cell::RefCell::new(PathBuf::new())),
     onglets_du_telechargement: std::collections::HashMap::new(),
-            teinte_site: None,
             etat_a_envoyer: false,
             dernier_envoi_etat: std::time::Instant::now(),
             maj_a_installer: false,

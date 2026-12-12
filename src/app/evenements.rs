@@ -187,7 +187,25 @@ impl App {
                 }
                 self.capturer_icone_si_utile(onglet);
             }
-            UserEvent::IconeImage { onglet, donnees } => self.icone_capturee(onglet, donnees),
+            UserEvent::IconeImage { onglet, donnees, couleur } => {
+                // Teinte dynamique : la couleur de l'icône est gardée par onglet, même hors du
+                // mode dynamique (elle sert dès qu'on le choisit).
+                let pousser = self.actif == Some(onglet) && self.reglages.theme == "dynamique";
+                let mut change = false;
+                if let Some(o) = self.onglet_mut(onglet) {
+                    if couleur.is_some() && o.couleur_icone != couleur {
+                        o.couleur_icone = couleur;
+                        change = true;
+                    }
+                }
+                if change {
+                    self.marquer_modifie();
+                    if pousser {
+                        self.pousser_etat();
+                    }
+                }
+                self.icone_capturee(onglet, donnees);
+            }
             UserEvent::CookiesEffaces { onglet, site, nombre, erreur } => self.cookies_effaces(onglet, &site, nombre, erreur),
             UserEvent::ZapApercu { cle, octets } => self.zap_apercu_recu(cle, octets),
             UserEvent::PleinEcran { onglet, actif } => self.sur_plein_ecran(onglet, actif),

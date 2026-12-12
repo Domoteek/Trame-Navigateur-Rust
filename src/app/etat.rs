@@ -174,7 +174,7 @@ impl App {
             "theme": self.reglages.theme,
             "railStyle": { "acces": self.reglages.rail_acces(), "onglets": self.reglages.rail_onglets() },
             // La teinte du site n'est poussee qu'en mode dynamique : ailleurs elle ne sert a rien.
-            "teinteSite": if self.reglages.theme == "dynamique" { self.teinte_site.clone() } else { None },
+            "teinteSite": if self.reglages.theme == "dynamique" { self.teinte_site() } else { None },
             "maj": self.maj.as_ref().map(|m| json!({ "version": m.version, "url": m.url })),
             "moteur": {
                 "id": urls::moteur(&self.reglages.moteur).id,

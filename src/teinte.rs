@@ -30,7 +30,28 @@ fn lire(id: &str, cle: &str) -> Option<String> {
     rgb(valeur).map(|_| valeur.to_string())
 }
 
-/// La palette de la teinte `id` ; « dynamique » prend l'accent du site s'il est en hexadecimal.
+/// Teinte dynamique : part de la couleur du site mêlée à chaque fond d'origine. Assez pour que
+/// la barre et le rail prennent la couleur du site, assez peu pour que le texte clair reste
+/// lisible (choix de Clément le 2026-12-02 : « le 2 »). Même table que `VOILE` de
+/// `ui/teintes.js` (vérifié par `voile_identique_a_teintes_js`).
+pub const VOILE: [(&str, f64); 5] = [("fond", 0.10), ("fond2", 0.11), ("surface", 0.13), ("surface2", 0.15), ("surface3", 0.17)];
+
+fn voile(cle: &str) -> f64 {
+    VOILE.iter().find(|(c, _)| *c == cle).map(|(_, t)| *t).unwrap_or(0.0)
+}
+
+/// `a` mêlé à `b` dans la proportion `t` (0 = a, 1 = b), en hexadécimal.
+fn melanger(a: (u8, u8, u8), b: (u8, u8, u8), t: f64) -> String {
+    let m = |x: u8, y: u8| (x as f64 + (y as f64 - x as f64) * t).round() as u8;
+    hex((m(a.0, b.0), m(a.1, b.1), m(a.2, b.2)))
+}
+
+fn hex((r, g, b): (u8, u8, u8)) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// La palette de la teinte `id` ; « dynamique » prend la couleur du site (rendue lisible) pour
+/// l'accent, et en voile les fonds d'origine.
 pub fn palette(id: &str, site: Option<&str>) -> Palette {
     let base = |cle: &str| lire(id, cle).or_else(|| lire("defaut", cle)).unwrap_or_else(|| "#60a5fa".into());
     let mut p = Palette {
@@ -43,10 +64,80 @@ pub fn palette(id: &str, site: Option<&str>) -> Palette {
     };
     if id == "dynamique" {
         if let Some(a) = site.and_then(lisible) {
+            let c = rgb(&a).unwrap_or((96, 165, 250));
+            let teinter = |v: &str, cle: &str| melanger(rgb(v).unwrap_or((8, 11, 17)), c, voile(cle));
+            p.fond = teinter(&p.fond, "fond");
+            p.surface = teinter(&p.surface, "surface");
+            p.surface2 = teinter(&p.surface2, "surface2");
             p.accent = a;
         }
     }
     p
+}
+
+/// Couleur dominante d'une icône PNG (celle que WebView2 donne par GetFavicon) : la teinte la
+/// plus présente parmi les pixels opaques et colorés, pondérée par leur vivacité. None si
+/// l'icône est grise, noire ou blanche (Wikipédia, GitHub) : la teinte d'origine reste alors.
+/// Sert quand le site n'annonce pas de `theme-color` (YouTube rouge, Amazon orange).
+pub fn couleur_dominante(png: &[u8]) -> Option<String> {
+    let mut decodeur = png::Decoder::new(std::io::Cursor::new(png));
+    decodeur.set_transformations(png::Transformations::normalize_to_color8());
+    let mut lecteur = decodeur.read_info().ok()?;
+    let mut tampon = vec![0u8; lecteur.output_buffer_size()];
+    let info = lecteur.next_frame(&mut tampon).ok()?;
+    let donnees = &tampon[..info.buffer_size()];
+    let pas = match info.color_type {
+        png::ColorType::Rgba => 4,
+        png::ColorType::Rgb => 3,
+        _ => return None, // niveaux de gris : pas de teinte
+    };
+    // 24 secteurs de teinte : poids, somme des composantes pondérées.
+    let mut secteurs = [(0.0f64, 0.0f64, 0.0f64, 0.0f64); 24];
+    let (mut opaques, mut colores) = (0u32, 0u32);
+    for px in donnees.chunks_exact(pas) {
+        if pas == 4 && px[3] < 128 {
+            continue;
+        }
+        opaques += 1;
+        let (r, g, b) = (px[0], px[1], px[2]);
+        let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+        let chroma = (max - min) as f64;
+        if chroma < 48.0 || max < 48 {
+            continue;
+        }
+        colores += 1;
+        let (rf, gf, bf) = (r as f64, g as f64, b as f64);
+        let mut teinte = if max == r {
+            60.0 * ((gf - bf) / chroma)
+        } else if max == g {
+            60.0 * ((bf - rf) / chroma + 2.0)
+        } else {
+            60.0 * ((rf - gf) / chroma + 4.0)
+        };
+        if teinte < 0.0 {
+            teinte += 360.0;
+        }
+        let s = &mut secteurs[((teinte / 15.0) as usize).min(23)];
+        s.0 += chroma;
+        s.1 += rf * chroma;
+        s.2 += gf * chroma;
+        s.3 += bf * chroma;
+    }
+    // Trop peu de couleur (un logo noir avec un liseré) : on ne devine pas.
+    if colores < 4 || (colores as f64) < opaques as f64 * 0.08 {
+        return None;
+    }
+    // Le meilleur secteur avec ses deux voisins (une teinte déborde souvent sur le suivant).
+    let somme = |i: usize| {
+        let (a, b, c) = (secteurs[(i + 23) % 24], secteurs[i], secteurs[(i + 1) % 24]);
+        (a.0 + b.0 + c.0, a.1 + b.1 + c.1, a.2 + b.2 + c.2, a.3 + b.3 + c.3)
+    };
+    let meilleur = (0..24).map(somme).max_by(|x, y| x.0.total_cmp(&y.0))?;
+    if meilleur.0 <= 0.0 {
+        return None;
+    }
+    let c = |v: f64| (v / meilleur.0).round().clamp(0.0, 255.0) as u8;
+    Some(hex((c(meilleur.1), c(meilleur.2), c(meilleur.3))))
 }
 
 /// Luminance relative (WCAG) d'une couleur.
@@ -74,15 +165,27 @@ pub fn lisible(couleur: &str) -> Option<String> {
         let m = |c: u8| (c as f64 + (255.0 - c as f64) * t).round() as u8;
         let v = (m(r), m(g), m(b));
         if (luminance(v) + 0.05) / fond >= 3.0 {
-            return Some(if pas == 0 { couleur.to_string() } else { format!("#{:02x}{:02x}{:02x}", v.0, v.1, v.2) });
+            return Some(hex(v));
         }
     }
     Some("#ffffff".into())
 }
 
-/// `#abc` ou `#aabbcc` en (r, g, b).
-pub fn rgb(hex: &str) -> Option<(u8, u8, u8)> {
-    let h = hex.trim().strip_prefix('#')?;
+/// `#abc`, `#aabbcc`, `rgb(r, g, b)` ou `rgba(r, g, b, a)` en (r, g, b). YouTube annonce
+/// `rgba(255, 255, 255, 0.98)` : en hexadécimal seulement, sa couleur était perdue.
+pub fn rgb(couleur: &str) -> Option<(u8, u8, u8)> {
+    let c = couleur.trim();
+    if let Some(corps) = c.strip_prefix("rgba(").or_else(|| c.strip_prefix("rgb(")) {
+        let v: Vec<u8> = corps
+            .strip_suffix(')')?
+            .split(|x: char| x == ',' || x == ' ' || x == '/')
+            .filter(|x| !x.is_empty())
+            .take(3)
+            .map(|x| x.parse::<u8>().ok())
+            .collect::<Option<_>>()?;
+        return (v.len() == 3).then(|| (v[0], v[1], v[2]));
+    }
+    let h = c.strip_prefix('#')?;
     let h: String = match h.len() {
         3 => h.chars().flat_map(|c| [c, c]).collect(),
         6 => h.to_string(),
@@ -160,12 +263,69 @@ mod tests {
     }
 
     #[test]
-    fn dynamique_prend_l_accent_du_site_sur_les_surfaces_d_origine() {
+    fn dynamique_prend_l_accent_du_site_et_voile_les_fonds() {
         let p = palette("dynamique", Some("#e11d48"));
+        let d = palette("defaut", None);
         assert_eq!(p.accent, "#e11d48");
-        assert_eq!(p.fond, palette("defaut", None).fond);
-        assert_eq!(palette("dynamique", Some("rgb(1,2,3)")).accent, "#60a5fa", "non hexadecimal : accent d'origine");
-        assert_eq!(palette("inconnue", None), palette("defaut", None));
+        // 10 % de rouge dans le fond, 13 % dans la surface : plus rouge, toujours sombre.
+        assert_eq!(p.fond, melanger((8, 11, 17), (0xe1, 0x1d, 0x48), 0.10));
+        let (r, g, b) = rgb(&p.surface).unwrap();
+        let (r0, _, _) = rgb(&d.surface).unwrap();
+        assert!(r > r0 && luminance((r, g, b)) < 0.03, "{}", p.surface);
+        // Un gris ou rien : la palette d'origine, fonds compris.
+        assert_eq!(palette("dynamique", Some("rgb(1,2,3)")), palette("dynamique", None));
+        assert_eq!(palette("dynamique", Some("#1e2327")).fond, d.fond);
+        assert_eq!(palette("inconnue", None), d);
+        // rgb()/rgba() se lisent aussi (YouTube annonce `rgba(255, 255, 255, 0.98)`).
+        assert_eq!(rgb("rgba(255, 255, 255, 0.98)"), Some((255, 255, 255)));
+        assert_eq!(lisible("rgb(225, 29, 72)").as_deref(), Some("#e11d48"));
+    }
+
+    /// Le voile de la coquille (`ui/teintes.js`) et celui des scripts posés dans les pages
+    /// (ici) sont la même table : sinon la barre et le popup d'une page n'auraient pas la même
+    /// couleur.
+    #[test]
+    fn voile_identique_a_teintes_js() {
+        let debut = TEINTES_JS.find("const VOILE = {").expect("VOILE absent de teintes.js");
+        let bloc = &TEINTES_JS[debut..debut + TEINTES_JS[debut..].find('}').unwrap()];
+        for (cle, t) in VOILE {
+            let motif = format!("{cle}: ");
+            let i = bloc.find(&motif).unwrap_or_else(|| panic!("{cle} absent du VOILE de teintes.js")) + motif.len();
+            let v: f64 = bloc[i..].split(|c: char| c == ',' || c.is_whitespace()).next().unwrap().parse().unwrap();
+            assert_eq!(v, t, "{cle}");
+        }
+    }
+
+    /// Une icône PNG de `cote` px : `peindre(x, y)` donne chaque pixel RGBA.
+    fn icone(cote: u32, peindre: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+        let mut sortie = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut sortie, cote, cote);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            let mut w = e.write_header().unwrap();
+            let px: Vec<u8> = (0..cote * cote).flat_map(|i| peindre(i % cote, i / cote)).collect();
+            w.write_image_data(&px).unwrap();
+        }
+        sortie
+    }
+
+    #[test]
+    fn la_couleur_dominante_d_une_icone() {
+        // Le triangle blanc sur rouge de YouTube : rouge.
+        let yt = icone(32, |x, y| if (10..22).contains(&x) && (12..20).contains(&y) { [255, 255, 255, 255] } else { [255, 0, 0, 255] });
+        assert_eq!(couleur_dominante(&yt).as_deref(), Some("#ff0000"));
+        // Orange sur fond transparent : le transparent ne compte pas.
+        let orange = icone(16, |x, _| if x < 8 { [255, 153, 0, 255] } else { [0, 0, 0, 0] });
+        assert_eq!(couleur_dominante(&orange).as_deref(), Some("#ff9900"));
+        // Gris, noir et blanc (GitHub, Wikipédia) : rien.
+        let gris = icone(16, |x, _| if x < 8 { [20, 20, 20, 255] } else { [240, 240, 240, 255] });
+        assert_eq!(couleur_dominante(&gris), None);
+        // Un liseré de couleur sur un logo noir : trop peu pour deviner.
+        let lisere = icone(32, |x, y| if x == 0 && y < 2 { [0, 0, 255, 255] } else { [0, 0, 0, 255] });
+        assert_eq!(couleur_dominante(&lisere), None);
+        // Pas une image : rien, sans panique.
+        assert_eq!(couleur_dominante(b"pas un png"), None);
     }
 
     #[test]

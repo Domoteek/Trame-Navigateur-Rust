@@ -45,9 +45,20 @@
       accent: "#94a3b8", accent2: "#cbd5e1",
     },
   };
-  // « Dynamique » : l'accent du site affiché (`<meta name="theme-color">`), sur les surfaces
-  // d'origine — une couleur de site en fond de navigateur casserait le contraste.
+  // « Dynamique » : la couleur du site affiché (`<meta name="theme-color">`, sinon la couleur
+  // dominante de son icône) pour l'accent, et en VOILE sur les fonds d'origine : une petite
+  // part seulement, pour que la barre et le rail prennent la couleur du site sans que le texte
+  // clair perde sa lisibilité (choix de Clément le 2026-12-02 : « le 2 »). Même table que
+  // `VOILE` de src/teinte.rs (vérifié par `teinte::tests::voile_identique_a_teintes_js`).
   const DYNAMIQUE = { nom: "Dynamique" };
+  const VOILE = { fond: 0.10, fond2: 0.11, surface: 0.13, surface2: 0.15, surface3: 0.17 };
+
+  /** `a` mêlé à `b` (« r, g, b ») dans la proportion `t`, en hexadécimal. */
+  function melanger(a, b, t) {
+    const x = a.split(", ").map(Number);
+    const y = b.split(", ").map(Number);
+    return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  }
 
   /** « r, g, b » d'une couleur CSS quelconque (#abc, #aabbcc, rgb(), hsl()…), ou null.
    *
@@ -129,7 +140,11 @@
     let t = null;
     if (id === "dynamique") {
       const a = lisible(site);
-      t = a ? { accent: a, accent2: a } : null;
+      if (a) {
+        t = { accent: a, accent2: a };
+        const c = rgb(a);
+        for (const [cle, part] of Object.entries(VOILE)) t[cle] = melanger(rgb(TEINTES.defaut[cle]), c, part);
+      }
     } else if (id && id !== "defaut" && TEINTES[id]) {
       t = TEINTES[id];
     }

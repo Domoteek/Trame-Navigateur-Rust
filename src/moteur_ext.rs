@@ -461,7 +461,8 @@ pub fn lire_icone(webview: &WebView, proxy: EventLoopProxy<UserEvent>, onglet: u
         }
         if !octets.is_empty() {
             let donnees = format!("data:image/png;base64,{}", crate::carnet::base64(&octets));
-            let _ = proxy.send_event(UserEvent::IconeImage { onglet, donnees });
+            let couleur = crate::teinte::couleur_dominante(&octets);
+            let _ = proxy.send_event(UserEvent::IconeImage { onglet, donnees, couleur });
         }
         Ok(())
     }));

@@ -2542,6 +2542,30 @@ avant que la barre ait son document) ; il attend la barre et renavigue au besoin
 `cargo test` 332 ; `tester-ui` 143/143 ; bancs rail 24/24, épinglés et favoris 22/22, journal
 5/5, rangement des groupes, ajustement à la largeur, Nouveautés : bons.
 
+## 33. 2026-12-12 — Teinte dynamique finie (point 10 : la branche `teinte-dynamique-wip`)
+
+La branche (d0ef282, session interrompue le 02/12) est reprise à la main sur le code découpé,
+puis supprimée (copie du diff d'origine : `95-archives\2026-12-02\`). Clément est en teinte
+Dynamique. Trois choses :
+
+1. **Couleur par onglet** (correction) : `Onglet::couleur_page` (non enregistrée) remplace
+   l'ancien `App::teinte_site` unique — un site sans couleur gardait celle du site d'avant.
+   `App::teinte_site()` = couleur de la page si elle est lisible, sinon celle de l'icône, rien
+   sur une page interne. Le script des pages (`ui/incrustation.js`) envoie désormais une valeur
+   VIDE quand il n'y a pas de `theme-color`, et se tait dans les cadres.
+2. **Couleur de l'icône** : `teinte::couleur_dominante` (crate `png`) lit le PNG que WebView2
+   donne (`lire_icone`) : teinte la plus présente parmi les pixels opaques et colorés ; rien
+   pour une icône grise, noire ou blanche. Gardée dans la session (`couleur_icone`).
+3. **Voile des fonds** (« le 2 » du 02/12) : 10 à 17 % de la couleur du site dans les fonds,
+   côté Rust (`teinte::VOILE`, scripts posés dans les pages) ET côté coquille (`VOILE` de
+   `ui/teintes.js`, qui manquait dans la branche) ; test `voile_identique_a_teintes_js`.
+   `rgb()` lit aussi `rgb()/rgba()` (YouTube).
+
+Banc `outils/eprouver-teinte-dynamique.mjs` (serveur local : rouge annoncé, icône orange, icône
+grise) 7/7 — 2/7 sur la 0.4.136 installée (orange et gris gardaient le rouge). Sonde GitHub :
+sélection de l'adresse lisible. `cargo test` 334 ; `tester-ui` 143/143 ; bancs rail 24/24,
+épinglés 22/22, journal 5/5, Nouveautés bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

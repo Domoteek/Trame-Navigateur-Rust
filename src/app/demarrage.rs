@@ -573,7 +573,21 @@ impl App {
 
     /// La teinte courante, pour ce qui ne lit pas les variables CSS (voir src/teinte.rs).
     pub(super) fn palette(&self) -> crate::teinte::Palette {
-        crate::teinte::palette(&self.reglages.theme, self.teinte_site.as_deref())
+        crate::teinte::palette(&self.reglages.theme, self.teinte_site().as_deref())
+    }
+
+    /// Teinte dynamique : la couleur de l'onglet affiché. Celle que la page annonce si elle a
+    /// une vraie teinte, sinon la couleur dominante de l'icône du site ; rien pour une page
+    /// interne (la coquille garde alors l'aspect d'origine).
+    pub(super) fn teinte_site(&self) -> Option<String> {
+        let o = self.actif.and_then(|id| self.trouver(id))?;
+        if o.interne() {
+            return None;
+        }
+        o.couleur_page
+            .clone()
+            .filter(|c| crate::teinte::lisible(c).is_some())
+            .or_else(|| o.couleur_icone.clone())
     }
 
     /// Le fond d'une webview avant qu'elle ne peigne : celui de la teinte, pas un bleu fixe.

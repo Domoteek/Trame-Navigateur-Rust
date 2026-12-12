@@ -1233,11 +1233,21 @@ impl App {
             }
             // Une page annonce sa couleur (script de contenu, sur changement de visibilite : seule
             // la page VISIBLE parle, donc c'est bien la teinte de l'onglet actif).
+            // Valeur vide = la page n'annonce rien : la couleur d'une autre page du même onglet ne
+            // doit pas rester. Gardée par onglet (voir `Onglet::couleur_page`).
             "couleur" => {
                 let brute = v["valeur"].as_str().unwrap_or("").trim().to_string();
-                if couleur_valide(&brute) && self.teinte_site.as_deref() != Some(brute.as_str()) {
-                    self.teinte_site = Some(brute);
-                    if self.reglages.theme == "dynamique" {
+                if let (Source::Onglet(id), true) = (source, brute.is_empty() || couleur_valide(&brute)) {
+                    let nouvelle = Some(brute).filter(|c| !c.is_empty());
+                    let pousser = self.actif == Some(id) && self.reglages.theme == "dynamique";
+                    let mut change = false;
+                    if let Some(o) = self.onglet_mut(id) {
+                        if o.couleur_page != nouvelle {
+                            o.couleur_page = nouvelle;
+                            change = true;
+                        }
+                    }
+                    if change && pousser {
                         self.pousser_etat();
                     }
                 }

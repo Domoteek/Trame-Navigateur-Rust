@@ -323,6 +323,11 @@ impl App {
         if let Some(w) = self.webviews.get(&id) {
             let _ = w.focus();
         }
+        // Teinte dynamique : un onglet ouvert avant le choix de la teinte n'a pas encore la
+        // couleur de son icône.
+        if self.reglages.theme == "dynamique" && self.trouver(id).is_some_and(|o| o.couleur_icone.is_none()) {
+            self.capturer_icone_si_utile(id);
+        }
         if let Some(o) = self.trouver(id) {
             let titre = o.libelle();
             self.window.set_title(&format!("{titre} — Trame"));

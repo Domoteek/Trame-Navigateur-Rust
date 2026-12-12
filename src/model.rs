@@ -97,6 +97,16 @@ pub struct Onglet {
     /// Revenu d'un rendez-vous et pas encore regarde.
     #[serde(skip)]
     pub revenu: bool,
+    /// Teinte dynamique : couleur annoncée par la page (`<meta name="theme-color">`), relue à
+    /// chaque fois que la page devient visible ; None quand elle n'en annonce pas. Gardée PAR
+    /// ONGLET : avant, une seule valeur suivait la dernière page qui en annonçait une, et un
+    /// site sans couleur gardait celle du site d'avant.
+    #[serde(skip)]
+    pub couleur_page: Option<String>,
+    /// Teinte dynamique : couleur dominante de l'icône du site (`teinte::couleur_dominante`),
+    /// gardée pour qu'un onglet restauré en veille ait déjà sa teinte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub couleur_icone: Option<String>,
 }
 
 fn declencheur_defaut() -> Declencheur {
@@ -127,6 +137,8 @@ impl Onglet {
             rendez_vous: None,
             fermeture: None,
             revenu: false,
+            couleur_page: None,
+            couleur_icone: None,
         }
     }
 

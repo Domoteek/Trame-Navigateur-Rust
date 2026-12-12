@@ -10,12 +10,15 @@
  * style du navigateur).
  */
 (function signalerTeinte() {
+  // Ce script est aussi posé dans les cadres (pastille vidéo) : seule la page parle de sa
+  // couleur, pas une publicité ou un lecteur intégré.
+  if (window.top !== window) return;
   function envoyer() {
     try {
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (!meta) return;
-      var valeur = (meta.getAttribute('content') || '').trim();
-      if (!valeur) return;
+      // Pas de couleur annoncée = valeur vide : Trame oublie celle d'une page précédente du même
+      // onglet et prend la couleur de l'icône du site (2026-12-12).
+      var valeur = meta ? (meta.getAttribute('content') || '').trim() : '';
       window.ipc.postMessage(JSON.stringify({ m: 'couleur', valeur: valeur }));
     } catch (e) {
       /* une page sans pont n'est pas une panne */

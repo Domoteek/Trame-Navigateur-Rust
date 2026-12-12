@@ -10,6 +10,8 @@ default-run = "trame"
 wry = { version = "0.57", features = ["devtools"] }
 tao = "0.37"
 http = "1"
+# Teinte dynamique : couleur dominante de l'icône d'un site (PNG fourni par WebView2).
+png = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "7"
