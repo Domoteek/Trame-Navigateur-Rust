@@ -305,6 +305,8 @@
       else if (ctrl && (k === "=" || k === "+")) action = "zoomPlus";
       else if (ctrl && (k === "-" || k === "_")) action = "zoomMoins";
       else if (ctrl && k === "0") action = "zoomZero";
+      // Ctrl+Maj+O : le volet des favoris.
+      else if (ctrl && e.shiftKey && k === "o") action = "favorisVolet";
       // Ctrl+Maj+F : filtrer les onglets du rail (avant Ctrl+F, qui cherche dans la page).
       else if (ctrl && e.shiftKey && k === "f") action = "filtrerRail";
       else if (ctrl && k === "f") action = "chercherPage";

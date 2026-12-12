@@ -2496,6 +2496,30 @@ Vérifié : variables calculées des 9 pages (Playwright, toutes reçoivent la p
 conservés) ; `cargo test` 332 ; `tester-ui` 143/143 ; bancs rail 24/24, journal 5/5,
 Nouveautés (popup et carte injectés) bons.
 
+## 31. 2026-12-12 — Onglets épinglés et volet des favoris (point 5, variantes 1A et 2B)
+
+Maquette `docs/maquettes/epingles-favoris.html` (hors dépôt), choix « 1A et 2B » de Clément.
+
+1. **Onglets épinglés** : `Onglet.epingle` (session). Une tuile sous les accès rapides
+   (`#epingles`, `rendreOngletsEpingles` — `rendreEpingles` est déjà pris par les extensions
+   épinglées de la barre), avec les non-lus lus dans le titre (« (3) »), hors des fils et de la
+   Revue. `Onglet::protege()` (ancre ou épingle) pour la vitalité ; jamais en pause, jamais
+   choisi par le budget mémoire ; ni Ctrl+W (message qui dit de désépingler), ni « fermer le
+   fil », ni « fermer les autres ». Réveillé une fois 5 s après le démarrage. Menu de l'onglet :
+   « Épingler / Désépingler » (icône punaise ; « Ancrer » prend la cible et disparaît sur un
+   épinglé). Un accès rapide OUVRE un site, une tuile EST un onglet ouvert.
+2. **Volet des favoris** : `ui/favoris.html` dans le panneau de droite (`App::volet_favoris`,
+   même webview que le volet Masquer ; `zap_montre_extension` pour que Masquer reparte d'un
+   panneau neuf). Clic droit sur l'étoile, Ctrl+Maj+O (`favorisVolet`), commande `favoris`.
+   Recherche (titre, adresse, site, dossier), tri (récents par `ajouteLe`, nom, site), puces de
+   dossiers (« Sans dossier » s'il y a lieu), double-clic = renommer, glisser sur une puce =
+   ranger, supprimer en deux clics, ↑ ↓ Entrée, Échap. Messages existants réutilisés
+   (`favoriOuvrir`, `favoriEnregistrer`, `favoriRetirer`).
+
+Banc `outils/eprouver-epingles-favoris.mjs [--capture dossier]` 22/22 ; `tester-ui` 143/143 ;
+`cargo test` 332 ; bancs rail 24/24, journal 5/5, Nouveautés bons (ce dernier a échoué une fois
+juste après les autres bancs, sans message, puis passé : port encore pris, sans doute).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

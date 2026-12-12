@@ -69,10 +69,12 @@ window.NOTICE = {
     {
       "id": "rail-acces",
       "titre": "Le rail, les accès rapides et les favoris",
-      "chapeau": "Deux sortes de raccourcis vers des sites, à ne pas confondre : l'accès rapide ouvre un SITE, le favori retrouve une PAGE précise.",
+      "chapeau": "Trois sortes de raccourcis, à ne pas confondre : l'accès rapide ouvre un SITE, le favori retrouve une PAGE précise, l'onglet épinglé est un onglet OUVERT que tu gardes à demeure.",
       "etapes": [
         { "titre": "Accès rapide = un site", "texte": "Les icônes sous le logo du rail (10 places). Un clic ouvre toujours le site dans un nouvel onglet. Clic droit sur un onglet → « Ajouter le site aux accès rapides »." },
         { "titre": "Favori = une page", "texte": "Ctrl+D ou l'étoile de la barre : la page est gardée, et une fenêtre s'ouvre sous l'étoile pour changer son nom, la ranger dans un dossier ou la supprimer. Le favori ramène à l'onglet où la page est ouverte, sinon il l'ouvre." },
+        { "titre": "Tous les favoris", "texte": "Clic droit sur l'étoile (ou Ctrl+Maj+O) : le volet des favoris s'ouvre à droite, sans quitter la page. Tape pour chercher, choisis un dossier en haut, clic pour ouvrir, double-clic sur un nom pour le renommer, glisse un favori sur un dossier pour l'y ranger. Échap le referme." },
+        { "titre": "Onglet épinglé = un onglet gardé ouvert", "texte": "Clic droit sur un onglet → « Épingler » : il devient une tuile sous les accès rapides, hors des fils, avec le nombre de messages non lus quand le site l'annonce. Il ne s'endort jamais, Ctrl+W et « fermer le fil » ne le ferment pas, et il se rouvre au démarrage. Pour Gmail, une messagerie, Home Assistant. Clic droit sur la tuile → « Désépingler »." },
         { "titre": "Dossiers de favoris", "texte": "Sur le Nouvel onglet, les dossiers se choisissent au-dessus des favoris ; « + dossier » en crée un, clic droit sur un dossier pour le renommer ou le supprimer (ses favoris restent). Clic droit sur un favori → « Modifier… » pour son nom, son adresse et son dossier." },
         { "titre": "Replier le rail", "texte": "Ctrl+B : le rail devient une colonne d'icônes. Son aspect se choisit dans Réglages → Apparence." }
       ],
@@ -82,9 +84,10 @@ window.NOTICE = {
         "Un site trop large pour la place laissée par le rail (AliExpress…) est dézoomé tout seul, juste assez pour tenir, jamais sous 67 %. Ctrl+0 le remet à 100 % pour ce site."
       ],
       "actions": [
+        { "libelle": "Ouvrir le volet des favoris", "commande": "favoris" },
         { "libelle": "Replier ou déplier le rail", "commande": "rail" }
       ],
-      "mots": ["rail", "accès rapide", "acces", "favori", "favoris", "étoile", "marque-page", "signet", "replier", "barre latérale", "dossier", "dossier de favoris", "renommer un favori", "modifier un favori", "supprimer un favori", "page coupée", "trop large", "défilement horizontal", "zoom automatique"],
+      "mots": ["rail", "accès rapide", "acces", "favori", "favoris", "épingler", "épinglé", "epingler", "tuile", "gérer les favoris", "gestionnaire de favoris", "volet des favoris", "chercher un favori", "étoile", "marque-page", "signet", "replier", "barre latérale", "dossier", "dossier de favoris", "renommer un favori", "modifier un favori", "supprimer un favori", "page coupée", "trop large", "défilement horizontal", "zoom automatique"],
       "voir": ["onglets-fils", "sauvegarde"]
     },
     {
@@ -372,6 +375,7 @@ window.NOTICE = {
     { "groupe": "Pages", "touche": "Échap", "effet": "Arrêter le chargement", "action": "arret" },
     { "groupe": "Pages", "touche": "Ctrl+F", "effet": "Chercher dans la page", "action": "chercherPage" },
     { "groupe": "Pages", "touche": "Ctrl+D", "effet": "Ajouter aux favoris, ou modifier le favori de la page", "action": "favori" },
+    { "groupe": "Pages", "touche": "Ctrl+Maj+O", "effet": "Le volet de tous les favoris", "action": "favorisVolet" },
     { "groupe": "Pages", "touche": "Ctrl+P", "effet": "Imprimer ou enregistrer en PDF", "action": "imprimer" },
     { "groupe": "Pages", "touche": "Ctrl+ + / -", "effet": "Zoom avant / arrière", "action": "zoomPlus" },
     { "groupe": "Pages", "touche": "Ctrl+0", "effet": "Zoom à 100 %", "action": "zoomZero" },

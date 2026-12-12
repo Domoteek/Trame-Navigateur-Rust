@@ -244,6 +244,7 @@ impl App {
                 "domaine": urls::domaine_enregistrable(&f.url),
                 "icone": f.icone.clone().or_else(|| self.icone_connue(&f.url)),
                 "dossier": f.dossier,
+                "ajouteLe": f.ajoute_le,
             })).collect::<Vec<_>>(),
             "favorisDossiers": self.dossiers_affiches(),
             "acces": self.acces_json(),

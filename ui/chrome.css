@@ -158,6 +158,50 @@ input {
 .suggestion button.ghost { background: transparent; border-color: var(--bord); color: var(--texte-2); }
 .suggestion button:hover { filter: brightness(1.15); }
 
+/* Onglets épinglés : tuiles sous les accès rapides (variante 1A de epingles-favoris.html). */
+.epingles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0 9px 8px;
+  flex: 0 0 auto;
+}
+.epingles[hidden] { display: none; }
+.tuile-epingle {
+  position: relative;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--bord);
+  cursor: pointer;
+  padding: 0;
+}
+.tuile-epingle:hover { background: rgba(255, 255, 255, 0.09); }
+.tuile-epingle.actif { background: rgba(var(--accent-rgb), 0.18); border-color: rgba(var(--accent-rgb), 0.5); }
+.tuile-epingle .pastille { width: 20px; height: 20px; }
+.tuile-epingle.endormi .pastille { opacity: 0.5; }
+.tuile-epingle .non-lus {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--fond);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 130px) {
+  .epingles { grid-template-columns: 1fr; margin: 0 8px 6px; }
+}
+
 /* Filtre du rail (Ctrl+Maj+F) : variante 1C de docs/maquettes/rail-filtre.html. */
 .filtre-rail {
   display: flex;
@@ -1401,6 +1445,8 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 .couture .etoile:hover { background: rgba(255, 255, 255, 0.07); color: var(--texte); }
 .couture .etoile.on { color: #fbbf24; }
 .couture .etoile.on .ic { fill: currentColor; }
+/* Le volet « Favoris » est ouvert à droite (clic droit sur l'étoile). */
+.couture .etoile.volet { background: rgba(var(--accent-rgb), 0.18); }
 .couture .etoile[hidden] { display: none; }
 #btn-page { position: relative; }
 .menu-colonne.page { width: min(100%, 400px); max-height: calc(100vh - 56px); overflow-y: auto; }

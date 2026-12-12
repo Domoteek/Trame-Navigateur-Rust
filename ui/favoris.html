@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Favoris</title>
+    <link rel="stylesheet" href="palette.css" />
+    <style>
+      /* Volet « Favoris » : variante 2B de docs/maquettes/epingles-favoris.html (2026-12-12).
+         Il vit dans le panneau de droite, comme le volet Masquer. Couleurs : palette.css. */
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+        font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; border-left: 1px solid var(--bord); }
+      .tete { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 14px; }
+      .tete h1 { margin: 0; font-size: 14px; font-weight: 650; flex: 1; }
+      .tete .compte { color: var(--texte-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+      button.icone { width: 28px; height: 28px; border-radius: 8px; border: 0; background: none; color: var(--texte-2);
+        display: grid; place-items: center; cursor: pointer; padding: 0; }
+      button.icone:hover { background: rgba(255, 255, 255, 0.07); color: var(--texte); }
+      button.icone svg { width: 15px; height: 15px; }
+      button.icone[hidden] { display: none; }
+      .outils { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--bord); }
+      .ligne-outils { display: flex; gap: 8px; }
+      .champ { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px;
+        border-radius: 9px; background: rgba(255, 255, 255, 0.045); border: 1px solid var(--bord); }
+      .champ:focus-within { border-color: rgba(var(--accent-rgb), 0.55); background: rgba(var(--accent-rgb), 0.06); }
+      .champ svg { width: 14px; height: 14px; color: var(--texte-3); flex: 0 0 auto; }
+      .champ input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--texte); font: inherit; }
+      .champ input::placeholder { color: var(--texte-3); }
+      .champ .effacer { width: 20px; height: 20px; }
+      select { background: var(--surface-2); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px;
+        height: 32px; padding: 0 6px; font: inherit; font-size: 12px; }
+      .puces { display: flex; gap: 5px; flex-wrap: wrap; }
+      .puce { padding: 3px 9px; border-radius: 20px; font-size: 11.5px; background: rgba(255, 255, 255, 0.05);
+        color: var(--texte-2); cursor: pointer; border: 1px solid transparent; font-family: inherit; }
+      .puce:hover { color: var(--texte); }
+      .puce.sel { background: rgba(var(--accent-rgb), 0.16); color: var(--texte); border-color: rgba(var(--accent-rgb), 0.4); }
+      .puce.cible { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.24); }
+      .puce .n { color: var(--texte-3); margin-left: 4px; font-variant-numeric: tabular-nums; }
+      .liste { flex: 1; overflow-y: auto; padding: 6px 6px 10px; }
+      .liste::-webkit-scrollbar { width: 8px; }
+      .liste::-webkit-scrollbar-thumb { background: var(--surface-4); border-radius: 8px; }
+      .fav { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 4px 6px 4px 8px; border-radius: 9px; cursor: pointer; }
+      .fav:hover, .fav.choisi { background: rgba(255, 255, 255, 0.055); }
+      .fav.choisi { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.5); }
+      .fav.glisse { opacity: 0.45; }
+      .pastille { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center;
+        font-size: 9.5px; font-weight: 700; color: var(--fond); overflow: hidden; }
+      .pastille img { width: 18px; height: 18px; object-fit: contain; }
+      .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      .titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texte); }
+      .sous { font-size: 10.5px; color: var(--texte-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .titre input { width: 100%; background: var(--surface-2); color: var(--texte); border: 1px solid var(--accent);
+        border-radius: 6px; padding: 2px 6px; font: inherit; outline: 0; }
+      .fav .actions { display: flex; gap: 2px; opacity: 0; flex: 0 0 auto; }
+      .fav:hover .actions, .fav.choisi .actions { opacity: 1; }
+      .fav .actions button.supprimer.confirmer { width: auto; padding: 0 8px; color: var(--danger); font-size: 11.5px; font-family: inherit; }
+      mark { background: rgba(251, 191, 36, 0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
+      .vide { color: var(--texte-3); padding: 22px 16px; line-height: 1.5; font-size: 12.5px; }
+      .vide b { color: var(--texte-2); }
+      .pied { padding: 8px 14px 10px; border-top: 1px solid var(--bord); color: var(--texte-3); font-size: 11px; line-height: 1.45; }
+    </style>
+  </head>
+  <body>
+    <div class="tete">
+      <h1>Favoris</h1>
+      <span class="compte" id="compte"></span>
+      <button class="icone" id="fermer" title="Fermer le volet (Échap)" aria-label="Fermer le volet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+    <div class="outils">
+      <div class="ligne-outils">
+        <label class="champ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="recherche" type="text" placeholder="Chercher dans les favoris…" autocomplete="off" spellcheck="false" />
+          <button class="icone effacer" id="effacer" hidden title="Effacer la recherche" aria-label="Effacer la recherche">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </label>
+        <select id="tri" title="Ordre des favoris">
+          <option value="recent">Plus récents</option>
+          <option value="nom">Nom</option>
+          <option value="site">Site</option>
+        </select>
+      </div>
+      <div class="puces" id="puces"></div>
+    </div>
+    <div class="liste" id="liste"></div>
+    <div class="pied" id="pied">Clic : ouvrir · double-clic sur le nom : renommer · glisser sur un dossier : ranger.</div>
+    <script src="teintes.js"></script>
+    <script>
+      (function () {
+        const ipc = (o) => {
+          try { window.ipc.postMessage(JSON.stringify(o)); } catch (e) {}
+        };
+        let etat = null;
+        let dossier = "*"; // « * » : tous ; « - » : sans dossier
+        let choix = 0;
+        let enEdition = false;
+        let signature = "";
+        const $ = (id) => document.getElementById(id);
+
+        function elem(tag, classe, texte) {
+          const d = document.createElement(tag);
+          if (classe) d.className = classe;
+          if (texte !== undefined && texte !== null) d.textContent = String(texte);
+          return d;
+        }
+        const sansAccents = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        const mots = () => sansAccents($("recherche").value).split(/\s+/).filter(Boolean);
+
+        /** Remplace le texte d'un élément par le même, mots trouvés dans des <mark>. */
+        function surligner(noeud, liste) {
+          const texte = noeud.textContent;
+          const n = sansAccents(texte);
+          if (!liste.length || n.length !== texte.length) return;
+          const marque = new Array(texte.length).fill(false);
+          for (const m of liste) for (let i = n.indexOf(m); i >= 0; i = n.indexOf(m, i + 1)) for (let k = i; k < i + m.length; k++) marque[k] = true;
+          if (!marque.includes(true)) return;
+          noeud.textContent = "";
+          for (let i = 0; i < texte.length; ) {
+            let j = i;
+            while (j < texte.length && marque[j] === marque[i]) j++;
+            noeud.append(marque[i] ? elem("mark", null, texte.slice(i, j)) : texte.slice(i, j));
+            i = j;
+          }
+        }
+        function teinte(texte) {
+          let h = 0;
+          for (const c of texte || "?") h = (h * 31 + c.charCodeAt(0)) % 360;
+          return `hsl(${h} 60% 66%)`;
+        }
+        function pastille(f) {
+          const p = elem("span", "pastille");
+          const lettre = () => {
+            p.textContent = (f.domaine || f.titre || "?").replace(/^www\./, "").charAt(0).toUpperCase();
+            p.style.background = teinte(f.domaine);
+          };
+          if (f.icone && /^https?:|^data:/.test(f.icone)) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.src = f.icone;
+            img.onerror = () => { img.remove(); lettre(); };
+            p.append(img);
+          } else lettre();
+          return p;
+        }
+
+        const favoris = () => (etat && etat.carnet && etat.carnet.favoris) || [];
+        const dossiers = () => (etat && etat.carnet && etat.carnet.favorisDossiers) || [];
+
+        function visibles() {
+          const m = mots();
+          let l = favoris().filter((f) =>
+            (dossier === "*" || (dossier === "-" ? !f.dossier : f.dossier === dossier)) &&
+            m.every((x) => sansAccents([f.titre, f.url, f.domaine, f.dossier].join(" ")).includes(x))
+          );
+          const tri = $("tri").value;
+          if (tri === "nom") l = [...l].sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
+          else if (tri === "site") l = [...l].sort((a, b) => (a.domaine || "").localeCompare(b.domaine || "", "fr") || a.titre.localeCompare(b.titre, "fr"));
+          else l = [...l].sort((a, b) => (b.ajouteLe || 0) - (a.ajouteLe || 0));
+          return [l, m];
+        }
+
+        function enregistrer(f, changements) {
+          ipc(Object.assign({ m: "favoriEnregistrer", ancienne: f.url, url: f.url, titre: f.titre, dossier: f.dossier || "" }, changements));
+        }
+
+        function rendrePuces() {
+          const zone = $("puces");
+          zone.textContent = "";
+          const tous = favoris();
+          const liste = [["*", "Tous", tous.length]];
+          for (const d of dossiers()) liste.push([d, d, tous.filter((f) => f.dossier === d).length]);
+          const sans = tous.filter((f) => !f.dossier).length;
+          if (dossiers().length && sans) liste.push(["-", "Sans dossier", sans]);
+          for (const [id, nom, n] of liste) {
+            const p = elem("button", "puce" + (dossier === id ? " sel" : ""));
+            p.append(nom);
+            p.append(elem("span", "n", n));
+            p.dataset.dossier = id;
+            p.title = id === "*" ? "Tous les favoris" : id === "-" ? "Les favoris hors dossier — déposer ici pour sortir un favori de son dossier" : `Dossier « ${nom} » — déposer un favori ici pour l'y ranger`;
+            p.onclick = () => { dossier = id; choix = 0; rendre(true); };
+            if (id !== "*") {
+              p.ondragover = (e) => { e.preventDefault(); p.classList.add("cible"); };
+              p.ondragleave = () => p.classList.remove("cible");
+              p.ondrop = (e) => {
+                e.preventDefault();
+                p.classList.remove("cible");
+                const f = favoris().find((x) => x.url === e.dataTransfer.getData("text/plain"));
+                if (f) enregistrer(f, { dossier: id === "-" ? "" : id });
+              };
+            }
+            zone.append(p);
+          }
+          zone.hidden = liste.length < 2;
+        }
+
+        function ligne(f, m, index) {
+          const d = elem("div", "fav" + (index === choix ? " choisi" : ""));
+          d.draggable = true;
+          d.dataset.url = f.url;
+          d.title = `${f.titre}\n${f.url}\nClic : ouvrir`;
+          d.append(pastille(f));
+          const txt = elem("div", "txt");
+          const titre = elem("div", "titre", f.titre);
+          surligner(titre, m);
+          const sous = elem("div", "sous", (f.domaine || "") + (f.dossier ? " · " + f.dossier : ""));
+          surligner(sous, m);
+          txt.append(titre, sous);
+          d.append(txt);
+          const actions = elem("div", "actions");
+          const renommer = elem("button", "icone");
+          renommer.title = "Renommer";
+          renommer.setAttribute("aria-label", "Renommer");
+          renommer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+          renommer.onclick = (e) => { e.stopPropagation(); editer(f, titre); };
+          const supprimer = elem("button", "icone supprimer");
+          supprimer.title = "Supprimer ce favori";
+          supprimer.setAttribute("aria-label", "Supprimer ce favori");
+          const poubelle = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+          supprimer.innerHTML = poubelle;
+          let minuterie = null;
+          // Deux clics : le premier demande, le second supprime (3 s pour se raviser).
+          supprimer.onclick = (e) => {
+            e.stopPropagation();
+            if (supprimer.classList.contains("confirmer")) {
+              clearTimeout(minuterie);
+              ipc({ m: "favoriRetirer", url: f.url });
+              return;
+            }
+            supprimer.classList.add("confirmer");
+            supprimer.textContent = "Supprimer ?";
+            minuterie = setTimeout(() => { supprimer.classList.remove("confirmer"); supprimer.innerHTML = poubelle; }, 3000);
+          };
+          actions.append(renommer, supprimer);
+          d.append(actions);
+          d.onclick = () => { if (!enEdition) ipc({ m: "favoriOuvrir", url: f.url }); };
+          titre.ondblclick = (e) => { e.stopPropagation(); editer(f, titre); };
+          d.ondragstart = (e) => { e.dataTransfer.setData("text/plain", f.url); e.dataTransfer.effectAllowed = "move"; d.classList.add("glisse"); };
+          d.ondragend = () => d.classList.remove("glisse");
+          return d;
+        }
+
+        function editer(f, titre) {
+          enEdition = true;
+          const champ = elem("input");
+          champ.value = f.titre;
+          titre.textContent = "";
+          titre.append(champ);
+          champ.focus();
+          champ.select();
+          let fini = false;
+          const terminer = (garder) => {
+            if (fini) return;
+            fini = true;
+            enEdition = false;
+            const nouveau = champ.value.trim();
+            if (garder && nouveau && nouveau !== f.titre) enregistrer(f, { titre: nouveau });
+            else rendre(true);
+          };
+          champ.onclick = (e) => e.stopPropagation();
+          champ.onkeydown = (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") terminer(true);
+            if (e.key === "Escape") terminer(false);
+          };
+          champ.onblur = () => terminer(true);
+        }
+
+        function rendre(force) {
+          if (!etat || enEdition) return;
+          const sig = JSON.stringify([favoris(), dossiers(), dossier, $("recherche").value, $("tri").value, choix]);
+          if (!force && sig === signature) return;
+          signature = sig;
+          if (dossier !== "*" && dossier !== "-" && !dossiers().includes(dossier)) dossier = "*";
+          rendrePuces();
+          const zone = $("liste");
+          zone.textContent = "";
+          const [l, m] = visibles();
+          choix = Math.max(0, Math.min(choix, l.length - 1));
+          l.forEach((f, i) => zone.append(ligne(f, m, i)));
+          const n = favoris().length;
+          $("compte").textContent = n === 1 ? "1 favori" : `${n} favoris`;
+          $("effacer").hidden = !$("recherche").value;
+          if (!n) {
+            zone.append(Object.assign(elem("div", "vide"), { innerHTML: "Aucun favori pour l'instant. <b>Ctrl+D</b> ou l'étoile de la barre garde la page affichée." }));
+          } else if (!l.length) {
+            const v = elem("div", "vide");
+            v.append("Aucun favori ne contient « ", elem("b", null, $("recherche").value.trim()), " ».");
+            zone.append(v);
+          }
+        }
+
+        window.trame = {
+          etat(s) {
+            etat = s;
+            if (window.TrameTeintes) window.TrameTeintes.suivre(s);
+            rendre(false);
+          },
+          budget() {},
+          resultats() {},
+          toast() {},
+          focusCouture() {},
+        };
+
+        $("recherche").addEventListener("input", () => { choix = 0; rendre(true); });
+        $("tri").addEventListener("change", () => rendre(true));
+        $("effacer").addEventListener("pointerdown", (e) => e.preventDefault());
+        $("effacer").addEventListener("click", () => { $("recherche").value = ""; choix = 0; rendre(true); $("recherche").focus(); });
+        $("fermer").addEventListener("click", () => ipc({ m: "voletFavoris", ouvert: false }));
+        document.addEventListener("keydown", (e) => {
+          if (enEdition) return;
+          const [l] = visibles();
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            choix = Math.max(0, Math.min(l.length - 1, choix + (e.key === "ArrowDown" ? 1 : -1)));
+            rendre(true);
+            const c = document.querySelector(".fav.choisi");
+            if (c) c.scrollIntoView({ block: "nearest" });
+          } else if (e.key === "Enter" && l[choix]) {
+            e.preventDefault();
+            ipc({ m: "favoriOuvrir", url: l[choix].url });
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            if ($("recherche").value) { $("recherche").value = ""; choix = 0; rendre(true); }
+            else ipc({ m: "voletFavoris", ouvert: false });
+          }
+        });
+        // Le volet s'ouvre le curseur dans la recherche : on tape, on trouve.
+        window.addEventListener("load", () => $("recherche").focus());
+        ipc({ m: "pret" });
+      })();
+    </script>
+  </body>
+</html>

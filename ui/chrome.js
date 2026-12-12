@@ -574,6 +574,44 @@ function ligneAilleurs(q) {
   return b;
 }
 
+/* =================================================================== ÉPINGLÉS
+   Variante 1A de docs/maquettes/epingles-favoris.html (2026-12-12) : les onglets épinglés
+   (Gmail, une messagerie, Home Assistant) sont des tuiles sous les accès rapides, hors des fils.
+   Un accès rapide OUVRE un site ; une tuile EST un onglet ouvert. Le titre se lit au survol ;
+   un compte entre parenthèses dans le titre (« Boîte de réception (3) ») devient une pastille.
+   Clic : l'afficher ; clic droit : son menu (Désépingler). */
+let signatureOngletsEpingles = null;
+/** « (3) » ou « (12+) » au début ou dans le titre : les messages non lus que le site annonce. */
+function nonLus(titre) {
+  const m = /\((\d{1,4})\+?\)/.exec(titre || "");
+  return m && Number(m[1]) > 0 ? m[1] : "";
+}
+function rendreOngletsEpingles(s) {
+  const zone = document.getElementById("epingles");
+  if (!zone) return;
+  const liste = (s.onglets || []).filter((o) => o.epingle);
+  const signature = JSON.stringify(liste.map((o) => [o.id, o.titre, o.favicon, o.actif, o.eveille, o.domaine]));
+  if (signature === signatureOngletsEpingles) return;
+  signatureOngletsEpingles = signature;
+  zone.textContent = "";
+  zone.hidden = !liste.length;
+  for (const o of liste) {
+    const b = elem("button", "tuile-epingle" + (o.actif ? " actif" : "") + (o.eveille ? "" : " endormi"));
+    b.dataset.onglet = o.id;
+    b.title = `${o.titre || o.urlCourte}\n${o.domaine || "page interne"}\nÉpinglé — clic droit : Désépingler`;
+    b.setAttribute("aria-label", `${o.titre || o.urlCourte} (épinglé)`);
+    b.appendChild(pastilleOnglet(o));
+    const n = nonLus(o.titre);
+    if (n) b.appendChild(elem("span", "non-lus", n));
+    b.onclick = () => ipc({ m: "activer", id: o.id });
+    b.oncontextmenu = (e) => {
+      e.preventDefault();
+      ipc({ m: "menuPage", id: o.id, y: Math.round(e.clientY) });
+    };
+    zone.appendChild(b);
+  }
+}
+
 /* =================================================================== RÉCENTS
    Point 3 du plan du 2026-12-12 : un bouton de la tête du rail montre TOUS les onglets à plat,
    du plus récemment vu au plus ancien, le nom du fil en petit — pour « ce que je regardais il y
@@ -878,6 +916,7 @@ function signatureDuRail(s) {
         (o.actif ? "A" : "") +
         (o.eveille ? "E" : "") +
         (o.ancre ? "N" : "") +
+        (o.epingle ? "P" : "") +
         (o.alire ? "L" : "") +
         (o.rdv ? "R" : "") +
         (o.revenu ? "V" : "") +
@@ -1199,6 +1238,7 @@ function annulerRangement() {
 function rendreRail(s) {
   rendreSuggestion(s);
   rendreBandeAcces(s);
+  rendreOngletsEpingles(s);
   // Le compte de la revue vit sur le bouton du pied, en dehors des fils : il se rafraichit meme
   // quand la signature du rail n'a pas bouge.
   majCompteRevue(s);
@@ -1245,7 +1285,8 @@ function rendreRail(s) {
   const mots = motsDuFiltre();
   let trouves = recents ? rendreRecents(conteneur, s, mots) : 0;
   for (const f of recents ? [] : s.fils) {
-    const onglets = s.onglets.filter((o) => o.fil === f.id && !o.rdv);
+    // Les épinglés vivent dans leurs tuiles, en haut du rail, pas dans leur fil.
+    const onglets = s.onglets.filter((o) => o.fil === f.id && !o.rdv && !o.epingle);
     if (!onglets.length) continue;
     // Filtre : les onglets qui correspondent (tous, sans filtre).
     const bons = mots.length ? new Set(onglets.filter((o) => ongletCorrespond(o, f.nom, mots)).map((o) => o.id)) : null;
@@ -1568,7 +1609,7 @@ const REVUE_INFINI = 10 * 365 * 86400;
 
 function ongletsDeLaRevue(s) {
   return (s.onglets || [])
-    .filter((o) => !o.rdv && !revueGardes.has(o.id))
+    .filter((o) => !o.rdv && !o.epingle && !revueGardes.has(o.id))
     .filter((o) => (o.derniereVisite == null ? REVUE_INFINI : o.derniereVisite) >= REVUE_SEUIL);
 }
 
@@ -2441,7 +2482,10 @@ function rendreBarre(s) {
   const etoile = document.getElementById("btn-favori");
   etoile.hidden = !carnet.pageWeb;
   etoile.classList.toggle("on", !!carnet.favori);
-  etoile.title = carnet.favori ? "Modifier le favori : nom, dossier, supprimer (Ctrl+D)" : "Ajouter aux favoris (Ctrl+D)";
+  etoile.title =
+    (carnet.favori ? "Modifier le favori : nom, dossier, supprimer (Ctrl+D)" : "Ajouter aux favoris (Ctrl+D)") +
+    "\nClic droit : tous les favoris (Ctrl+Maj+O)";
+  etoile.classList.toggle("volet", !!s.voletFavoris);
   const badgePage = document.getElementById("page-badge");
   badgePage.hidden = !carnet.guetsNonVus;
   badgePage.textContent = carnet.guetsNonVus || "";
@@ -2921,10 +2965,18 @@ function rendreMenuPage(s) {
         : lignePage("Couper le son", "cet onglet seulement", "muet", { m: "muet", id: actif.id })
     );
     colonne.appendChild(
-      actif.ancre
-        ? lignePage("Détacher", "l'onglet redevient sensible à la veille", "pin", { m: "ancrer", id: actif.id, actif: false }, "on")
-        : lignePage("Ancrer", "cet onglet ne refroidit jamais, il reste éveillé", "pin", { m: "ancrer", id: actif.id, actif: true })
+      actif.epingle
+        ? lignePage("Désépingler", "l'onglet retourne dans son fil", "pin", { m: "epingler", id: actif.id, actif: false }, "on")
+        : lignePage("Épingler", "une tuile en haut du rail, toujours ouverte, jamais fermée par erreur", "pin", { m: "epingler", id: actif.id, actif: true })
     );
+    // L'ancre n'a plus de sens sur un épinglé : il ne s'endort déjà jamais.
+    if (!actif.epingle) {
+      colonne.appendChild(
+        actif.ancre
+          ? lignePage("Détacher", "l'onglet redevient sensible à la veille", "cible", { m: "ancrer", id: actif.id, actif: false }, "on")
+          : lignePage("Ancrer", "cet onglet ne refroidit jamais, il reste éveillé", "cible", { m: "ancrer", id: actif.id, actif: true })
+      );
+    }
     colonne.appendChild(
       actif.alire
         ? lignePage("Retirer de « à lire »", "", "livre", { m: "alire", id: actif.id, actif: false }, "on")
@@ -3296,6 +3348,12 @@ function brancherBarre() {
     if (etat) rendreExtensions(etat);
   };
   document.getElementById("btn-reglages").onclick = () => ipc({ m: "ouvrirReglages" });
+  // Clic droit sur l'étoile : le volet de tous les favoris (variante 2B, 2026-12-12).
+  document.getElementById("btn-favori").oncontextmenu = (e) => {
+    e.preventDefault();
+    fermerPanneau();
+    ipc({ m: "voletFavoris" });
+  };
   document.getElementById("btn-favori").onclick = (e) => {
     e.stopPropagation();
     // Second clic sur l'etoile, fenetre ouverte : elle se referme (en gardant ce qui est tape).
