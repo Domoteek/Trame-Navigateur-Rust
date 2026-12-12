@@ -2419,6 +2419,17 @@ Banc `outils/eprouver-filtre-rail.mjs [--capture dossier]` 17/17 (frappe et touc
 Ranger, Défaire, accès rapide GitHub qui rejoint github.com, session relue) ; `tester-ui`
 143/143 ; `cargo test` 324. Pas encore vu par Clément dans sa vraie fenêtre.
 
+## 27. 2026-12-12 — Un journal qui ne déborde plus (plan d'amélioration, points 1 et 2)
+
+Relevé du journal de Clément : 10 Mo, 181 000 lignes depuis le 22/11, dont **153 000** « taille
+de fenetre : (1920, 1032) -> 144x19 » — le garde-fou de taille de `rafraichir` comparait à chaque
+seconde la taille symbolique d'une fenêtre RÉDUITE, que `redimensionner` ignore exprès. Il se tait
+désormais quand la fenêtre est réduite. Le journal tourne à 2 Mo (`trame.log` → `trame.log.1`,
+mesuré une ligne sur 200 et au démarrage). Et `trame://localhost/favicon.ico` sert l'icône de
+Trame (`ressources/trame.ico` embarquée) : 40 alertes « 404 » en moins, une par page interne.
+Banc `outils/eprouver-journal.mjs` (réduit par ShowWindowAsync 7, sans focus) : 5/5, et 1/5 sur
+le binaire 0.4.130 installé ; `cargo test` 326.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -3569,8 +3569,13 @@ impl App {
         // Garde-fou de taille : si un evenement de redimensionnement s'est perdu (fenetre
         // deplacee entre deux ecrans, maximisation, changement de DPI), les webviews
         // garderaient l'ancienne taille et la page serait rognee. On compare, on reapplique.
+        // Jamais quand la fenêtre est réduite : sa taille symbolique (144x19) ne correspond
+        // jamais, `redimensionner` l'ignore, et la ligne revenait chaque seconde — 153 000
+        // lignes dans le journal de Clément au 2026-12-11.
         let taille = self.window.inner_size();
-        if taille.width != self.derniere_taille.0 || taille.height != self.derniere_taille.1 {
+        if !self.window.is_minimized()
+            && (taille.width != self.derniere_taille.0 || taille.height != self.derniere_taille.1)
+        {
             info!(
                 "taille de fenetre : {:?} -> {}x{}",
                 self.derniere_taille, taille.width, taille.height

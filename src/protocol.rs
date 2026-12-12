@@ -65,9 +65,21 @@ fn icone_extension(chemin: &str) -> Option<PathBuf> {
     image.then_some(fichier)
 }
 
+/// L'icône de Trame, demandée d'office par le moteur pour chaque page interne : sans elle,
+/// une alerte « 404 favicon.ico » à chaque ouverture de Réglages ou d'un nouvel onglet.
+const FAVICON: &[u8] = include_bytes!("../ressources/trame.ico");
+
 /// Construit la reponse HTTP pour une requete du protocole `trame:`.
 pub fn repondre(racine_ui: &Path, uri: &str) -> Response<Cow<'static, [u8]>> {
     let chemin = chemin_demande(uri);
+    if chemin == "/favicon.ico" {
+        return Response::builder()
+            .status(200)
+            .header(header::CONTENT_TYPE, "image/x-icon")
+            .header(header::CACHE_CONTROL, "max-age=86400")
+            .body(Cow::Borrowed(FAVICON))
+            .unwrap_or_else(|_| texte(500, "text/plain", "erreur de construction".into()));
+    }
     let trouve = if chemin.starts_with("/ext-icone/") {
         icone_extension(&chemin)
     } else if chemin.starts_with("/zap-apercu/") {
@@ -187,6 +199,16 @@ mod tests {
         // racine est donc le seul rempart.
         assert!(resoudre(&racine, "/C:/Windows/win.ini").is_none());
         assert!(resoudre(&racine, "/C:\\Windows\\win.ini").is_none());
+    }
+
+    #[test]
+    fn l_icone_de_trame_est_servie_aux_pages_internes() {
+        let r = repondre(Path::new("."), "trame://localhost/favicon.ico");
+        assert_eq!(r.status(), 200);
+        assert_eq!(r.headers()[header::CONTENT_TYPE], "image/x-icon");
+        assert!(r.body().len() > 1000);
+        // Avec l'adresse que wry réécrit sous Windows.
+        assert_eq!(repondre(Path::new("."), "http://trame.localhost/favicon.ico").status(), 200);
     }
 
     #[test]
