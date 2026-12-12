@@ -2667,6 +2667,21 @@ version d'avant repasse à vitesse normale. Notice corrigée. Test `tester-ui` �
 (144/144 ; échoue sur 3.1.0 : « remis à ×16 »). L'extension livrée plus récente remplace celle
 du profil au démarrage (3.1.0 gardée dans `extensions-anciennes`).
 
+## 40. 2026-12-12 — Les boutons gardent leur nom pour un lecteur d'écran (point 8)
+
+Mesure par l'arbre d'accessibilité de Chromium (`outils/eprouver-accessibilite.mjs`, CDP
+`Accessibility.getFullAXTree` — ce que lisent Narrateur et NVDA) : au départ, aucun bouton sans
+nom (le `title` en tient lieu). Mais après un passage de la souris, 25 boutons du rail et de la
+barre devenaient muets (Nouvel onglet, Récents, Retour, Recharger, Réglages, croix…) : les
+infobulles de Trame (`ui/bulles.js`) déplacent le `title` vers `data-bulle` pour faire taire la
+bulle de Windows, sans le rendre.
+
+`bulles.js` : en déplaçant le `title`, sa première ligne devient l'`aria-label` d'un élément sans
+texte visible (`innerText` : le bouton Téléchargements a un badge caché) ni nom à lui ; un
+`title` réécrit ensuite par la page (l'étoile) met ce nom à jour (MutationObserver). Banc :
+0 sans nom avant et après survol, le nom suit un `title` réécrit (25 sur le binaire d'avant).
+`tester-ui` 144/144, banc des infobulles bon, bancs du rail bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

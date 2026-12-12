@@ -174,9 +174,23 @@
     let chezHote = false;
     let delegue = false;
 
+    // Le `title` servait aussi de NOM au lecteur d'écran (Narrateur, NVDA) pour un bouton qui
+    // n'a qu'une icône. En le retirant au survol, le bouton devenait muet : 25 boutons du rail et
+    // de la barre après un passage de la souris (`outils/eprouver-accessibilite.mjs`,
+    // 2026-12-12). La première ligne du texte devient donc son `aria-label` — sauf s'il a déjà un
+    // nom à lui (texte visible ou `aria-label` posé par la page).
+    const nommer = (e, texte) => {
+      const notreNom = e.dataset.bulleNom === "1";
+      if (!notreNom && (e.hasAttribute("aria-label") || (e.innerText || "").trim())) return;
+      const nom = texte.split("\n")[0].trim();
+      if (!nom) return;
+      e.setAttribute("aria-label", nom);
+      e.dataset.bulleNom = "1";
+    };
     const texteDe = (e) => {
       if (e.title) {
         e.dataset.bulle = e.title;
+        nommer(e, e.title);
         e.removeAttribute("title");
       }
       return e.dataset.bulle || "";
@@ -287,6 +301,15 @@
       void bulle.offsetWidth;
       bulle.classList.add("visible");
     }
+
+    // Une page qui réécrit le `title` d'un bouton déjà nommé (l'étoile : « Ajouter » puis
+    // « Modifier le favori ») : son nom suit, sans attendre le prochain survol.
+    new MutationObserver((changements) => {
+      for (const c of changements) {
+        const e = c.target;
+        if (e.dataset && e.dataset.bulleNom === "1" && e.title) nommer(e, e.title);
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["title"], subtree: true });
 
     document.addEventListener("pointerover", (ev) => {
       const e = ev.target.closest && ev.target.closest("[title], [data-bulle]");
