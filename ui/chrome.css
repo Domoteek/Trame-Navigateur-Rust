@@ -1446,7 +1446,9 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 .couture .etoile.on { color: #fbbf24; }
 .couture .etoile.on .ic { fill: currentColor; }
 /* Le volet « Favoris » est ouvert à droite (clic droit sur l'étoile). */
-.couture .etoile.volet { background: rgba(var(--accent-rgb), 0.18); }
+/* « volet-ouvert », jamais « volet » : cette classe est déjà le panneau des capsules (position
+   absolue, inset 0) — l'étoile partait à gauche de l'adresse (constat de Clément, 2026-12-12). */
+.couture .etoile.volet-ouvert { background: rgba(var(--accent-rgb), 0.18); }
 .couture .etoile[hidden] { display: none; }
 #btn-page { position: relative; }
 .menu-colonne.page { width: min(100%, 400px); max-height: calc(100vh - 56px); overflow-y: auto; }

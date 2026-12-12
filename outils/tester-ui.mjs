@@ -3813,7 +3813,8 @@ async function suite() {
     }
     // Le coeur, ses outils (favoris, rendez-vous, cote a cote, guets : `src/app/outils.rs`) et
     // la barre de la fenetre (`src/app/fenetre.rs`).
-    const app = ["app.rs", path.join("app", "outils.rs"), path.join("app", "fenetre.rs"), path.join("app", "aide.rs"), path.join("app", "depannage.rs"), path.join("app", "nouveautes.rs")]
+    // Depuis le 2026-12-12, app.rs est découpé en sous-modules : on lit tout `src/app/`.
+    const app = ["app.rs", ...fs.readdirSync(path.join(RACINE, "src", "app")).filter((f) => f.endsWith(".rs")).map((f) => path.join("app", f))]
       .map((f) => fs.readFileSync(path.join(RACINE, "src", f), "utf8"))
       .join("\n");
     const traites = new Set();

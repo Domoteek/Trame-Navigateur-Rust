@@ -2520,6 +2520,28 @@ Banc `outils/eprouver-epingles-favoris.mjs [--capture dossier]` 22/22 ; `tester-
 `cargo test` 332 ; bancs rail 24/24, journal 5/5, Nouveautés bons (ce dernier a échoué une fois
 juste après les autres bancs, sans message, puis passé : port encore pris, sans doute).
 
+## 32. 2026-12-12 — `app.rs` découpé (point 9), et l'étoile qui partait à gauche
+
+**Découpage** : `src/app.rs` (9 888 lignes, un seul `impl App` de 8 200 lignes) passe à 2 048
+lignes ; ses sections vont, telles quelles, dans `src/app/` : `demarrage`, `geometrie`,
+`onglets`, `battement`, `etat`, `evenements`, `messages` (`traiter_ipc`), `commandes`,
+`zappeur`, `sauvegarde_profil`, `cloisons`. Seul changement de code : les méthodes déplacées
+passent en `pub(super)`. Vérifié mécaniquement : les 9 557 lignes non vides d'avant se
+retrouvent toutes, à la visibilité près. Rien d'autre ne bouge : `app.rs` garde la structure
+`App`, le constructeur, les accès rapides, les fonctions libres, les constantes et les tests.
+Le test de contrat de `tester-ui` lit désormais tout `src/app/` (il ne lisait qu'une liste fixe).
+
+**Bug vu par Clément sur 0.4.135** : clic droit sur l'étoile → l'étoile sautait à gauche de
+l'adresse. La classe posée pour « volet ouvert » s'appelait `volet`, déjà le panneau des
+capsules (`position: absolute; inset: 0`). Renommée `volet-ouvert` ; le banc des épinglés
+vérifie maintenant que l'étoile reste à droite, sans `position: absolute`.
+
+**Banc des Nouveautés fiabilisé** : il échouait une fois sur deux (saisie de la Couture envoyée
+avant que la barre ait son document) ; il attend la barre et renavigue au besoin — 4/4.
+
+`cargo test` 332 ; `tester-ui` 143/143 ; bancs rail 24/24, épinglés et favoris 22/22, journal
+5/5, rangement des groupes, ajustement à la largeur, Nouveautés : bons.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

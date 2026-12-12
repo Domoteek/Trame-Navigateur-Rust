@@ -209,7 +209,8 @@ async function principale() {
     const ordre = await volet.evaluer(`[...document.querySelectorAll(".fav .titre")].map((n) => n.textContent)`);
     await capturer(volet, "volet-favoris.png");
     verifier(ordre[0].startsWith("ESPHome") && ordre[2].startsWith("Rust"), "plus récents d'abord", JSON.stringify(ordre));
-    verifier(await barre.evaluer(`document.getElementById("btn-favori").classList.contains("volet")`), "l'étoile de la barre montre le volet ouvert");
+    const etoile = await barre.evaluer(`(() => { const e = document.getElementById("btn-favori"); const r = e.getBoundingClientRect(); const c = document.getElementById("couture").getBoundingClientRect(); return { allumee: e.classList.contains("volet-ouvert"), position: getComputedStyle(e).position, aDroite: r.left > c.left + c.width / 2 }; })()`);
+    verifier(etoile.allumee && etoile.position !== "absolute" && etoile.aDroite, "l'étoile montre le volet ouvert, et reste à sa place (à droite de l'adresse)", JSON.stringify(etoile));
     verifier(await volet.evaluer(`document.activeElement && document.activeElement.id === "recherche"`), "le curseur est dans la recherche");
     verifier(await volet.evaluer(`getComputedStyle(document.getElementById("effacer")).display === "none"`), "pas de croix tant que la recherche est vide");
 
@@ -259,10 +260,10 @@ async function principale() {
     // Échap ferme le volet ; Ctrl+Maj+O le rouvre.
     await volet.evaluer(`document.activeElement && document.activeElement.blur()`);
     await volet.touche("Escape", "Escape", 0, 27);
-    await barre.attendre(`!document.getElementById("btn-favori").classList.contains("volet")`, "Échap ferme le volet");
+    await barre.attendre(`!document.getElementById("btn-favori").classList.contains("volet-ouvert")`, "Échap ferme le volet");
     verifier(true, "Échap ferme le volet");
     await rail.touche("O", "KeyO", 2 | 8, 79);
-    await barre.attendre(`document.getElementById("btn-favori").classList.contains("volet")`, "Ctrl+Maj+O rouvre le volet");
+    await barre.attendre(`document.getElementById("btn-favori").classList.contains("volet-ouvert")`, "Ctrl+Maj+O rouvre le volet");
     verifier(true, "Ctrl+Maj+O rouvre le volet");
   } finally {
     for (const c of ws) {

@@ -2485,7 +2485,7 @@ function rendreBarre(s) {
   etoile.title =
     (carnet.favori ? "Modifier le favori : nom, dossier, supprimer (Ctrl+D)" : "Ajouter aux favoris (Ctrl+D)") +
     "\nClic droit : tous les favoris (Ctrl+Maj+O)";
-  etoile.classList.toggle("volet", !!s.voletFavoris);
+  etoile.classList.toggle("volet-ouvert", !!s.voletFavoris);
   const badgePage = document.getElementById("page-badge");
   badgePage.hidden = !carnet.guetsNonVus;
   badgePage.textContent = carnet.guetsNonVus || "";
