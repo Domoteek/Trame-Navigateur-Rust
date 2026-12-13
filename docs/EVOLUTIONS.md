@@ -2837,6 +2837,40 @@ extension », qui vérifie le message envoyé) ; et `outils/eprouver-panneau-ext
 binaire avec Bitwarden : trois assertions de plus, le journal montre « panneau droit ferme (extension
 …) » puis la popup qui se rouvre.
 
+## 49. 2026-12-13 — Un onglet épinglé garde son site, et le panneau d'une extension a une taille
+
+**Signalé par Clément** : « quand je navigue sur un lien épinglé et qu'à l'intérieur je vais sur un autre
+site, ça me propose de remplacer le lien épinglé ». Mesure : Trame ne *proposait* rien (aucun message) —
+la tuile **changeait de site** toute seule, et la session enregistrait la nouvelle adresse, donc au
+redémarrage l'épinglé rouvrait l'autre site. Choix de Clément : **A, l'épinglé garde son site**.
+
+- **Garde de navigation** (`src/app/demarrage.rs`) : pour un onglet épinglé, une navigation vers un autre
+  domaine enregistrable est **refusée**, et l'événement `EpingleHorsSite` ouvre l'adresse dans un onglet
+  **normal**. La tuile ne bouge pas.
+- **Deux cartes partagées** (`src/app.rs`) : `sites_epingles` (le site de chaque épinglé, tenu à jour au
+  battement — le premier site vu est celui de l'épinglage ou de la restauration) et `navigations_voulues`
+  (les navigations **demandées** pour un onglet, posées par `naviguer_dedans`). Sans la seconde, taper une
+  adresse dans la barre depuis un épinglé aurait ouvert un onglet de plus : on l'a demandée *là*.
+- **Ce qui se voit** : un toast dit ce qui vient de se passer (« le lien s'ouvre dans un nouvel onglet,
+  l'épinglé garde son site »), et la Notice l'explique.
+
+**Joko (v2.2.9) n'affiche plus sa fenêtre — diagnostiqué, NON corrigé.** Sa fenêtre n'est pas un popup
+d'action : elle est demandée **depuis la page**, sans taille, et Trame la prend pour un popunder
+(« onglet 1 : fenêtre surgissante vers un autre site bloquée : joko.com »). WebView2 ne dit pas à Trame
+d'où vient la demande : impossible de distinguer un lien de l'extension d'une pub. À trancher : une liste
+de fenêtres autorisées, ou « Ouvrir à côté ».
+
+Deux corrections de robustesse trouvées en chemin, elles livrées : le panneau d'une extension reçoit une
+**taille d'attente 400 × 600** avant sa première mesure (il naissait à 1 px de large, la page ne pouvait
+pas se dessiner, donc ne se mesurait pas, donc restait à 120 × 80 — cercle vicieux constaté sur Joko), et
+une mesure **implausible** (< 100 × 80) ne réduit plus le panneau. Bitwarden, qui rapporte 330 × 600,
+n'est pas touché.
+
+**Éprouvé** : `cargo test` **335/335**, `tester-ui` **147/147**, et un banc neuf
+`outils/eprouver-epingle-hors-site.mjs` (8 vérifications, sur le vrai binaire : l'épinglé reste sur son
+site, le lien part dans un onglet normal, la barre d'adresse navigue dans l'épinglé). Il rejoint
+`tout-eprouver` derrière `--reseau` (il visite example.com/.org/.net).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

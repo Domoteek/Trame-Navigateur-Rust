@@ -127,6 +127,12 @@ pub enum UserEvent {
         onglet: TabId,
         url: String,
     },
+    /// Un onglet EPINGLE a voulu quitter son site (lien suivi dedans) : la navigation a ete
+    /// refusee, l'adresse part dans un onglet normal et la tuile garde son site (2026-12-13).
+    EpingleHorsSite {
+        onglet: TabId,
+        url: String,
+    },
     /// Trame est-il le navigateur par defaut de Windows ? (lu en arriere-plan)
     ParDefaut(bool),
     /// L'apercu a navigue (lien suivi dedans) : son adresse courante.
@@ -402,6 +408,13 @@ pub struct App {
     /// Portier « tunnel obligatoire » : `true` quand le reglage est allume ET qu'aucun tunnel n'est
     /// monte. Partage avec les gardes de navigation, qui refusent alors tout site.
     tunnel_bloque: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Le site de chaque onglet EPINGLE, partage avec les gardes de navigation. Choix de Clement
+    /// (2026-12-13) : un epingle garde SON site — un lien vers un autre site s'ouvre dans un onglet
+    /// normal, la tuile ne se fait pas remplacer en douce.
+    sites_epingles: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<TabId, String>>>,
+    /// Les navigations DEMANDEES pour un onglet (barre d'adresse, Couture) : elles se font dans
+    /// l'onglet, meme epingle, parce qu'on l'a demande. Consommees par le garde de navigation.
+    navigations_voulues: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<TabId>>>,
     /// Le tunnel monte, s'il y en a un (sa description), et l'instant de la derniere verification.
     tunnel: Option<String>,
     tunnel_verifie: u64,
@@ -1036,6 +1049,8 @@ impl App {
                 std::sync::atomic::AtomicBool::new(true),
             )),
             tunnel_bloque: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            sites_epingles: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+            navigations_voulues: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
             tunnel: None,
             tunnel_verifie: 0,
             tunnel_actif,

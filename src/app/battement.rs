@@ -123,6 +123,24 @@ impl App {
             self.redimensionner();
         }
 
+        // Le site de chaque onglet EPINGLE, tenu a jour pour le garde de navigation (un epingle
+        // garde son site, choix de Clement du 2026-12-13). Le premier site vu est celui de
+        // l'epinglage ou de la restauration ; il ne suit PAS une navigation explicite dans la
+        // barre d'adresse, sinon la tuile se ferait remplacer en douce — c'est le defaut d'origine.
+        let epingles: Vec<(TabId, String)> = self
+            .session
+            .onglets
+            .iter()
+            .filter(|o| o.epingle)
+            .map(|o| (o.id, o.domaine()))
+            .collect();
+        if let Ok(mut carte) = self.sites_epingles.lock() {
+            carte.retain(|id, _| epingles.iter().any(|(i, _)| i == id));
+            for (id, site) in &epingles {
+                carte.entry(*id).or_insert_with(|| site.clone());
+            }
+        }
+
         if !self.epingles_reveilles && now.saturating_sub(self.demarrage_ms) > 5_000 {
             self.epingles_reveilles = true;
             let dormants: Vec<TabId> = self

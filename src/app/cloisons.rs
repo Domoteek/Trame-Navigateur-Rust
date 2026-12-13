@@ -378,7 +378,13 @@ impl App {
         }
         self.panneau_extension = Some(id.to_string());
         self.zap_montre_extension = true;
-        self.popup_taille = None;
+        // Taille d'attente : celle d'une fenetre d'action de Chrome (400 x 600, plafond 800 x 600).
+        // SANS elle, le panneau naissait a 1 px de large, la page de l'extension ne pouvait pas se
+        // dessiner (body 0 x 0), donc elle ne rapportait aucune taille, donc le panneau restait a
+        // 120 x 80 : un cercle vicieux. Constat du 2026-12-13 sur Joko (v2.2.9), qui n'affiche
+        // rien ; Bitwarden, lui, rapporte 330 x 600 et n'a jamais eu le probleme. La mesure faite
+        // ensuite par le battement (`MESURE_POPUP`) remplace cette taille d'attente.
+        self.popup_taille = Some((400.0, 600.0));
         self.zap_ouvert = true;
         self.appliquer_geometrie();
         if let Some(w) = &self.zap {

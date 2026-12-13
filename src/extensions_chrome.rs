@@ -486,9 +486,20 @@ const ADAPTATEUR: &str = r#"/* trame-adaptateur v2 */
   const creer = w.create.bind(w);
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
   const adapte = function (options, rappel) {
+    // Une fenetre demandee par l'EXTENSION n'a pas toujours de taille : Joko (v2.2.9) appelle
+    // `chrome.windows.create({url})` sans dimensions. Sans taille, Trame prend la demande pour un
+    // popunder de page et la BLOQUE (« Fenêtre surgissante bloquée : joko.com », mesure du
+    // 2026-12-13) : l'extension n'affichait plus rien. Une taille par defaut la fait passer pour
+    // ce qu'elle est — une fenetre de l'extension. Cet adaptateur ne vit QUE dans les extensions :
+    // une page web ne peut pas s'en servir pour forcer une popup.
+    const opts = Object.assign({}, options || {});
+    if (opts.width === undefined && opts.height === undefined) {
+      opts.width = 420;
+      opts.height = 640;
+    }
     const promesse = (async () => {
       const avant = new Set((await w.getAll()).map((f) => f.id));
-      const reponse = await creer(options || {});
+      const reponse = await creer(opts);
       if (reponse && reponse.id !== undefined) return reponse;
       for (let i = 0; i < 60; i++) {
         const nouvelle = (await w.getAll({ populate: true })).find((f) => !avant.has(f.id));

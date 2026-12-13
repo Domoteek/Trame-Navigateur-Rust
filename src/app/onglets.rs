@@ -162,6 +162,14 @@ impl App {
         if self.trouver(id).is_none() {
             return;
         }
+        // Navigation DEMANDEE pour cet onglet (barre d'adresse, Couture, commande) : meme s'il est
+        // epingle, elle se fait ici — l'epingle ne renvoie vers un nouvel onglet que les liens
+        // suivis DANS la page (garde de navigation, `sites_epingles`).
+        if url.starts_with("http") {
+            if let Ok(mut voulues) = self.navigations_voulues.lock() {
+                voulues.insert(id);
+            }
+        }
         // Portier « tunnel obligatoire » : meme regle que pour un onglet neuf.
         let url = if self.tunnel_bloque(&url) {
             info!("portier tunnel : {url} remplace par la page du tunnel");

@@ -419,10 +419,40 @@ impl App {
     pub(super) fn garde_navigation(&self, origine: Option<TabId>) -> impl Fn(String) -> bool + 'static {
         let proxy = self.proxy.clone();
         let tunnel = self.tunnel_bloque.clone();
+        let sites_epingles = self.sites_epingles.clone();
+        let navigations_voulues = self.navigations_voulues.clone();
         move |url: String| {
             if urls::interne_chromium(&url) {
                 let _ = proxy.send_event(UserEvent::NavigationRefusee(url));
                 return false;
+            }
+            // Onglet EPINGLE : il garde son site (choix de Clement, 2026-12-13). Un lien suivi
+            // dedans qui mene ailleurs est refuse ici — la tuile ne se fait plus remplacer en
+            // douce — et l'adresse part dans un onglet normal. Sauf si la navigation a ete
+            // DEMANDEE pour cet onglet (barre d'adresse, Couture) : la, on l'a voulue ici.
+            if let Some(id) = origine {
+                let demandee = navigations_voulues
+                    .lock()
+                    .map(|mut v| v.remove(&id))
+                    .unwrap_or(false);
+                let attendu = sites_epingles.lock().ok().and_then(|c| c.get(&id).cloned());
+                if !demandee {
+                    if let Some(site_epingle) = attendu {
+                        let vise = urls::domaine_enregistrable(&url);
+                        let dedans = vise.is_empty()
+                            || vise == site_epingle
+                            || url.starts_with("chrome-extension://")
+                            || urls::interne_ou_locale(&url);
+                        if !dedans {
+                            info!(
+                                "onglet {id} : epingle ({site_epingle}) -> hors de son site, nouvel onglet : {}",
+                                urls::affichage_court(&url)
+                            );
+                            let _ = proxy.send_event(UserEvent::EpingleHorsSite { onglet: id, url });
+                            return false;
+                        }
+                    }
+                }
             }
             // Portier « tunnel obligatoire » : aucun site ne s'ouvre tant qu'aucun tunnel n'est
             // monte. Les pages internes (reglages, tunnel, nouvel onglet) restent joignables,

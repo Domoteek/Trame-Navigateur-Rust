@@ -334,21 +334,42 @@ impl App {
                     }
                 }
             }
+            UserEvent::EpingleHorsSite { onglet, url } => {
+                // L'epingle garde son site (choix de Clement, 2026-12-13) : l'adresse refusee
+                // part dans un onglet NORMAL, sinon le clic serait perdu. On le dit une fois,
+                // parce que la page ne bouge pas et que ca surprend.
+                info!(
+                    "onglet {onglet} : epingle, hors de son site -> nouvel onglet ({})",
+                    urls::affichage_court(&url)
+                );
+                self.signaler("Onglet épinglé : le lien s'ouvre dans un nouvel onglet, l'épinglé garde son site.");
+                self.ouvrir_onglet(url, Declencheur::Lien, None);
+            }
             UserEvent::Log(ligne) => info!("{ligne}"),
             UserEvent::CacherDiffere(ids) => self.cacher_differe(ids),
             UserEvent::Installation { libelle, issue } => self.fin_installation(libelle, issue),
             UserEvent::Sauvegarde(issue) => self.fin_sauvegarde(issue),
             UserEvent::MajTelechargee { chemin, version } => self.maj_telechargee(chemin, version),
             UserEvent::TaillePopup { largeur, hauteur } => {
-                // Bornes d'une fenetre d'action de Chrome : 25 a 800 px de large, 25 a 600 de haut.
-                let taille = (largeur.clamp(120.0, 800.0), hauteur.clamp(80.0, 600.0));
-                let change = self
-                    .popup_taille
-                    .map(|(l, h)| (l - taille.0).abs() > 2.0 || (h - taille.1).abs() > 2.0)
-                    .unwrap_or(true);
-                if change && self.panneau_extension.is_some() {
-                    self.popup_taille = Some(taille);
-                    self.appliquer_geometrie();
+                // Une fenetre d'action de Chrome va de 25 a 800 px de large, 25 a 600 de haut.
+                // Mais une mesure PLUS PETITE qu'une popup plausible n'est pas une popup minuscule :
+                // c'est une page qui n'a pas encore de mise en page (body a 0 x 0). La ramener a
+                // 120 x 80 donnait une lame invisible — Joko (v2.2.9) n'affichait plus rien, mesure
+                // du 2026-12-13 (16 x 16 rapportes). On garde donc la taille courante, et on le dit.
+                if largeur < 100.0 || hauteur < 80.0 {
+                    if self.panneau_extension.is_some() {
+                        info!("popup d'extension : taille non mesurable ({largeur} x {hauteur}), taille gardee");
+                    }
+                } else {
+                    let taille = (largeur.clamp(120.0, 800.0), hauteur.clamp(80.0, 600.0));
+                    let change = self
+                        .popup_taille
+                        .map(|(l, h)| (l - taille.0).abs() > 2.0 || (h - taille.1).abs() > 2.0)
+                        .unwrap_or(true);
+                    if change && self.panneau_extension.is_some() {
+                        self.popup_taille = Some(taille);
+                        self.appliquer_geometrie();
+                    }
                 }
             }
             UserEvent::CloisonAlignee {
