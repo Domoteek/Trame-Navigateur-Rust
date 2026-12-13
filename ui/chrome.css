@@ -1595,7 +1595,11 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
   border-radius: 999px;
   font-size: 10px;
   font-weight: 600;
-  color: #cbbcfc;
+  /* Le TEXTE suit la teinte comme le fond : la teinte « Dynamique » remplace `--accent-2` par la
+     couleur du site, et un violet ecrit en dur restait violet dans une pastille ambre (mesure du
+     2026-12-13 : `rgb(203, 188, 252)` sur un fond `rgba(251, 191, 36, 0.16)`). Avec la teinte par
+     defaut, le melange redonne la meme couleur qu'avant (207, 197, 252 contre 203, 188, 252). */
+  color: color-mix(in srgb, rgb(var(--accent-2-rgb)) 45%, #ffffff);
   background: rgba(var(--accent-2-rgb), 0.16);
   box-shadow: inset 0 0 0 1px rgba(var(--accent-2-rgb), 0.3);
   overflow: hidden;
