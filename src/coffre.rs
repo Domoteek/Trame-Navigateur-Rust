@@ -88,7 +88,10 @@ mod tests {
         assert!(dechiffrer(&bloc, "un autre mot de passe").is_err(), "mauvais mot de passe refusé");
         let mut abime = bloc.clone();
         let d = abime["donnees"].as_str().unwrap().to_string();
-        abime["donnees"] = Value::String(format!("A{}", &d[1..]));
+        // Un caractère VRAIMENT différent : remplacer par « A » un « A » ne retouchait rien
+        // (une fois sur 64, le test échouait au hasard — vu le 2026-12-13).
+        let autre = if d.starts_with('A') { 'B' } else { 'A' };
+        abime["donnees"] = Value::String(format!("{autre}{}", &d[1..]));
         assert!(dechiffrer(&abime, "un bon mot de passe").is_err(), "fichier retouché refusé");
         let mut lourd = bloc.clone();
         lourd["tours"] = json!(4_000_000_000u64);
