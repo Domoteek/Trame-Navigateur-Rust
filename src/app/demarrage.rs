@@ -740,6 +740,7 @@ impl App {
         let p_charge = self.proxy.clone();
         let p_ipc = self.proxy.clone();
         let p_fenetre = self.proxy.clone();
+        let autorisees = self.fenetres_autorisees.clone();
 
         // Ce garde sert UN onglet : c'est lui qui sera montre sur la page du tunnel si un site
         // est refuse (un onglet laisse noir ne se recharge pas tout seul).
@@ -812,6 +813,17 @@ impl App {
                 });
             })
             .with_new_window_req_handler(move |url, f| {
+                // Fenetre AUTORISEE par l'utilisateur (2026-12-13) : une extension qui ouvre une
+                // fenetre depuis la page est indistinguable d'une pub pour WebView2, donc c'est lui
+                // qui l'autorise, une fois, depuis le toast. Sans ce test, Joko n'affichait plus
+                // rien : sa fenetre part de la page, sans taille.
+                if fenetre_autorisee(&url, &autorisees) {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "onglet {id} : fenetre autorisee pour ce site -> accordee : {}",
+                        urls::domaine_enregistrable(&url)
+                    )));
+                    return NewWindowResponse::Allow;
+                }
                 if url.starts_with("chrome-extension:") {
                     let fenetre = fenetre_extension(&url, f.size.is_some());
                     let _ = p_fenetre.send_event(UserEvent::Log(format!(

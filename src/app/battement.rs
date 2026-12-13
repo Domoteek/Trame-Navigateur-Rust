@@ -140,6 +140,13 @@ impl App {
                 carte.entry(*id).or_insert_with(|| site.clone());
             }
         }
+        // Les fenetres autorisees par l'utilisateur, pour les gardes de creation de fenetre.
+        if let Ok(mut autorisees) = self.fenetres_autorisees.lock() {
+            autorisees.clear();
+            for domaine in &self.reglages.fenetres_autorisees {
+                autorisees.insert(domaine.clone());
+            }
+        }
 
         if !self.epingles_reveilles && now.saturating_sub(self.demarrage_ms) > 5_000 {
             self.epingles_reveilles = true;

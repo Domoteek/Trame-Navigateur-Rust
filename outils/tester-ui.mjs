@@ -4533,6 +4533,29 @@ async function suite() {
     await p.close();
   });
 
+  // Les fenêtres autorisées (2026-12-13) : la même liste que « Sites jamais gardés », et le clic
+  // retire l'autorisation — sinon le réglage serait une porte à sens unique.
+  await cas("reglages : les fenêtres autorisées se listent et se retirent", async () => {
+    const p = await page("reglages.html");
+    const etat = etatDeBase();
+    etat.reglages = { ...(etat.reglages || {}), fenetresAutorisees: ["joko.com"] };
+    await pousser(p, etat);
+    await rubrique(p, "confidentialite");
+    egal(
+      await p.$$eval("#fenetres-autorisees .exclu", (n) => n.map((x) => x.textContent)),
+      ["joko.com ×"],
+      "le domaine autorisé est listé"
+    );
+    await vider(p);
+    await p.click("#fenetres-autorisees .exclu");
+    egal(
+      (await messages(p)).filter((m) => m.m === "fenetreOublier"),
+      [{ m: "fenetreOublier", domaine: "joko.com" }],
+      "le clic retire l'autorisation"
+    );
+    await p.close();
+  });
+
   // Saute-pub : le voile gris d'une fenetre YouTube cachee bloquait la video (2026-11-25).
   const PAGE_VOILE = (fenetre) => `<!doctype html><meta charset="utf-8"><body style="margin:0;height:900px">
     <div class="html5-video-player" style="position:absolute;left:100px;top:80px;width:640px;height:360px;background:#123"><video></video></div>

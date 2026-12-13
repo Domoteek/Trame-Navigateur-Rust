@@ -415,6 +415,10 @@ pub struct App {
     /// Les navigations DEMANDEES pour un onglet (barre d'adresse, Couture) : elles se font dans
     /// l'onglet, meme epingle, parce qu'on l'a demande. Consommees par le garde de navigation.
     navigations_voulues: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<TabId>>>,
+    /// Les domaines dont l'utilisateur a autorise les fenetres, partages avec les gardes de
+    /// creation de fenetre (meme raison que `sites_epingles` : la decision se prend dans la
+    /// webview, sans acces a `self`).
+    fenetres_autorisees: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     /// Le tunnel monte, s'il y en a un (sa description), et l'instant de la derniere verification.
     tunnel: Option<String>,
     tunnel_verifie: u64,
@@ -1051,6 +1055,7 @@ impl App {
             tunnel_bloque: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             sites_epingles: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
             navigations_voulues: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
+            fenetres_autorisees: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
             tunnel: None,
             tunnel_verifie: 0,
             tunnel_actif,
@@ -1599,6 +1604,21 @@ fn fenetre_de_page(url: &str, taille_demandee: bool) -> bool {
     }
     let u = url.trim().to_ascii_lowercase();
     u.is_empty() || u == "about:blank" || u.starts_with("https://") || u.starts_with("http://")
+}
+
+/// Une fenetre vers un domaine QUE L'UTILISATEUR a autorise (2026-12-13) : une extension qui
+/// ouvre une fenetre depuis la page est indistinguable d'un popunder pour WebView2 — la demande ne
+/// porte pas son origine —, donc c'est lui qui l'autorise une fois, depuis le toast, et le domaine
+/// retenu passe ensuite.
+fn fenetre_autorisee(
+    url: &str,
+    autorisees: &std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+) -> bool {
+    let site = urls::domaine_enregistrable(url);
+    if site.is_empty() {
+        return false;
+    }
+    autorisees.lock().map(|s| s.contains(&site)).unwrap_or(false)
 }
 
 /// Formulaires POST qui demandent une fenetre : temoin pose par `ui/fenetres-post.js`.

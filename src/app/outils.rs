@@ -926,6 +926,19 @@ impl App {
                 self.pousser_etat();
                 true
             }
+            // Retrait d'une autorisation de fenetre (page Reglages, 2026-12-13).
+            "fenetreOublier" => {
+                let domaine = v["domaine"].as_str().unwrap_or("").to_string();
+                self.reglages.fenetres_autorisees.retain(|d| *d != domaine);
+                self.profil.sauver_reglages(&self.reglages);
+                if let Ok(mut autorisees) = self.fenetres_autorisees.lock() {
+                    autorisees.remove(&domaine);
+                }
+                info!("fenetre retiree des autorisations : {domaine}");
+                self.signaler(&format!("Fenêtres de {domaine} de nouveau bloquées."));
+                self.pousser_etat();
+                true
+            }
             "lecturesEffacer" => {
                 let chemin = self.profil.fichier_lectures();
                 let _ = std::fs::remove_file(&chemin);

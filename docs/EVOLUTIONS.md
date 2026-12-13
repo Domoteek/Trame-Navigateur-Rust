@@ -2871,6 +2871,29 @@ n'est pas touché.
 site, le lien part dans un onglet normal, la barre d'adresse navigue dans l'épinglé). Il rejoint
 `tout-eprouver` derrière `--reseau` (il visite example.com/.org/.net).
 
+## 50. 2026-12-13 — « Toujours autoriser » une fenêtre demandée par une extension
+
+Clément : « joko marche pas ». Diagnostic mesuré (§ 49) : la fenêtre de Joko part **de la page**, sans
+taille, et la protection anti-popunder la bloque — WebView2 ne donne pas l'origine de la demande, donc
+Trame ne peut pas distinguer une fenêtre d'extension d'une publicité. Le premier correctif envisagé
+(autoriser les domaines déclarés par les extensions) est **impossible** : Joko et Bitwarden déclarent
+tous deux `<all_urls>` / `https://*/*`, ce qui aurait ouvert la porte à tous les popunders.
+
+- **Le toast porte deux gestes** (`signaler_avec_deux_actions`, `toast()` dans `ui/chrome.js`) :
+  « Ouvrir à côté » et « Toujours autoriser ».
+- **Liste des domaines autorisés** (`Reglages.fenetres_autorisees`, partagée avec les gardes de
+  création de fenêtre comme `sites_epingles`) : le domaine retenu fait répondre `Allow` au moteur,
+  donc la fenêtre s'ouvre vraiment — pas un onglet de consolation.
+- **Réglages → Confidentialité → « Fenêtres autorisées »** : la même liste que « Sites jamais gardés »,
+  clic pour retirer, et le blocage revient. Une porte à sens unique n'aurait pas été livrable.
+- Le retrait et l'autorisation sont écrits dans `reglages.json` (`profil.sauver_reglages`).
+
+**Éprouvé** : `cargo test` **335/335**, `tester-ui` **148/148** (un cas neuf : la liste se affiche et
+le clic retire), et un banc neuf `outils/eprouver-fenetre-autorisee.mjs` — 8 vérifications sur le vrai
+binaire, déterministes : la demande est bloquée, le toast offre les deux gestes, l'autorisation est
+retenue, la seconde fenêtre est accordée, le retrait est enregistré, la troisième est de nouveau
+bloquée. Il rejoint `tout-eprouver` derrière `--reseau`.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

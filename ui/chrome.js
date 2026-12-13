@@ -63,26 +63,30 @@ function arrondi(v) {
 let minuterieToast = null;
 /**
  * `action` (facultatif) : `{ libelle, m }` — un bouton dans le toast, qui envoie `{ m }` à l'hôte
- * (« Ouvrir à côté » d'une fenêtre surgissante bloquée). Le toast reste alors plus longtemps.
+ * (« Ouvrir à côté » d'une fenêtre surgissante bloquée). Ou `{ actions: [{ libelle, m }, …] }`
+ * pour plusieurs boutons (« Ouvrir à côté » ET « Toujours autoriser ce site », 2026-12-13).
+ * Le toast reste alors plus longtemps.
  */
 function toast(message, action) {
   const t = document.getElementById("toast");
   if (!t) return;
   t.textContent = message;
-  t.classList.toggle("avec-action", !!action);
-  if (action && action.libelle && action.m) {
+  const actions = action ? (Array.isArray(action.actions) ? action.actions : [action]) : [];
+  t.classList.toggle("avec-action", actions.length > 0);
+  for (const a of actions) {
+    if (!a || !a.libelle || !a.m) continue;
     const b = document.createElement("button");
     b.className = "toast-action";
-    b.textContent = action.libelle;
+    b.textContent = a.libelle;
     b.addEventListener("click", () => {
-      versHote({ m: action.m });
+      versHote({ m: a.m });
       t.classList.remove("visible");
     });
     t.appendChild(b);
   }
   t.classList.add("visible");
   clearTimeout(minuterieToast);
-  minuterieToast = setTimeout(() => t.classList.remove("visible"), action ? 9000 : 5200);
+  minuterieToast = setTimeout(() => t.classList.remove("visible"), actions.length ? 9000 : 5200);
 }
 
 /* --------------------------------------------------------------- API hote */

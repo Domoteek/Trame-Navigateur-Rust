@@ -316,11 +316,15 @@ impl App {
                             info!(
                                 "onglet {onglet} : fenêtre surgissante vers un autre site bloquée : {domaine}"
                             );
-                            self.surgissante_bloquee = Some((onglet, url));
-                            self.signaler_avec_action(
+                            self.surgissante_bloquee = Some((onglet, url.clone()));
+                            // Deux boutons (2026-12-13) : ouvrir une fois, ou autoriser le site.
+                            // Une extension qui ouvre une fenetre depuis la page est
+                            // indistinguable d'un popunder pour WebView2 — Joko n'affichait plus
+                            // rien pour cette raison —, donc c'est l'utilisateur qui tranche.
+                            self.signaler_avec_deux_actions(
                                 &format!("Fenêtre surgissante bloquée : {domaine}"),
-                                "Ouvrir à côté",
-                                "surgissanteOuvrir",
+                                ("Ouvrir à côté", "surgissanteOuvrir"),
+                                ("Toujours autoriser", "fenetreAutoriser"),
                             );
                         }
                         Some(_) => {

@@ -220,6 +220,7 @@ impl App {
                 "accelerationEnCours": self.acceleration_moteur.unwrap_or(self.reglages.acceleration_materielle),
                 "rangement": self.etat_rangement(),
                 "lectureExclus": self.reglages.lecture_exclus.clone(),
+                "fenetresAutorisees": self.reglages.fenetres_autorisees.clone(),
                 "parDefaut": self.par_defaut,
                 "adressesNettoyees": self.adresses_nettoyees,
                 "adressesBloquees": self.adresses_bloquees,
@@ -473,6 +474,28 @@ impl App {
             "window.trame && window.trame.toast({}, {})",
             serde_json::to_string(texte).unwrap_or_else(|_| "\"\"".to_string()),
             serde_json::json!({ "libelle": libelle, "m": message })
+        );
+        if let Some(w) = self.barre.as_ref().or(self.rail.as_ref()) {
+            let _ = w.evaluate_script(&js);
+        }
+    }
+
+    /// Toast de la barre avec DEUX boutons (2026-12-13) : chacun renvoie `{ m: ... }` à l'hôte.
+    /// Sert à la fenêtre bloquée : « Ouvrir à côté » ou « Toujours autoriser ce site ».
+    pub(super) fn signaler_avec_deux_actions(
+        &mut self,
+        texte: &str,
+        premier: (&str, &str),
+        second: (&str, &str),
+    ) {
+        info!("toast : {texte} [{} | {}]", premier.0, second.0);
+        let js = format!(
+            "window.trame && window.trame.toast({}, {})",
+            serde_json::to_string(texte).unwrap_or_else(|_| "\"\"".to_string()),
+            serde_json::json!({ "actions": [
+                { "libelle": premier.0, "m": premier.1 },
+                { "libelle": second.0, "m": second.1 },
+            ] })
         );
         if let Some(w) = self.barre.as_ref().or(self.rail.as_ref()) {
             let _ = w.evaluate_script(&js);

@@ -475,6 +475,12 @@ pub struct Reglages {
     /// Sites (domaines) jamais gardes dans la memoire de lecture.
     #[serde(default)]
     pub lecture_exclus: Vec<String>,
+    /// Domaines dont les FENETRES sont autorisees (choix de Clement, 2026-12-13 : « joko marche
+    /// pas »). Une extension qui ouvre une fenetre depuis la page est indistinguable d'un popunder
+    /// — WebView2 ne dit pas d'ou vient la demande — donc c'est l'utilisateur qui l'autorise, une
+    /// fois, depuis le toast (« Toujours autoriser ce site »).
+    #[serde(default)]
+    pub fenetres_autorisees: Vec<String>,
     /// Paquets de regles du zappeur deja proposes une fois (`paquets_zap`) : un paquet n'est
     /// ajoute qu'une fois, pour qu'une regle que l'utilisateur a supprimee ne revienne pas.
     #[serde(default)]
@@ -766,6 +772,7 @@ impl Default for Reglages {
             pause_onglets: true,
             memoire_lecture: true,
             lecture_exclus: Vec::new(),
+            fenetres_autorisees: Vec::new(),
             paquets_zap: Vec::new(),
             dossier_telechargements: String::new(),
             rangement: crate::rangement::Rangement::default(),

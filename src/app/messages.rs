@@ -92,6 +92,29 @@ impl App {
                     }
                 }
             }
+            // « Toujours autoriser » du même toast (2026-12-13) : le domaine entre dans la liste,
+            // et la fenêtre refusée s'ouvre tout de suite. Une extension qui ouvre une fenêtre
+            // depuis la page ne peut pas être distinguée d'un popunder (WebView2 ne donne pas
+            // l'origine de la demande) : c'est donc l'utilisateur qui l'autorise, une fois.
+            "fenetreAutoriser" if matches!(source, Source::Barre | Source::Rail) => {
+                if let Some((origine_onglet, url)) = self.surgissante_bloquee.take() {
+                    let site = urls::domaine_enregistrable(&url);
+                    if !site.is_empty() && !self.reglages.fenetres_autorisees.iter().any(|d| d == &site) {
+                        self.reglages.fenetres_autorisees.push(site.clone());
+                        self.profil.sauver_reglages(&self.reglages);
+                        if let Ok(mut autorisees) = self.fenetres_autorisees.lock() {
+                            autorisees.insert(site.clone());
+                        }
+                        info!("fenetres autorisees : {site}");
+                        self.signaler(&format!("Fenêtres de {site} autorisées : elles s'ouvriront désormais."));
+                    }
+                    if self.trouver(origine_onglet).is_some() {
+                        self.ouvrir_lien_a_cote(origine_onglet, url, true);
+                    } else {
+                        self.ouvrir_onglet(url, Declencheur::Lien, None);
+                    }
+                }
+            }
             "nouvelOnglet" => {
                 let url = v["url"].as_str().unwrap_or("").to_string();
                 let url = if url.trim().is_empty() {

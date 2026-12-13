@@ -775,6 +775,13 @@
                 </div>
               </div>
               <div class="exclus" id="lecture-exclus"></div>
+              <div class="ligne">
+                <div class="libelle">
+                  <b>Fenêtres autorisées</b>
+                  <span id="txt-fenetres">Aucune. Une fenêtre demandée depuis une page est bloquée si elle vise un autre site ; le message propose « Toujours autoriser » pour un domaine qu'une extension ouvre légitimement.</span>
+                </div>
+              </div>
+              <div class="exclus" id="fenetres-autorisees"></div>
             </div>
           </div>
 
@@ -1937,6 +1944,20 @@
           if (!lecturesDemandees) {
             lecturesDemandees = true;
             ipc({ m: "lecturesCompter" });
+          }
+          // Fenêtres autorisées (2026-12-13) : même geste que les sites jamais gardés — on clique
+          // pour retirer l'autorisation, et les fenêtres de ce domaine sont de nouveau bloquées.
+          const fenetres = r.fenetresAutorisees || [];
+          $("txt-fenetres").textContent = fenetres.length
+            ? `${fenetres.length} site(s) — cliquer sur un site pour de nouveau bloquer ses fenêtres.`
+            : "Aucune. Une fenêtre demandée depuis une page est bloquée si elle vise un autre site ; le message propose « Toujours autoriser » pour un domaine qu'une extension ouvre légitimement.";
+          const zoneFenetres = $("fenetres-autorisees");
+          zoneFenetres.textContent = "";
+          for (const d of fenetres) {
+            const b = elem("button", "exclu", d + " ×");
+            b.title = "Bloquer de nouveau les fenêtres de ce site";
+            b.onclick = () => ipc({ m: "fenetreOublier", domaine: d });
+            zoneFenetres.appendChild(b);
           }
           const pistage = $("anti-pistage");
           if (document.activeElement !== pistage) pistage.value = r.antiPistage || "equilibree";
