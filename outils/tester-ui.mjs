@@ -2521,6 +2521,23 @@ async function suite() {
     await p.close();
   });
 
+  // Le bouton « … » ouvre le menu SANS passer par l'hote : c'est donc a l'interface de fermer le
+  // panneau d'une extension, qui occupe le meme coin (decalage signale le 2026-12-13).
+  await cas("menu de la page : ouvrir le menu ferme le panneau d'une extension", async () => {
+    const p = await page("chrome.html", { query: "?surface=barre" });
+    const etat = etatDeBase();
+    etat.panneauExtension = "bw";
+    await pousser(p, etat);
+    await vider(p);
+    await p.click("#btn-page");
+    egal(
+      (await messages(p)).filter((m) => m.m === "chromePopup"),
+      [{ m: "chromePopup", id: "bw" }],
+      "le panneau se referme avant que le menu s'ouvre"
+    );
+    await p.close();
+  });
+
   await cas("menu d'un onglet du rail : veille, réveil, son, adresse, fil — sans l'afficher", async () => {
     const p = await page("chrome.html", { query: "?surface=barre" });
     const etat = etatDeBase();

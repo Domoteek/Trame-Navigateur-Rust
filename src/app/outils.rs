@@ -764,6 +764,11 @@ impl App {
                 // l'endormir, le reveiller, le deplacer… sans quitter la page lue). `cible` dit au
                 // menu de quel onglet il s'agit.
                 let cible = v["id"].as_u64();
+                // Un menu et le panneau d'une extension occupent le MEME coin : le panneau restait
+                // ouvert sous le menu, deux popups de largeurs differentes superposes, d'ou l'effet
+                // de decalage signale par Clement le 2026-12-13. Un menu ferme le panneau, comme
+                // Chrome ferme la popup quand on clique ailleurs.
+                self.fermer_panneau_droit();
                 // `y` (hauteur du clic dans le rail, meme repere que la barre) : le menu se pose a
                 // cote de l'onglet. `h` : hauteur de la fenetre, pour qu'il n'en deborde pas.
                 let ancre = v["y"].as_f64().map(|y| {
@@ -783,6 +788,9 @@ impl App {
                 // Clic droit sur un acces rapide du rail replie : 64 px, trop etroit pour son menu.
                 // La barre le dessine colle au rail, a la hauteur de l'icone (`h` : hauteur de la
                 // fenetre, pour qu'il remonte au lieu de deborder).
+                // Meme raison que pour `menuPage` : un menu et le panneau d'extension se disputent
+                // le meme coin, le panneau se ferme.
+                self.fermer_panneau_droit();
                 let echelle = self.window.scale_factor();
                 let h = (self.window.inner_size().height as f64 / echelle).round();
                 let x = serde_json::json!({

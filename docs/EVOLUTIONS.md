@@ -2815,6 +2815,28 @@ annonçait que « mémoire et veille » : les cinq sont nommés, avec leur défa
 absence du bouton placebo). Le contrôle d'installation et la signature n'ont pas été rejoués : aucun
 fichier livré n'a changé de nature, et la prochaine fabrication les reprend.
 
+## 48. 2026-12-13 — Un menu et le panneau d'une extension ne se superposent plus
+
+Signalé par Clément sur deux captures : « un effet de décalage entre le panneau ouvert et les pop-ups
+par-dessus ». Le panneau Bitwarden restait ouvert **sous** le menu d'un onglet — deux popups de
+largeurs différentes (330 contre 400) dans le même coin, d'où l'impression de décalage.
+
+**Mesure avant de conclure** (sonde sur le vrai binaire, profil d'essai avec le Bitwarden du poste) :
+le panneau ne *déborde* pas — à 476 px de haut il mesure 330 × 476 et son `scrollHeight` égale son
+`clientHeight`, donc Bitwarden s'adapte et rien n'est perdu ; le défaut était bien la **superposition**.
+
+**Correction, des deux côtés** :
+- côté hôte (`src/app/outils.rs`) : `menuPage` et `menuAcces` ferment le panneau d'extension avant de
+  dessiner le menu — le chemin du rail ;
+- côté interface (`ui/chrome-barre.js`, `ouvrirMenuPage`) : le bouton « … » ouvre le même menu **sans
+  passer par l'hôte**, donc il envoie lui-même `chromePopup` sur le panneau ouvert. Sans cela, le
+  correctif n'aurait couvert que la moitié des chemins.
+
+**Éprouvé** : `tester-ui` **147/147**, dont un cas neuf (« ouvrir le menu ferme le panneau d'une
+extension », qui vérifie le message envoyé) ; et `outils/eprouver-panneau-extension.mjs` sur le vrai
+binaire avec Bitwarden : trois assertions de plus, le journal montre « panneau droit ferme (extension
+…) » puis la popup qui se rouvre.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

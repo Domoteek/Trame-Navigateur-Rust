@@ -82,6 +82,16 @@ try {
   ok(!!premier, "le panneau ouvre la popup (1re ouverture)");
   ok(compte(/panneau droit : popup de l'extension/) === 1, "journal : popup ouverte");
 
+  // 1 bis. Un menu et le panneau se disputent le meme coin (2026-12-13) : ouvrir le menu d'un
+  // onglet doit fermer le panneau, sinon les deux popups se superposent en decalage.
+  const fermesAvantMenu = compte(/panneau droit ferme/);
+  await ipc({ m: "menuPage", id: 1, y: 200 });
+  await pause(900);
+  ok(
+    compte(/panneau droit ferme/) === fermesAvantMenu + 1,
+    "le menu d'un onglet ferme le panneau d'extension"
+  );
+
   // 2. ce qui se passe pendant que le panneau est ouvert, selon le scenario
   if (scenario === "fermeture") {
     // La page de la popup se ferme elle-meme, comme le fait Bitwarden (`window.close()`).

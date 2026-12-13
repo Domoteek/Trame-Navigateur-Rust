@@ -774,6 +774,11 @@ function ouvrirMenuPage(ancre) {
   // Un menu rouvert repart replie : « Plus… » et « Déplacer vers un fil » ne se souviennent
   // pas de l'ouverture precedente (comme les menus de Windows).
   replies = { plus: false, fils: false };
+  // Un menu et le panneau d'une extension occupent le meme coin : sans cela, le panneau restait
+  // ouvert SOUS le menu — deux popups de largeurs differentes superposes, d'ou l'effet de
+  // decalage signale par Clement le 2026-12-13. Le bouton « … » ouvre ce menu-ci sans passer par
+  // l'hote, donc la fermeture part d'ici (`chromePopup` sur le panneau ouvert le bascule).
+  if (etat && etat.panneauExtension) versHote({ m: "chromePopup", id: etat.panneauExtension });
   ouvrirPanneau();
   extensionsVisibles = false;
   commandesVisibles = false;
