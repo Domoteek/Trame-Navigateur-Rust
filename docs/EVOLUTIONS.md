@@ -2788,6 +2788,33 @@ s'appliquait à **tout** message, mesures comprises. `largeurPage` et `erreurUi`
 passe **4 fois sur 4** après le correctif. Le banc du menu garde un essai de plus par clic, en
 assurance.
 
+## 47. 2026-12-13 — Le README dit vrai, et trois boutons des réglages tiennent leur promesse
+
+Suite du tour complet du 13/12 (`_tools\rapports\2026-12-13-tour-complet-trame.md`, points 1 et 2).
+
+**Le README ne racontait plus Trame.** Il annonçait **187 tests** (il y en a **335**) et **76 cas**
+d'interface (**146**), un setup de **~2,8 Mo** (**5,0 Mo**, 4,4 Mo pour le portable), et il se
+contredisait sur sa propre sauvegarde automatique : décrite dans le tableau, niée deux pages plus bas
+(« il n'y a pas de sauvegarde **automatique** ») alors qu'elle existe depuis la 0.4.51. Corrigé, plus :
+la commande d'installation citait `0.4.92` (elle prend maintenant `<version>`), « trois étages » précédait
+un tableau de quatre, le `?` de la mémoire de lecture est précisé (« tapé dans la barre d'adresse »), et
+l'entrée du menu de la page ne prétend plus s'ouvrir par un clic droit dans le rail (depuis le 12/12,
+celui-ci ouvre le menu de l'**onglet**). Le **tunnel** — argument d'accroche du post LinkedIn, sans aucune
+ligne de produit — a désormais sa ligne dans le tableau, limites comprises. Les notes de version sont
+signalées comme historique : la source vivante est `⋯` → Nouveautés, lue sur GitHub.
+
+**Trois boutons des réglages.** « Relire la liste » n'envoyait que `m:"pret"`, que l'hôte traite par
+`pousser_etat()` : il **ne relisait rien** — retiré, seul `chromeScan` (« Chercher dans Chrome / Edge »)
+rescanne. « Réinitialiser » une extension Trame effaçait son stockage **sans demander** (le seul geste
+destructeur de la page dans ce cas, alors que historique, lectures, réparation, restauration, tunnel et
+rangement demandent tous) : il demande maintenant, en nommant ce qui est perdu. « Réparer Trame » remet
+**cinq** réglages à zéro (veille, budget, budget automatique, mémoire basse, mise en pause) et n'en
+annonçait que « mémoire et veille » : les cinq sont nommés, avec leur défaut.
+
+**Mesures** : `tester-ui` **146/146**, dont un cas neuf (réinitialisation refusée puis acceptée, et
+absence du bouton placebo). Le contrôle d'installation et la signature n'ont pas été rejoués : aucun
+fichier livré n'a changé de nature, et la prochaine fabrication les reprend.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

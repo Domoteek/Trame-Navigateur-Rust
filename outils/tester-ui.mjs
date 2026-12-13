@@ -4488,6 +4488,34 @@ async function suite() {
     await p.close();
   });
 
+  // « Réinitialiser » une extension Trame efface son stockage : c'était le seul geste destructeur de
+  // la page qui ne demandait rien (constat du 2026-12-13). Et « Relire la liste » n'envoyait que
+  // `m:"pret"` — il ne relisait rien —, il a été retiré.
+  await cas("reglages : réinitialiser une extension Trame demande confirmation", async () => {
+    const p = await page("reglages.html");
+    const etat = etatDeBase();
+    etat.extensions = [{ id: "a", nom: "Nuit douce", version: "1.0.0", active: true, motifs: ["*://*/*"], accent: null }];
+    await pousser(p, etat);
+    await rubrique(p, "extensions");
+    egal(await p.$("#btn-relire-chrome"), null, "plus de bouton « Relire la liste » (il ne relisait rien)");
+    await p.click('#seg-ext button[data-liste="trame"]');
+    await vider(p);
+    const reinit = () => p.click("#liste-trame .petit-bouton >> text=Réinitialiser");
+    p.once("dialog", (d) => d.dismiss());
+    await reinit();
+    await p.waitForTimeout(100);
+    egal((await messages(p)).filter((m) => m.m === "extensionReinitialiser").length, 0, "réinitialisation refusée");
+    p.once("dialog", (d) => d.accept());
+    await reinit();
+    await p.waitForTimeout(100);
+    egal(
+      (await messages(p)).filter((m) => m.m === "extensionReinitialiser"),
+      [{ m: "extensionReinitialiser", id: "a" }],
+      "réinitialisation acceptée"
+    );
+    await p.close();
+  });
+
   // Saute-pub : le voile gris d'une fenetre YouTube cachee bloquait la video (2026-11-25).
   const PAGE_VOILE = (fenetre) => `<!doctype html><meta charset="utf-8"><body style="margin:0;height:900px">
     <div class="html5-video-player" style="position:absolute;left:100px;top:80px;width:640px;height:360px;background:#123"><video></video></div>

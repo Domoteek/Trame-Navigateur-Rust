@@ -468,7 +468,7 @@
               <div class="ligne">
                 <div class="libelle">
                   <b>Réparer Trame</b>
-                  <span>Vide les caches du moteur, remet à neuf les extensions livrées avec Trame et les réglages de mémoire et de veille. Tes fils, favoris, accès rapides et connexions restent. Redémarre Trame ensuite.</span>
+                  <span>Vide les caches du moteur, remet à neuf les extensions livrées avec Trame et cinq réglages techniques (endormissement, onglets réveillés, mémoire, pause). Tes fils, favoris, accès rapides et connexions restent. Redémarre Trame ensuite.</span>
                 </div>
                 <button id="btn-reparer">Réparer</button>
               </div>
@@ -836,7 +836,6 @@
               </div>
               <div class="boutons">
                 <button id="btn-chercher-chrome">Chercher dans Chrome / Edge</button>
-                <button id="btn-relire-chrome">Relire la liste</button>
                 <button id="btn-dossier-chrome">Ouvrir le dossier</button>
               </div>
             </div>
@@ -1568,7 +1567,15 @@
             const reinit = elem("button", "petit-bouton", "Réinitialiser");
             reinit.title =
               "Effacer les données stockées par cette extension (par exemple un réglage « masquer » qu'on ne retrouve plus).";
-            reinit.onclick = () => ipc({ m: "extensionReinitialiser", id: e.id });
+            // Seul geste destructeur de la page qui ne demandait rien (constat du 2026-12-13) :
+            // il efface le stockage de l'extension, sans retour possible.
+            reinit.onclick = () => {
+              const question =
+                `Effacer les données de « ${e.nom} » ?\n\nSes réglages enregistrés (un masquage, un compteur…) ` +
+                "seront perdus. L'extension elle-même reste installée et garde son code.";
+              if (!confirm(question)) return;
+              ipc({ m: "extensionReinitialiser", id: e.id });
+            };
             const actions = elem("div", "ext-actions");
             actions.appendChild(reinit);
             actions.appendChild(bascule);
@@ -2115,9 +2122,19 @@
         };
         $("btn-notice").onclick = () => ipc({ m: "aideOuvrir", chapitre: "premiers-pas" });
         $("btn-reparer").onclick = () => {
+          // Les cinq reglages remis a zero sont nommes : `reparer_trame` (src/app/depannage.rs)
+          // touche aussi le budget d'onglets reveilles, la mise en pause et l'adaptation a la
+          // memoire libre — la confirmation ne disait que « memoire et veille » (constat 13/12).
           const question =
-            "Réparer Trame ?\n\nLes caches du moteur sont vidés, les extensions livrées avec Trame remises à neuf, " +
-            "et les réglages de mémoire et de veille remis par défaut.\nTes fils, favoris, accès rapides et connexions restent.";
+            "Réparer Trame ?\n\n" +
+            "Les caches du moteur sont vidés et les extensions livrées avec Trame remises à neuf.\n" +
+            "Cinq réglages techniques reviennent à leur défaut :\n" +
+            "  • endormir les onglets froids (activé)\n" +
+            "  • onglets réveillés au plus : 6\n" +
+            "  • suivre la mémoire libre du PC (activé)\n" +
+            "  • rendre sa mémoire après 20 s (activé)\n" +
+            "  • mettre en pause après 5 min (activé)\n" +
+            "Tes fils, favoris, accès rapides et connexions restent.";
           if (!confirm(question)) return;
           ipc({ m: "trameReparer" });
         };
@@ -2259,7 +2276,9 @@
           };
         }
         $("btn-dossier-chrome").onclick = () => ipc({ m: "dossierExtensionsChrome" });
-        $("btn-relire-chrome").onclick = () => ipc({ m: "pret", surface: "reglages" });
+        // « Relire la liste » a été retiré le 2026-12-13 : il n'envoyait que `m:"pret"`, que l'hôte
+        // traite par un simple `pousser_etat()` — il ne relisait donc rien. Seul `chromeScan`
+        // (« Chercher dans Chrome / Edge ») rescanne vraiment.
         $("btn-profil").onclick = () => ipc({ m: "profilDossier" });
         $("btn-vider-historique").onclick = () => {
           if (!confirm("Vider tout l'historique ? Les pages visitées ne seront plus proposées dans la Couture.")) return;

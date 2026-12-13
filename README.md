@@ -88,16 +88,17 @@ adresses (réseau local, services auto-hébergés), gardez le fichier hors du d�
 | **La navigation privée** (bouton `Privé` du pied du rail, entrée du Nouvel onglet, menu de la page, ou `Ctrl+Maj+N`) | Un fil à part, avec **son propre profil WebView2 jetable** : ses connexions et ses cookies ne sont pas ceux du navigateur, ses onglets ne sont **jamais** écrits dans `session.json`, rien n'entre dans l'historique ni dans la mémoire de lecture, et le profil est effacé au démarrage suivant (dossier **et** entrée dans le `Local State` de Chromium). Trois entrées visibles — une touche qu'on ne connaît pas n'existe pas. Éprouvé par `node outils/eprouver-prive.mjs` (cookie compris : posé dans la session privée, il n'existe plus après) et `node outils/eprouver-entrees.mjs` (les entrées cliquées dans le vrai binaire). |
 | **La sauvegarde automatique** | Une archive `.trame` écrite toute seule dans un dossier choisi, toutes les N heures (1 h à 7 jours), sans rien demander. Rotation : les plus anciennes partent **après** l'écriture de la nouvelle, et seulement celles dont le nom a exactement la forme que Trame écrit (`Trame-AAAA-MM-JJ-HHhMMmSS.trame`) — un fichier de l'utilisateur n'est jamais touché. Sans dossier choisi, rien ne part. |
 | **La barre d'extensions** | Sous la Couture : une pastille par extension (clic = activer/désactiver, **choix retenu au redémarrage**), un `＋` pour ouvrir le dossier, et le **moteur de recherche courant** à droite. Masquable depuis les réglages. |
+| **Le tunnel** (`Ctrl+,` → Confidentialité) | WireGuard (`.conf`) **et** OpenVPN (`.ovpn`) importés, la clé privée **chiffrée par Windows** (DPAPI) ; un portier « exiger un tunnel » qui refuse d'ouvrir un site sans tunnel et laisse toujours passer le réseau local ; une pastille dans la barre dit si les pages passent dedans. Limites dites : le moteur se monte **au démarrage**, une seule configuration est active à la fois, et un vrai profil fournisseur (Nord) reste à éprouver de bout en bout. |
 | **Les réglages** (`Ctrl+,`) | Une vraie page interne (`trame://reglages`) : moteur de recherche parmi huit, gestion des extensions, veille et budget mémoire, historique, chemins du profil. Tout est enregistré à la volée dans `reglages.json`. |
 | **Les extensions** | `manifest.json`, scripts de contenu, CSS, API `chrome.storage.local` persistante. Trois exemples livrés. |
-| **Le menu de la page** (`⋯` à droite de la barre, ou clic droit sur un onglet du rail) | Tout ce qui s'applique à la page affichée : favori, impression, recherche, rendez-vous, fermeture programmée, côte à côte, guetteur, mémoire de lecture. |
+| **Le menu de la page** (`⋯` à droite de la barre ; d'un onglet du rail, ses lignes de page n'apparaissent que s'il est celui qu'on lit) | Tout ce qui s'applique à la page affichée : favori, impression, recherche, rendez-vous, fermeture programmée, côte à côte, guetteur, mémoire de lecture. |
 | **Les favoris** (étoile dans la barre, `Ctrl+D`) | Une étoile pleine = page en favori. Ils sortent dans la barre dès qu'on tape leur nom, et en tuiles sur la page « Nouvel onglet ». Stockés dans `favoris.json`. |
 | **Ouvrir dans le fil** (`Alt+Entrée` dans la barre) | L'adresse tapée s'ouvre dans un **nouvel onglet du fil où l'on est**, juste sous la page en cours, au lieu de la remplacer. `Entrée` seul garde son comportement. |
 | **Le côte à côte** (`Maj+Entrée`, ou `Maj+clic` sur un onglet) | Deux pages dans la même fenêtre ; la séparation se fait glisser (20 à 80 %). La page neuve prend la place de celle qu'on **ne lit pas** : la page lue ne change jamais de côté. Le menu dit où l'on va — **« À gauche »** / **« À droite »** — et le clic droit sur un onglet du rail, pendant un côte à côte, propose **« Remplacer la page de gauche »** ou **« … de droite »**. Un clic dans une page la rend active. Option « défilement lié » pour comparer deux pages de même forme. |
 | **Les rendez-vous** (menu de la page) | « Dans 1 h », « ce soir », « demain matin », « ce week-end », « lundi » : l'onglet **quitte le rail et s'endort** (zéro mémoire), puis revient seul à l'heure dite, marqué « revenu », avec un clignotement dans la barre des tâches. Une ligne en bas du rail liste ceux qui attendent. |
 | **La fermeture programmée** | « Se ferme dans 1 h / 3 h / ce soir » : l'onglet part tout seul (`Ctrl+Maj+T` le rouvre). |
 | **Le guetteur** (menu de la page → « Guetter un élément ») | On désigne un prix, un stock, un résultat : Trame relit la page **toutes les 30 min dans une page cachée et muette**, détruite aussitôt la lecture faite, jamais quand le PC manque de mémoire. Si le texte change : message « 39,90 € → 34,90 € », clignotement dans la barre des tâches, pastille sur `⋯`. Stocké dans `guets.json`. |
-| **La mémoire de lecture** (`?` dans la barre) | Une page restée affichée 8 s est gardée **sur ce PC** (texte seul, 12 000 caractères au plus, 1 500 pages au plus). `? électrolyte solide` retrouve la page où vous l'avez lu, avec le passage. Jamais les pages qui ont un champ de mot de passe ; un site peut être exclu (et ce qui en avait été gardé est effacé) ; tout s'efface depuis les réglages. Le fichier (`lectures.jsonl`) n'est relu que pendant une recherche, par un fil à part : rien en mémoire vive. |
+| **La mémoire de lecture** (`?` tapé dans la barre d'adresse) | Une page restée affichée 8 s est gardée **sur ce PC** (texte seul, 12 000 caractères au plus, 1 500 pages au plus). `? électrolyte solide` retrouve la page où vous l'avez lu, avec le passage. Jamais les pages qui ont un champ de mot de passe ; un site peut être exclu (et ce qui en avait été gardé est effacé) ; tout s'efface depuis les réglages. Le fichier (`lectures.jsonl`) n'est relu que pendant une recherche, par un fil à part : rien en mémoire vive. |
 | **Le zappeur** (icône œil barré) | Panneau de droite : on désigne un élément dans la page (ou l'on colle un sélecteur CSS) et il disparaît. Règles **par domaine**, relisibles, coupables, supprimables, stockées dans `zap.json`. Livré avec 9 règles YouTube (Shorts, annonces) et 3 règles génériques. |
 | **La sauvegarde** (`Ctrl+,` → Sauvegarde du profil) | Un fichier JSON d'une vingtaine de kilo-octets qui emporte ce que vous cochez (réglages, fils, favoris, accès, zappeur, guets, capsules) et **ne prend jamais** les connexions, la mémoire de lecture ni les téléchargements — le fichier écrit pourquoi. La restauration simule d'abord ce qu'elle changerait, garde l'ancien profil dans `avant-restauration-…\`, et s'applique au démarrage suivant. |
 | **L'aide** (`F1`, bouton `?` de la barre, menu `⋯` → Notice) | Une **Notice** (`trame://localhost/aide.html#<fiche>`) : 14 fiches, chacune dit à quoi sert la fonction, les façons de la lancer, et propose « Essayer maintenant ». `F1` ouvre la fiche de ce qu'on regarde (côte à côte ouvert → Côte à côte, vidéo sortie → Vidéo flottante). La **Couture répond aux questions** (« split écran », « sortir la vidéo »), `Ctrl+/` affiche **tous les raccourcis**, des **astuces** sortent au bon moment (une par jour au plus, jamais deux fois la même, coupables), et la notice existe en **PDF** (bouton de la Notice, menu Démarrer). Tout vient d'une seule source : `ui/notice.js`. |
@@ -196,8 +197,9 @@ Deux pièges rencontrés, et ce qu'ils ont appris :
   dernières secondes — `session.json` n'est réécrit qu'à l'arrêt, ou toutes les 8 s. La commande
   matérialise l'état avant de lire le disque.
 
-**Ce qui reste ouvert, dit franchement** : il n'y a pas de sauvegarde **automatique** (à date
-fixe, dans un dossier choisi) ; et l'export HTML aplatit les dossiers de favoris.
+**Ce qui reste ouvert, dit franchement** : une sauvegarde automatique ne part que si un dossier a
+été choisi, et ses archives n'emportent jamais les réglages des extensions ; l'export HTML aplatit
+les dossiers de favoris.
 
 ## Où vit quoi
 
@@ -239,10 +241,10 @@ dois sauvegarder ? ». La liste des contenus d'une sauvegarde vit maintenant dan
 `src/sauvegarde.rs` (`CONTENUS`), et un test la compare aux chemins du profil.
 
 **Pourquoi Local et pas Roaming.** Un profil de navigateur est une donnée de machine, pas de
-compte : 355 Mo de caches, de cookies et de profils WebView2 n'ont rien à faire dans un dossier
-itinérant, où ils suivraient chaque ouverture de session d'un poste à l'autre. Le profil vivait
-dans Roaming par héritage ; il a été **déplacé** vers Local au premier démarrage (déplacement du
-dossier entier, pas copie), et l'ancien n'existe plus.
+compte : des centaines de Mo de caches, de cookies et de profils WebView2 n'ont rien à faire
+dans un dossier itinérant, où ils suivraient chaque ouverture de session d'un poste à l'autre. Le
+profil vivait dans Roaming par héritage ; il a été **déplacé** vers Local au premier démarrage
+(déplacement du dossier entier, pas copie), et l'ancien n'existe plus.
 
 Trois précisions, parce qu'elles ont coûté quelque chose :
 
@@ -261,8 +263,8 @@ Deux livrables, produits par `node outils/faire-setup.mjs` et rangés dans `dist
 
 | Fichier | Pour qui |
 |---|---|
-| `Trame-<version>-setup.exe` (~2,8 Mo) | installation par utilisateur : `%LOCALAPPDATA%\Programs\Trame`, raccourci menu Démarrer, entrée « Applications », désinstalleur. **Aucun droit administrateur.** |
-| `Trame-<version>-portable.zip` (~1 Mo) | sans installation : décompresser, lancer `trame.exe`. À replacer à côté de `ui\` et `extensions\`. |
+| `Trame-<version>-setup.exe` (~5,0 Mo) | installation par utilisateur : `%LOCALAPPDATA%\Programs\Trame`, raccourci menu Démarrer, entrée « Applications », désinstalleur. **Aucun droit administrateur.** |
+| `Trame-<version>-portable.zip` (~4,4 Mo) | sans installation : décompresser, lancer `trame.exe`. À replacer à côté de `ui\` et `extensions\`. |
 
 `SHA256SUMS.txt` donne les empreintes des deux fichiers.
 
@@ -272,6 +274,9 @@ signature est horodatée (DigiCert) et `Get-AuthenticodeSignature` répond **Val
 `CN=CAHAGNE CLEMENT`. L'ordre compte : **l'exécutable est signé avant la compilation du setup**,
 sinon le client installe un exe non signé sous un setup signé.
 
+> *Les notes qui suivent datent de la 0.4.89 et sont gardées comme historique. Les versions d'après
+> sont racontées dans l'application (menu `⋯` → Nouveautés) et sur la page des releases GitHub.*
+>
 > **0.4.89, publiée et installée le 2026-11-28.** Le premier essai sur un **vrai profil Nord** a buté
 > deux fois, et les deux causes étaient dans Trame. (1) La 0.4.88 **refusait** les profils sans
 > certificat client — or c'est exactement ce que Nord livre : `<ca>` + `<tls-crypt>` + `auth-user-pass`,
@@ -592,7 +597,7 @@ sinon le client installe un exe non signé sous un setup signé.
 > octet** celui qui a été signé.
 >
 > ```powershell
-> dist\Trame-0.4.92-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER /TASKS= `
+> dist\Trame-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER /TASKS= `
 >   "/DIR=%LOCALAPPDATA%\Programs\Trame"
 > ```
 >
@@ -639,12 +644,12 @@ node outils/verifier-setup.mjs
 
 ## Tester
 
-Trois étages, trois commandes. Aucune ne touche au profil réel.
+Quatre étages, quatre commandes. Aucune ne touche au profil réel.
 
 | Étage | Commande | Ce qui est vérifié | Mesure |
 |---|---|---|---|
-| Logique | `cargo test --release` | **187 tests** : ombre portée (opacité, coins, barre épargnée), une adresse unique dans la Couture, budget selon la mémoire libre, reconnaissance d'un processus d'extension, mémoire disponible mesurée, la cloison d'un fil sur le disque, l'ordre des fils (`deplacer_fil`, et sa relecture depuis le disque), icône d'extension et son confinement, réglages avec BOM, URL, géométrie, vitalité, tissage, protocole, persistance, modèle, CRX et identifiant d'extension, gestion et mémorisation des extensions, sort d'un téléchargement, **sauvegarde et restauration** (aller-retour, archive qui tente d'écrire `webview2\`, version inconnue, résumé des changements, favoris HTML) | ~0,3 s |
-| Interface | `node outils/tester-ui.mjs` | **76 cas** : le coût des extensions dans le puzzle, la mémoire juste au pied du rail, l'interrupteur du budget automatique, le rail et le puzzle d'un fil cloisonné, l'interrupteur de mémoire basse, le menu puzzle (épingler, basculer, ouvrir, aucune reconstruction inutile), les icônes épinglées, le rangement des groupes au pointeur (le trait, le message unique, l'appui qui ne range rien, le rail replié, le gel du redessin), le DOM rendu par `ui/` à partir d'un état poussé, les messages envoyés à l'hôte, une injection XSS neutralisée, les 17 raccourcis clavier, **la sauvegarde** (catalogue venu de l'hôte, case décochée qui survit à une poussée, résumé affiché sans rien appliquer), et le contrat « tout message de l'interface est traité par l'hôte » | ~5 s |
+| Logique | `cargo test --release` | **335 tests** : ombre portée (opacité, coins, barre épargnée), une adresse unique dans la Couture, budget selon la mémoire libre, reconnaissance d'un processus d'extension, mémoire disponible mesurée, la cloison d'un fil sur le disque, l'ordre des fils (`deplacer_fil`, et sa relecture depuis le disque), icône d'extension et son confinement, réglages avec BOM, URL, géométrie, vitalité, tissage, protocole, persistance, modèle, CRX et identifiant d'extension, gestion et mémorisation des extensions, sort d'un téléchargement, **sauvegarde et restauration** (aller-retour, archive qui tente d'écrire `webview2\`, version inconnue, résumé des changements, favoris HTML) | ~25 s |
+| Interface | `node outils/tester-ui.mjs` | **146 cas** : le coût des extensions dans le puzzle, la mémoire juste au pied du rail, l'interrupteur du budget automatique, le rail et le puzzle d'un fil cloisonné, l'interrupteur de mémoire basse, le menu puzzle (épingler, basculer, ouvrir, aucune reconstruction inutile), les icônes épinglées, le rangement des groupes au pointeur (le trait, le message unique, l'appui qui ne range rien, le rail replié, le gel du redessin), le DOM rendu par `ui/` à partir d'un état poussé, les messages envoyés à l'hôte, une injection XSS neutralisée, les raccourcis clavier, un par un, **la sauvegarde** (catalogue venu de l'hôte, case décochée qui survit à une poussée, résumé affiché sans rien appliquer), et le contrat « tout message de l'interface est traité par l'hôte » | ~1 min |
 | Installation | `node outils/verifier-setup.mjs` | **24 contrôles** : installation silencieuse, fichiers, signature `Valid`, raccourci, entrée « Applications », lancement, désinstallation, profil réel intact | ~40 s |
 | Application | `node outils/verifier-app.mjs` | **24 scénarios** sur le binaire, sans réseau (`--reseau` en ajoute) : mémoire libre faible (`u`), coût d'une extension mesuré (`v`, réseau), fils cloisonnés (`t`), mémoire basse des onglets cachés (`s`), chargement **à chaud** d'un CRX confirmé par le moteur, extinction puis rallumage à chaud (`r`), profil neuf, fichiers corrompus, adresse interne refusée, 30 onglets et budget, verrou de profil, zoom, téléchargement réel, zappeur appliqué par une page qui le rapporte, installation d'un CRX fabriqué, activation d'une extension mémorisée d'un démarrage à l'autre, `.crx` d'un autre site **non** installé, **sauvegarde restaurée au démarrage** (`z`) et **archive d'une autre version refusée sans rien toucher** (`z2`) — plus, en réseau (`--reseau`) : installation depuis le magasin et clic « Ajouter à Chrome » | ~2 min |
 
