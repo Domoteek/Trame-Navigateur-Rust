@@ -2894,6 +2894,33 @@ binaire, déterministes : la demande est bloquée, le toast offre les deux geste
 retenue, la seconde fenêtre est accordée, le retrait est enregistré, la troisième est de nouveau
 bloquée. Il rejoint `tout-eprouver` derrière `--reseau`.
 
+## 51. 2026-12-13 — Serveur MCP : une IA lit et pilote Trame (0.4.151)
+
+Question de Clément : « pour Trame, est-ce qu'on peut faciliter l'utilisation de l'IA ? ». Trois
+voies proposées (A : l'IA lit et pilote Trame ; B : un assistant dans Trame ; C : exporter le fil) ;
+choix **A**. Décision : `00-pilotage/decisions/2026-12-13-trame-serveur-mcp.md`. Référence :
+`docs/MCP.md`.
+
+- `src/mcp.rs` : HTTP minimal sur `127.0.0.1:8796/mcp`, JSON-RPC (initialize, ping, tools/list,
+  tools/call, lots), jeton `<profil>\mcp.jeton` comparé à durée constante, Host vérifié (rebinding),
+  405 sur GET (pas de SSE). Pur et testé sans socket (`Correspondant`).
+- `src/app/mcp.rs` : réponses sur l'état vivant, fil principal ; `trame_texte` fait un aller-retour
+  avec le moteur (`SCRIPT_LECTURE` de la mémoire de lecture, même refus des pages à mot de passe).
+- **Second interrupteur** `mcp_actions` : 5 actions (ouvrir en arrière-plan, afficher, réveiller,
+  endormir, sceller), non annoncées tant qu'il est éteint, vérifiées deux fois. Pas de « fermer ».
+  20 ouvertures par minute ; sans fil lisible, un fil « Agent IA » plutôt que le tissage (qui pouvait
+  viser une cloison).
+- **Exclusions** : fil privé jamais décrit (listes, texte, recherche, onglet actif, actions) ;
+  cloisons exclues sauf `mcp_cloisons`.
+- Correctif au passage : une RÉPONSE JSON-RPC du client recevait une erreur (interdit) ; test du
+  coffre qui échouait une fois sur 64 (« A » remplacé par « A »).
+
+**Éprouvé** : `cargo test` **354/354** (19 pour le MCP), `tester-ui` **148/148**, clippy 0, banc
+neuf `outils/eprouver-mcp.mjs` **49/49** sur le vrai binaire (verrous 401/403/404/405/503, texte réel
+d'example.com, ouverture en arrière-plan, endormir/réveiller/afficher/sceller, privé invisible,
+Réglages et jeton au clic). Il rejoint `tout-eprouver` derrière `--reseau`. Non éprouvé : l'exclusion
+d'une cloison (même règle que le privé), et un vrai client Claude branché.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
