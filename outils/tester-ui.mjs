@@ -2443,12 +2443,40 @@ async function suite() {
     await vider(p);
     await p.click("#btn-favori");
     verifier((await messages(p)).some((m) => m.m === "favori"), "l'étoile demande le favori");
+    // Fenêtre de la taille d'un vrai écran (860 px de haut chez Clément) : c'est là que le menu
+    // ne doit plus défiler. À 720 px il reste quelques pixels à faire rouler, et c'est admis.
+    await p.setViewportSize({ width: 1150, height: 900 });
     await p.click("#btn-page");
     verifier(await p.$eval("#menu-page", (n) => !n.hidden), "le menu de la page s'ouvre");
+    // 2026-12-12 : le menu se lit par sections nommees, chaque ligne fait 30 px, et tout ce qui
+    // n'est pas quotidien tient derriere « Plus… ». C'est ce qui le fait passer de 915 px (il
+    // defilait) a moins de 760.
+    const sections = await p.$$eval("#menu-page .menu-section", (n) => n.map((x) => x.textContent));
+    egal(sections, ["L'onglet", "Le garder", "Ranger", "La page"], "les quatre sections du menu");
+    const boite = await p.$eval("#menu-page .menu-colonne", (n) => ({
+      h: Math.round(n.getBoundingClientRect().height),
+      defile: n.scrollHeight > n.clientHeight + 1,
+      hauteurs: [...n.querySelectorAll(".menu-ligne")].map((x) => Math.round(x.getBoundingClientRect().height)),
+    }));
+    verifier(!boite.defile && boite.h <= 760, `le menu ne défile plus : ${boite.h} px, défile = ${boite.defile}`);
+    egal([...new Set(boite.hauteurs)], [30], "chaque ligne du menu fait 30 px");
     const texte = await p.$eval("#menu-page", (n) => n.textContent);
-    for (const attendu of ["Imprimer", "Rendez-vous", "Amazon", "Guetter", "39,90 € → 34,90 €", "navigation privée"]) {
+    for (const attendu of ["Ajouter aux favoris", "Imprimer", "Chercher dans la page", "Plus…"]) {
       verifier(texte.includes(attendu), `« ${attendu} » absent du menu`);
     }
+    verifier(!texte.includes("Rendez-vous"), "la longue traîne est repliée dans « Plus… »");
+    if (process.env.TRAME_CAPTURES) await p.screenshot({ path: `${process.env.TRAME_CAPTURES}/menu-onglet.png`, clip: { x: 690, y: 30, width: 460, height: 700 } });
+    // L'explication d'une ligne se lit en bas du menu, au survol — une seule a la fois.
+    await p.hover('#menu-page .menu-principal >> text=Imprimer ou enregistrer en PDF');
+    egal(await p.$eval("#menu-page .menu-aide .t", (n) => n.textContent), "l'aperçu d'impression", "l'explication suit la ligne survolée");
+    await p.click('#menu-page .menu-ligne.plus .menu-principal');
+    const dedans = await p.$eval("#menu-page", (n) => n.textContent);
+    for (const attendu of ["Rendez-vous", "Guetter", "navigation privée", "Copier l'adresse", "Copier le titre", "Notice de Trame"]) {
+      verifier(dedans.includes(attendu), `« ${attendu} » manque dans « Plus… »`);
+    }
+    // Le detail d'un guet (ancien → nouveau) n'a plus sa ligne : il est dans l'aide de la ligne.
+    egal(await p.$eval("#menu-page .menu-ligne.guet", (n) => n.dataset.aide), "39,90 € → 34,90 €", "le guet dit son changement");
+    if (process.env.TRAME_CAPTURES) await p.screenshot({ path: `${process.env.TRAME_CAPTURES}/menu-onglet-plus.png`, clip: { x: 690, y: 30, width: 460, height: 870 } });
     // La ligne « Ouvrir en navigation privee » envoie la meme commande que la touche.
     await vider(p);
     await p.click("#menu-page >> text=Ouvrir en navigation privée");
@@ -2508,21 +2536,18 @@ async function suite() {
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
     await p.waitForTimeout(120);
     const texte = await p.$eval("#menu-page", (n) => n.textContent);
-    verifier(texte.includes("Cet onglet — Une vidéo"), `titre : ${texte.slice(0, 80)}`);
+    // L'en-tete porte l'identite : le titre sur UNE ligne, le site, et le fil (2026-12-12).
+    const tete = await p.$eval("#menu-page .menu-tete.onglet", (n) => ({
+      titre: n.querySelector(".titre-onglet").textContent,
+      hote: n.querySelector(".sous-onglet .hote").textContent,
+      fil: n.querySelector(".fil-chip").textContent,
+    }));
+    egal(tete, { titre: "Une vidéo", hote: "youtube.com", fil: "Achats" }, "en-tête : titre, site et fil");
     verifier(texte.includes("Réveiller") && !texte.includes("Mettre en veille"), "onglet endormi : Réveiller");
     verifier(!texte.includes("Ajouter aux favoris") && !texte.includes("Côte à côte"), "pas les lignes de la page affichée");
-    verifier(texte.includes("Copier l'adresse") && texte.includes("Couper le son"), "adresse et son");
-    // Tout ce qu'on peut faire d'un onglet doit etre la : fermer, fermer les autres du fil,
-    // dupliquer, ancrer, a lire, acces rapide, copier le titre.
-    for (const attendu of [
-      "Fermer l'onglet",
-      "Fermer les autres du fil",
-      "Dupliquer l'onglet",
-      "Ancrer",
-      "À lire plus tard",
-      "Ajouter aux accès rapides",
-      "Copier le titre",
-    ]) {
+    verifier(texte.includes("Couper le son") && texte.includes("Dupliquer l'onglet"), "son et duplication");
+    // Tout ce qu'on peut faire d'un onglet doit etre la — au premier rang ou dans « Plus… ».
+    for (const attendu of ["Fermer l'onglet", "Dupliquer l'onglet", "Ancrer", "À lire plus tard", "Ajouter le site aux accès rapides"]) {
       verifier(texte.includes(attendu), `« ${attendu} » manque au menu d'un onglet`);
     }
     await vider(p);
@@ -2532,6 +2557,11 @@ async function suite() {
       "dupliquer envoie l'onglet visé"
     );
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
+    await p.click('#menu-page .menu-ligne.plus .menu-principal');
+    const plus = await p.$eval("#menu-page", (n) => n.textContent);
+    for (const attendu of ["Fermer les autres du fil", "Copier l'adresse", "Copier le titre"]) {
+      verifier(plus.includes(attendu), `« ${attendu} » manque dans « Plus… »`);
+    }
     await vider(p);
     await p.click("#menu-page .menu-principal >> text=Fermer les autres du fil");
     verifier(
@@ -2542,9 +2572,14 @@ async function suite() {
     await vider(p);
     await p.click("#menu-page .menu-principal >> text=Réveiller");
     verifier((await messages(p)).some((m) => m.m === "reveillerFond" && m.id === 2), "réveil en arrière-plan");
+    // Les fils ne sont plus un nuage de puces : la liste se deplie dans le menu.
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
+    egal(await p.$$eval("#menu-page .menu-ligne.fil-ligne", (n) => n.length), 0, "les fils sont repliés au départ");
+    await p.click('#menu-page .menu-ligne.repli:not(.plus) .menu-principal');
+    const filsListe = await p.$$eval("#menu-page .menu-ligne.fil-ligne .n", (n) => n.map((x) => x.textContent));
+    egal(filsListe, ["Vidéos"], "la liste montre les autres fils, pas celui de l'onglet");
     await vider(p);
-    await p.click("#menu-page .puce >> text=Vidéos");
+    await p.click('#menu-page .menu-ligne.fil-ligne .menu-principal');
     verifier((await messages(p)).some((m) => m.m === "tisser" && m.onglet === 2 && m.fil === 3), "déplacer vers « Vidéos »");
     // L'onglet affiché : Mettre en veille, et les lignes de la page reviennent.
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 1 }));
@@ -2577,21 +2612,25 @@ async function suite() {
     await p.setViewportSize({ width: 1150, height: 1200 });
     await p.click("#btn-page");
     await p.waitForTimeout(120);
+    // Sans paire affichée, les deux places sont dans « Plus… » (2026-12-12 : la section ne
+    // reste au premier rang que lorsqu'un côte à côte est réellement ouvert).
+    await p.click('#menu-page .menu-ligne.plus .menu-principal');
     const texte = await p.$eval("#menu-page", (n) => n.textContent);
     verifier(texte.includes("À gauche") && texte.includes("À droite"), `deux entrées de côté : ${texte.slice(-200)}`);
     verifier(!texte.includes("À côté de «"), "l'ancienne ligne unique a disparu");
     await vider(p);
-    // Par le TITRE du bouton : « text=À droite » attrapait la ligne « À gauche », dont le détail
-    // contient « à droite » (les deux libellés se citent l'un l'autre).
-    await p.click('#menu-page .menu-principal[title="À gauche"]');
+    // Par le TEXTE du bouton : depuis le 2026-12-12 le détail d'une ligne vit dans « data-aide »,
+    // donc « text=À droite » ne peut plus attraper la ligne « À gauche ».
+    await p.click('#menu-page .menu-principal >> text=À gauche');
     egal(
       (await messages(p)).filter((m) => m.m === "coteAvec"),
       [{ m: "coteAvec", id: 2, cote: "gauche" }],
       "« À gauche » place Amazon à gauche de la page affichée"
     );
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200 }));
+    await p.click('#menu-page .menu-ligne.plus .menu-principal');
     await vider(p);
-    await p.click('#menu-page .menu-principal[title="À droite"]');
+    await p.click('#menu-page .menu-principal >> text=À droite');
     egal(
       (await messages(p)).filter((m) => m.m === "coteAvec"),
       [{ m: "coteAvec", id: 2, cote: "droite" }],
@@ -2622,7 +2661,7 @@ async function suite() {
     );
     verifier(!texte.includes("Ajouter aux favoris"), "le menu d'un onglet ne prend pas les lignes de la page");
     await vider(p);
-    await p.click('#menu-page .menu-principal[title="Remplacer la page de gauche"]');
+    await p.click('#menu-page .menu-principal >> text=Remplacer la page de gauche');
     egal(
       (await messages(p)).filter((m) => m.m === "coteAvec"),
       [{ m: "coteAvec", id: 3, cote: "gauche" }],

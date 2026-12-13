@@ -2740,6 +2740,54 @@ premier niveau). Désormais six scripts classiques, chargés dans l'ordre par `c
 `tester-ui` lit tous les `chrome*.js` (contrat UI ↔ hôte) et vérifie le chargement de chacun, l'ordre,
 l'absence de nom en double et de `ipc`. Vrai binaire : rail et barre sans aucune erreur.
 
+## 46. 2026-12-12 — Le menu d'un onglet remis en ordre : 915 px → 485 px, sans défilement
+
+Constat de Clément, capture à l'appui : le clic droit sur un onglet ouvrait une colonne qui remplissait
+toute la hauteur de la fenêtre et se coupait en bas. Mesure : 12 lignes de 45 px (chacune portait sa
+phrase d'explication), 14 puces pour les fils, puis rendez-vous, fermeture automatique, côte à côte,
+guetteur, mémoire de lecture, aide — 915 px de contenu pour 820 px de fenêtre. Rien n'était faux, tout
+était au même niveau.
+
+Maquette d'abord : `docs/maquettes/menu-clic-droit.html` (trois dispositions, hauteurs mesurées ;
+choix de Clément : **C, « tout, mais replié »**). Ce qui change dans `ui/chrome-menus.js` :
+
+- **La ligne est nue : 30 px.** Icône, libellé, raccourci à droite (F5, Ctrl+W, Ctrl+D…). L'explication
+  descend dans **une ligne d'aide en bas du menu**, au survol, une seule à la fois ; au repos elle
+  affiche le titre entier, que l'en-tête tronque. Elle est collée en bas (`position: sticky`) pour
+  rester lisible quand le menu défile, et `scroll-padding-bottom` empêche qu'elle recouvre la dernière
+  ligne.
+- **Quatre sections nommées** — L'onglet, Le garder, Ranger, La page — puis **« Plus… »**, un seul
+  repli pour la longue traîne (fermer les autres du fil, copier, navigation privée, cookies, guetteur,
+  mémoire de lecture, rendez-vous, fermeture automatique, côte à côte sans paire, aide). Rien n'est
+  retiré du menu, tout est un clic plus loin.
+- **« Déplacer vers un fil » n'est plus un nuage de puces** : la liste se déplie dans le menu, un fil
+  par ligne (point de couleur déduit du nom, nombre d'onglets), avec sa propre hauteur (huit fils
+  visibles, le reste défile) pour que treize fils n'allongent pas le menu. Un bloc qu'on vient de
+  déplier est amené à l'écran (`scrollIntoView`).
+- **L'en-tête dit l'identité** : titre sur une ligne, site, et le fil en pastille violette — on sait où
+  l'onglet est rangé avant de le ranger ailleurs.
+- **Plus d'infobulle native** sur les lignes : elle s'affichait par-dessus la ligne du dessous (c'était
+  visible sur la capture) et le libellé est écrit en clair.
+- **Ce qui ferme** est en bas de sa section et en rouge doux (« Fermer l'onglet »).
+- La section « Côte à côte » ne s'affiche plus que lorsqu'elle sert : une paire ouverte, un onglet du
+  rail à placer. Sans paire, « À gauche » et « À droite » sont dans « Plus… ».
+- Un menu rouvert repart replié (`replies` remis à zéro dans `ouvrirMenuPage`).
+
+**Mesures.** `tester-ui` : 145/145, dont dix vérifications sur ce menu — les quatre sections, chaque
+ligne à 30 px, le menu qui ne défile plus à 900 px de fenêtre, l'explication qui suit le survol, la
+longue traîne derrière « Plus… », le guet qui dit son changement dans `data-aide`, la liste des fils
+qui se déplie et range l'onglet visé. Vrai binaire (`outils/eprouver-menu-onglet.mjs`) : **485 px** au
+lieu de 795 sur la même session, aucun défilement, il tient à toutes les hauteurs de clic.
+
+**Défaut trouvé au passage, et corrigé le même jour** : le menu pouvait se refermer seul, une fraction
+de seconde après son ouverture. La trace posée dans `messages.rs` a donné le coupable — `largeurPage`,
+la mesure que `ui/ajuster.js` envoie 300 ms après `load`, puis à 2 s et 5 s, et à chaque
+redimensionnement : la règle « le panneau se referme dès qu'on agit ailleurs que dans la barre »
+s'appliquait à **tout** message, mesures comprises. `largeurPage` et `erreurUi` sont désormais exclus
+(côté hôte seulement) ; le banc des bulles, qui échouait **deux fois sur trois** sur cette course,
+passe **4 fois sur 4** après le correctif. Le banc du menu garde un essai de plus par clic, en
+assurance.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -296,91 +296,151 @@ function echeances() {
   return liste;
 }
 
-function lignePage(nom, detail, ic, message, classe) {
+/* ------------------------------------- menu d'un onglet : la mise en page (2026-12-12)
+
+   Constat de Clement : le clic droit sur un onglet ouvrait une colonne de 915 px dans une
+   fenetre de 820 — il fallait faire defiler un menu pour atteindre « Fermer les autres du fil ».
+   Chaque ligne portait sa phrase d'explication : 45 px au lieu de 30, pour la meme information.
+
+   Disposition retenue (variante C de `docs/maquettes/menu-clic-droit.html`) : des sections
+   courtes et nommees (L'onglet, Le garder, Ranger), les actions de la page, et UN repli
+   « Plus… » pour la longue traine. L'explication d'une ligne s'affiche en bas du menu, au
+   survol, une seule a la fois : elle ne coute plus 15 px par ligne mais 34 px par menu. */
+
+/* Les deux blocs replies du menu d'un onglet. L'etat vit HORS du rendu : `rendreMenuPage`
+   reconstruit la colonne a chaque changement d'etat, et un menu qui se referme sous le doigt
+   serait pire qu'un menu long. Remis a zero a chaque ouverture (`ouvrirMenuPage`), comme les
+   menus de Windows. */
+let replies = { plus: false, fils: false };
+let etatMenuPage = null; // le dernier etat recu, pour redessiner apres un depliage
+let repliFrais = null; // le bloc qui vient d'etre deplie : on l'amene a l'ecran une fois
+
+/** Une ligne de menu compacte : icone, libelle, raccourci a droite. `aide` s'affiche en bas du
+ *  menu au survol — c'est la phrase qui prenait 15 px sur chaque ligne jusqu'au 2026-12-12. */
+function lignePage(nom, aide, ic, message, classe, raccourci) {
   const ligne = elem("div", "menu-ligne" + (classe ? " " + classe : ""));
+  if (aide) ligne.dataset.aide = aide;
   const f = document.createDocumentFragment();
   const boite = elem("span", "menu-icone page");
   boite.appendChild(icone(ic, "petit"));
   f.appendChild(boite);
-  const corps = elem("span", "corps");
-  corps.appendChild(elem("span", "n", nom));
-  if (detail) corps.appendChild(elem("span", "d", detail));
-  f.appendChild(corps);
+  f.appendChild(elem("span", "n", nom));
+  if (raccourci) f.appendChild(elem("span", "d", raccourci));
   const b = actionMenu("menu-principal", nom, message, f);
+  // Pas d'infobulle native : elle s'affichait par-dessus la ligne du dessous (defaut vu sur la
+  // capture de Clement, 2026-12-12) et le libelle est deja ecrit en clair.
+  b.removeAttribute("title");
   ligne.appendChild(b);
   return ligne;
 }
 
-/** « Copier l'adresse » : le presse-papiers est celui de la barre (ce document), pas l'hote. */
-function ligneCopierAdresse(url) {
-  const ligne = elem("div", "menu-ligne");
+/** Meme ligne, mais l'action est locale (deplier un bloc, copier) : rien ne part a l'hote. */
+function ligneBouton(nom, aide, ic, onClic, classe, raccourci) {
+  const ligne = elem("div", "menu-ligne" + (classe ? " " + classe : ""));
+  if (aide) ligne.dataset.aide = aide;
   const b = elem("button", "menu-principal");
-  b.title = url;
   const boite = elem("span", "menu-icone page");
-  boite.appendChild(icone("external", "petit"));
+  boite.appendChild(icone(ic, "petit"));
   b.appendChild(boite);
-  const corps = elem("span", "corps");
-  corps.appendChild(elem("span", "n", "Copier l'adresse"));
-  corps.appendChild(elem("span", "d", url.length > 60 ? url.slice(0, 57) + "…" : url));
-  b.appendChild(corps);
+  b.appendChild(elem("span", "n", nom));
+  if (raccourci) b.appendChild(elem("span", "d", raccourci));
   b.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
-    const fini = () => {
-      fermerPanneau();
-      toast("Adresse copiée.");
-    };
-    const secours = () => {
-      const t = document.createElement("textarea");
-      t.value = url;
-      document.body.appendChild(t);
-      t.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      t.remove();
-      fini();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(fini, secours);
-    else secours();
+    onClic();
   });
   ligne.appendChild(b);
   return ligne;
 }
 
-/** « Copier le titre » : meme presse-papiers que l'adresse, mais le texte de l'onglet. */
-function ligneCopierTitre(titre, url) {
-  const ligne = elem("div", "menu-ligne");
+/** Deplier ou replier un bloc du menu. La signature est remise a zero : `rendreMenuPage` doit
+ *  reconstruire la colonne, l'etat pousse par l'hote n'ayant pas change. */
+function basculerRepli(cle) {
+  replies[cle] = !replies[cle];
+  repliFrais = replies[cle] ? cle : null;
+  signaturePage = "";
+  if (etatMenuPage) rendreMenuPage(etatMenuPage);
+}
+
+/** La teinte d'un fil. Le modele n'en porte pas : elle se deduit du nom, donc elle est stable
+ *  d'une ouverture a l'autre, et deux fils differents restent distincts a l'oeil. */
+function teinteFil(f) {
+  const base = (f && f.nom) || String((f && f.id) || "");
+  let h = 0;
+  for (let i = 0; i < base.length; i += 1) h = (h * 31 + base.charCodeAt(i)) % 360;
+  return `hsl(${h} 42% 60%)`;
+}
+
+/** Une ligne de la liste des fils : point de couleur, nom, nombre d'onglets. */
+function ligneFil(f, combien, ongletId) {
+  const ligne = elem("div", "menu-ligne fil-ligne");
+  ligne.dataset.aide = "Ranger cet onglet dans « " + f.nom + " »";
   const b = elem("button", "menu-principal");
-  b.title = titre;
-  const boite = elem("span", "menu-icone page");
-  boite.appendChild(icone("livre", "petit"));
-  b.appendChild(boite);
-  const corps = elem("span", "corps");
-  corps.appendChild(elem("span", "n", "Copier le titre"));
-  corps.appendChild(elem("span", "d", titre.length > 60 ? titre.slice(0, 57) + "…" : titre));
-  b.appendChild(corps);
+  const point = elem("span", "point-fil");
+  point.style.background = teinteFil(f);
+  b.appendChild(point);
+  b.appendChild(elem("span", "n", f.nom));
+  if (combien) b.appendChild(elem("span", "d", String(combien)));
   b.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
-    const fini = () => {
-      fermerPanneau();
-      toast("Titre copié.");
-    };
-    const secours = () => {
-      const t = document.createElement("textarea");
-      t.value = titre;
-      document.body.appendChild(t);
-      t.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      t.remove();
-      fini();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(titre).then(fini, secours);
-    else secours();
+    versHote({ m: "tisser", onglet: ongletId, fil: f.id });
+    fermerPanneau();
   });
   ligne.appendChild(b);
   return ligne;
+}
+
+/** Un guet : son etat se lit en bas du menu (ancien → nouveau, introuvable, en cours). */
+function ligneGuet(g) {
+  let detail = g.texte;
+  if (!g.vu && g.ancien) detail = g.ancien + " → " + g.texte;
+  else if (g.enCours) detail = "relecture en cours… · " + g.texte;
+  else if (g.echecs) detail = "élément introuvable (" + g.echecs + ") · dernier : " + g.texte;
+  const ligne = elem("div", "menu-ligne guet" + (g.vu ? "" : " change"));
+  ligne.dataset.aide = detail;
+  const b = actionMenu("menu-principal", "Ouvrir la page guettée", { m: "guetOuvrir", id: g.id });
+  b.appendChild(elem("span", "n", g.libelle));
+  ligne.appendChild(b);
+  ligne.appendChild(actionMenu("menu-epingle", "Relire maintenant", { m: "guetRelire", id: g.id }, icone("reload", "petit")));
+  ligne.appendChild(actionMenu("menu-epingle", "Ne plus guetter", { m: "guetRetirer", id: g.id }, icone("x", "petit")));
+  return ligne;
+}
+
+/** La ligne d'aide du bas : l'explication de la ligne survolee, le titre entier au repos. */
+function ligneAide(repos) {
+  const aide = elem("div", "menu-aide");
+  aide.appendChild(icone("aide", "petit"));
+  aide.appendChild(elem("span", "t", repos));
+  return aide;
+}
+
+/** « Copier l'adresse » / « Copier le titre » : la copie se fait dans la barre (ce document),
+ *  pas dans l'hote. */
+function ligneCopier(nom, texte, ic, dit) {
+  return ligneBouton(nom, texte, ic, () => {
+    const fini = () => {
+      fermerPanneau();
+      toast(dit);
+    };
+    const secours = () => {
+      const t = document.createElement("textarea");
+      t.value = texte;
+      document.body.appendChild(t);
+      t.select();
+      try {
+        document.execCommand("copy");
+      } catch (e) {
+        /* presse-papiers refuse : le toast le dira quand meme */
+      }
+      t.remove();
+      fini();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(fini, secours);
+    else secours();
+  });
 }
 
 function puces(liste) {  const zone = elem("div", "menu-puces");
@@ -401,7 +461,7 @@ function rendreMenuPage(s) {
   // a la page (favori, imprimer, guetter, cote a cote…) ne valent que pour la page affichee.
   const actif = (cibleMenu && onglets.find((o) => o.id === cibleMenu)) || affiche;
   const surPage = actif.id === affiche.id;
-  const fils = (s.fils || []).map((f) => [f.id, f.nom]);
+  const fils = s.fils || [];
   // Utile des deux cotes du menu (page affichee ou onglet du rail) : le cote a cote nomme ses
   // pages par leur titre.
   const titreCourt = (o, max) => {
@@ -410,50 +470,92 @@ function rendreMenuPage(s) {
     return t.length > n ? t.slice(0, n - 1) + "…" : t;
   };
   const parId = (id) => onglets.find((o) => o.id === id) || {};
-  const signature = JSON.stringify([c, actif.id, actif.fermeture, actif.titre, actif.eveille, actif.muet, actif.fil, fils, s.url, surPage, actif.ancre, actif.alire]);
+  // `replies` fait partie de la signature : deplier un bloc doit redessiner la colonne.
+  const signature = JSON.stringify([
+    c, actif.id, actif.fermeture, actif.titre, actif.eveille, actif.muet, actif.fil, actif.epingle,
+    fils.map((f) => [f.id, f.nom]), s.url, surPage, actif.ancre, actif.alire, replies,
+  ]);
   if (signature === signaturePage && zone.childElementCount) return;
   signaturePage = signature;
+  etatMenuPage = s;
   zone.textContent = "";
   const colonne = elem("div", "menu-colonne page");
   zone.appendChild(colonne);
 
-  const tete = elem("div", "menu-tete");
-  tete.appendChild(elem("span", "menu-titre", surPage ? "Cette page" : "Cet onglet — " + (actif.titre || actif.urlCourte || "")));
+  const titreComplet = actif.titre || actif.urlCourte || "";
+  const auRepos = titreComplet || "Survolez une ligne : son explication s'affiche ici.";
+
+  // ------------------------------------------------------------------- en-tete
+  // L'identite de l'onglet : son titre sur UNE ligne (il etait donne en entier et mangeait trois
+  // lignes du menu), son site, et le fil ou il est range — on le sait avant de le ranger
+  // ailleurs. Le titre entier se relit en bas, dans la ligne d'aide.
+  const tete = elem("div", "menu-tete onglet");
+  const identite = elem("div", "tete-onglet");
+  identite.appendChild(elem("div", "titre-onglet", titreComplet || "Cette page"));
+  const sousTitre = elem("div", "sous-onglet");
+  let hote = "";
+  try {
+    hote = new URL(actif.url || "").hostname.replace(/^www\./, "");
+  } catch (_) {
+    hote = "";
+  }
+  sousTitre.appendChild(elem("span", "hote", hote || "page interne"));
+  const filActuel = fils.find((f) => f.id === actif.fil);
+  if (filActuel) {
+    const chip = elem("span", "fil-chip");
+    const point = elem("span", "point-fil");
+    point.style.background = teinteFil(filActuel);
+    chip.appendChild(point);
+    chip.appendChild(document.createTextNode(filActuel.nom));
+    sousTitre.appendChild(chip);
+  }
+  identite.appendChild(sousTitre);
+  tete.appendChild(identite);
   colonne.appendChild(tete);
 
-  // L'onglet lui-meme : tout ce qu'on peut lui faire, pas seulement la veille et le son.
+  const dansLeFil = actif.id ? onglets.filter((o) => o.fil === actif.fil && o.id !== actif.id).length : 0;
+  // Cote a cote : la paire affichee, ou rien.
+  const paire = c.cote && c.cote.affiche ? c.cote : null;
+
   if (actif.id) {
-    // Fermer : l'action la plus attendue d'un menu d'onglet, et elle manquait.
-    colonne.appendChild(lignePage("Fermer l'onglet", surPage ? "Ctrl+W" : "sans l'afficher", "x", { m: "fermer", id: actif.id }));
-    const dansLeFil = onglets.filter((o) => o.fil === actif.fil && o.id !== actif.id).length;
-    if (dansLeFil > 0) {
-      colonne.appendChild(
-        lignePage(
-          "Fermer les autres du fil",
-          `${dansLeFil} autre(s) · Ctrl+Maj+T les rouvre`,
-          "x",
-          { m: "fermerAutres", id: actif.id }
-        )
-      );
-    }
-    colonne.appendChild(lignePage("Dupliquer l'onglet", "même fil, juste à côté", "plus", { m: "dupliquer", id: actif.id }));
+    // ----------------------------------------------------------------- L'onglet
+    colonne.appendChild(elem("div", "menu-section", "L'onglet"));
     colonne.appendChild(
       actif.eveille
-        ? lignePage("Mettre en veille", surPage ? "libère sa mémoire ; on passe à l'onglet précédent" : "libère sa mémoire, rien n'est fermé", "sleep", { m: "endormir", id: actif.id })
+        ? lignePage(
+            "Mettre en veille",
+            surPage ? "libère sa mémoire ; on passe à l'onglet précédent" : "libère sa mémoire, rien n'est fermé",
+            "sleep",
+            { m: "endormir", id: actif.id }
+          )
         : lignePage("Réveiller", "recharge la page en arrière-plan, sans l'afficher", "reload", { m: "reveillerFond", id: actif.id })
     );
-    colonne.appendChild(lignePage("Recharger", surPage ? "F5" : "", "reload", { m: "recharger", id: actif.id }));
+    colonne.appendChild(lignePage("Recharger", "recharge la page", "reload", { m: "recharger", id: actif.id }, "", "F5"));
     colonne.appendChild(
       actif.muet
-        ? lignePage("Remettre le son", "", "son", { m: "muet", id: actif.id }, "on")
+        ? lignePage("Remettre le son", "cet onglet joue de nouveau", "son", { m: "muet", id: actif.id }, "on")
         : lignePage("Couper le son", "cet onglet seulement", "muet", { m: "muet", id: actif.id })
     );
+    colonne.appendChild(lignePage("Dupliquer l'onglet", "la même page, dans le même fil, juste à côté", "plus", { m: "dupliquer", id: actif.id }));
+    colonne.appendChild(
+      lignePage(
+        "Fermer l'onglet",
+        surPage ? "la page affichée · Ctrl+Maj+T la rouvre" : "sans l'afficher · Ctrl+Maj+T le rouvre",
+        "x",
+        { m: "fermer", id: actif.id },
+        "danger",
+        "Ctrl+W"
+      )
+    );
+
+    // ------------------------------------------------------------- Le garder
+    colonne.appendChild(elem("div", "menu-section", "Le garder"));
     colonne.appendChild(
       actif.epingle
         ? lignePage("Désépingler", "l'onglet retourne dans son fil", "pin", { m: "epingler", id: actif.id, actif: false }, "on")
         : lignePage("Épingler", "une tuile en haut du rail, toujours ouverte, jamais fermée par erreur", "pin", { m: "epingler", id: actif.id, actif: true })
     );
-    // L'ancre n'a plus de sens sur un épinglé : il ne s'endort déjà jamais.
+    // L'ancre n'a plus de sens sur un epingle : il ne s'endort deja jamais.
     if (!actif.epingle) {
       colonne.appendChild(
         actif.ancre
@@ -463,188 +565,232 @@ function rendreMenuPage(s) {
     }
     colonne.appendChild(
       actif.alire
-        ? lignePage("Retirer de « à lire »", "", "livre", { m: "alire", id: actif.id, actif: false }, "on")
+        ? lignePage("Retirer de « à lire »", "l'onglet redevient une page comme les autres", "livre", { m: "alire", id: actif.id, actif: false }, "on")
         : lignePage("À lire plus tard", "le garde hors de la veille, pour y revenir", "livre", { m: "alire", id: actif.id, actif: true })
     );
-    if (actif.url && /^https?:/.test(actif.url)) {
-      // Un site, pas une page : c'est ce que la bande du rail et le Nouvel onglet attendent.
-      colonne.appendChild(
-        lignePage("Ajouter aux accès rapides", "le site, pas cette page", "points", { m: "accesDepuisOnglet", onglet: actif.id })
-      );
-    }
-    if (actif.url && /^(https?|file):/.test(actif.url)) colonne.appendChild(ligneCopierAdresse(actif.url));
-    if (actif.titre) colonne.appendChild(ligneCopierTitre(actif.titre, actif.url));
-    const autres = (s.fils || []).filter((f) => f.id !== actif.fil);
-    colonne.appendChild(elem("div", "menu-sous", "Déplacer vers un fil"));
-    colonne.appendChild(
-      puces(
-        autres
-          .map((f) => ({ t: f.nom, titre: "Ranger cet onglet dans « " + f.nom + " »", message: { m: "tisser", onglet: actif.id, fil: f.id } }))
-          .concat([{ t: "＋ Nouveau fil", titre: "Ouvrir un nouveau fil avec cet onglet", message: { m: "tisser", onglet: actif.id, fil: 0 } }])
-      )
-    );
-  }
 
-  if (c.pageWeb && surPage) {
+    // ----------------------------------------------------------------- Ranger
+    const autres = fils.filter((f) => f.id !== actif.fil);
+    colonne.appendChild(elem("div", "menu-section", "Ranger"));
     colonne.appendChild(
-      lignePage(c.favori ? "Modifier le favori" : "Ajouter aux favoris", "Ctrl+D", "etoile", { m: "favori" }, c.favori ? "on" : "")
-    );
-    colonne.appendChild(lignePage("Imprimer ou enregistrer en PDF", "Ctrl+P", "imprimer", { m: "imprimer" }));
-    colonne.appendChild(lignePage("Chercher dans la page", "Ctrl+F", "search", { m: "chercherPage" }));
-    // La navigation privee se trouve la ou l'on cherche une action sur la page en cours.
-    colonne.appendChild(
-      lignePage(
-        "Ouvrir en navigation privée",
-        "Ctrl+Maj+N · rien n'est gardé, ni onglets, ni historique, ni cookies",
-        "masque",
-        { m: "prive" }
+      ligneBouton(
+        "Déplacer vers un fil",
+        replies.fils ? "referme la liste des fils" : "range cet onglet dans un autre fil",
+        "chevron",
+        () => basculerRepli("fils"),
+        "repli" + (replies.fils ? " ouvert" : ""),
+        autres.length ? String(autres.length) : ""
       )
     );
-    if (actif.url && /^https?:/.test(actif.url)) {
-      let hote = "";
-      try {
-        hote = new URL(actif.url).hostname.replace(/^www\./, "");
-      } catch (_) {}
-      colonne.appendChild(
-        lignePage(
-          "Effacer les cookies de ce site",
-          (hote ? hote + " · " : "") + "vous déconnecte de ce site, qui redemandera votre choix de cookies",
-          "x",
-          { m: "effacerCookiesSite", onglet: actif.id }
+    // La liste des fils se deplie ICI, dans le menu : elle a sa propre hauteur (huit fils
+    // visibles, le reste defile) pour que treize fils n'allongent pas le menu de 400 px.
+    if (replies.fils) {
+      const blocFils = elem("div", "menu-bloc fils");
+      if (autres.length) {
+        for (const f of autres) {
+          blocFils.appendChild(ligneFil(f, onglets.filter((o) => o.fil === f.id).length, actif.id));
+        }
+      } else {
+        blocFils.appendChild(elem("div", "menu-vide", "Aucun autre fil : celui-ci est le seul."));
+      }
+      blocFils.appendChild(
+        ligneBouton(
+          "Nouveau fil avec cet onglet",
+          "ouvre un fil neuf, nommé d'après le site",
+          "plus",
+          () => {
+            versHote({ m: "tisser", onglet: actif.id, fil: 0 });
+            fermerPanneau();
+          },
+          "neuf"
         )
       );
+      colonne.appendChild(blocFils);
+    }
+    if (actif.url && /^https?:/.test(actif.url)) {
+      // Un site, pas une page : c'est ce que la bande du rail et le Nouvel onglet attendent.
+      colonne.appendChild(lignePage("Ajouter le site aux accès rapides", "le site, pas cette page", "points", { m: "accesDepuisOnglet", onglet: actif.id }));
     }
   }
 
-  // Rendez-vous
-  colonne.appendChild(elem("div", "menu-section", "Rendez-vous — l'onglet dort hors du rail et revient seul"));
-  colonne.appendChild(
-    puces(echeances().map((e) => ({ t: e.t, titre: "Revient " + e.libelle, message: { m: "rendezVous", id: actif.id, quand: e.quand, libelle: e.libelle } })))
-  );
-  const fermetures = [
-    { t: "Dans 1 h", quand: Date.now() + 3600e3, libelle: "dans 1 h" },
-    { t: "Dans 3 h", quand: Date.now() + 3 * 3600e3, libelle: "dans 3 h" },
-    { t: "Ce soir", quand: aHeure(new Date().getHours() >= 23 ? 1 : 0, 23), libelle: "ce soir à 23 h" },
-  ].map((e) => ({ t: e.t, titre: "Se ferme " + e.libelle, message: { m: "fermeture", id: actif.id, quand: e.quand, libelle: e.libelle } }));
-  if (actif.fermeture) {
-    fermetures.push({ t: "Annuler (" + heure(actif.fermeture) + ")", classe: "annuler", message: { m: "fermeture", id: actif.id, quand: null } });
-  }
-  colonne.appendChild(elem("div", "menu-sous", "Fermer tout seul"));
-  colonne.appendChild(puces(fermetures));
-
-  if (!surPage) {
-    // Un onglet qui n'est pas a l'ecran, pendant un cote a cote : il peut prendre L'UNE DES DEUX
-    // places. C'est le seul endroit d'ou l'on remplace la page de gauche — l'ancienne regle ne
-    // savait que remplacer la droite (mesure du 2026-11-26).
-    const paire = c.cote && c.cote.affiche ? c.cote : null;
-    if (paire && actif.id && actif.id !== paire.gauche && actif.id !== paire.droite) {
-      colonne.appendChild(elem("div", "menu-section", "Côte à côte"));
-      colonne.appendChild(
-        lignePage("Remplacer la page de gauche", `« ${titreCourt(parId(paire.gauche))} » laisse sa place`, "cote", {
-          m: "coteAvec",
-          id: actif.id,
-          cote: "gauche",
-        })
-      );
-      colonne.appendChild(
-        lignePage("Remplacer la page de droite", `« ${titreCourt(parId(paire.droite))} » laisse sa place · Maj+clic fait pareil`, "cote", {
-          m: "coteAvec",
-          id: actif.id,
-          cote: "droite",
-        })
-      );
-    }
-    colonne.appendChild(elem("div", "menu-astuce", "Clic sur l'onglet pour l'afficher : favori, impression, guet et côte à côte s'y trouvent."));
-    placerMenuPage();
-    ajusterHauteur();
-    return;
+  // ---------------------------------------------------------------- La page
+  if (surPage && c.pageWeb) {
+    colonne.appendChild(elem("div", "menu-section", "La page"));
+    colonne.appendChild(
+      lignePage(
+        c.favori ? "Modifier le favori" : "Ajouter aux favoris",
+        c.favori ? "nom, dossier, suppression" : "garder cette page pour y revenir",
+        "etoile",
+        { m: "favori" },
+        c.favori ? "on" : "",
+        c.favori ? "" : "Ctrl+D"
+      )
+    );
+    colonne.appendChild(lignePage("Imprimer ou enregistrer en PDF", "l'aperçu d'impression", "imprimer", { m: "imprimer" }, "", "Ctrl+P"));
+    colonne.appendChild(lignePage("Chercher dans la page", "surligne les occurrences", "search", { m: "chercherPage" }, "", "Ctrl+F"));
   }
 
-  // Cote a cote : OU arrive la page. Mesure du 2026-11-26 (sonde sur le vrai binaire) : la page
-  // neuve prenait toujours la droite, et la page de gauche n'etait jamais remplacee — elle etait
-  // « la page ou j'etais », pas un endroit. Desormais la page neuve prend la place de celle qu'on
-  // NE LIT PAS, et le menu dit les deux cotes a la main : c'est la fenetre de destination.
-  colonne.appendChild(elem("div", "menu-section", "Côte à côte"));
-  const paire = c.cote && c.cote.affiche ? c.cote : null;
+  // ------------------------------------------------------------ Cote a cote
+  // Cette section ne s'affiche QUE quand elle sert (une paire affichee, ou un onglet du rail a
+  // placer) : elle reste donc hors du repli, sinon on ne saurait pas qu'elle existe. Sans
+  // paire, « À gauche » et « À droite » sont dans « Plus… ».
   if (paire) {
-    colonne.appendChild(
-      puces([
-        { t: "Inverser", message: { m: "coteInverser" } },
-        { t: c.cote.lie ? "Défilement lié ✓" : "Lier le défilement", classe: c.cote.lie ? "on" : "", message: { m: "coteLie", actif: !c.cote.lie } },
-        { t: "Quitter", classe: "annuler", message: { m: "coteFermer" } },
-      ])
-    );
-    colonne.appendChild(elem("div", "menu-astuce", "Faites glisser la séparation entre les deux pages pour changer leur largeur."));
-    colonne.appendChild(
-      elem("div", "menu-astuce", "Pour changer une des deux pages : clic droit sur un onglet du rail → « Remplacer la page de gauche » (ou de droite).")
-    );
-  } else {
-    // Aucune paire affichee : la page a placer est l'onglet du clic droit, sinon celle qu'on a
-    // regardee juste avant. Elle prend le cote demande, l'onglet affiche garde l'autre.
-    const aPlacer = cibleMenu ? actif : c.precedent;
-    if (aPlacer && aPlacer.id && affiche.id && aPlacer.id !== affiche.id) {
+    colonne.appendChild(elem("div", "menu-section", "Côte à côte"));
+    if (!surPage) {
+      if (actif.id && actif.id !== paire.gauche && actif.id !== paire.droite) {
+        colonne.appendChild(
+          lignePage("Remplacer la page de gauche", `« ${titreCourt(parId(paire.gauche))} » laisse sa place`, "cote", {
+            m: "coteAvec",
+            id: actif.id,
+            cote: "gauche",
+          })
+        );
+        colonne.appendChild(
+          lignePage("Remplacer la page de droite", `« ${titreCourt(parId(paire.droite))} » laisse sa place · Maj+clic fait pareil`, "cote", {
+            m: "coteAvec",
+            id: actif.id,
+            cote: "droite",
+          })
+        );
+      }
+    } else {
       colonne.appendChild(
-        lignePage("À gauche", `« ${titreCourt(aPlacer)} » à gauche, « ${titreCourt(affiche)} » à droite`, "cote", {
-          m: "coteAvec",
-          id: aPlacer.id,
-          cote: "gauche",
-        })
+        puces([
+          { t: "Inverser", message: { m: "coteInverser" } },
+          { t: c.cote.lie ? "Défilement lié ✓" : "Lier le défilement", classe: c.cote.lie ? "on" : "", message: { m: "coteLie", actif: !c.cote.lie } },
+          { t: "Quitter", classe: "annuler", message: { m: "coteFermer" } },
+        ])
       );
+      colonne.appendChild(elem("div", "menu-astuce", "Faites glisser la séparation entre les deux pages pour changer leur largeur."));
       colonne.appendChild(
-        lignePage("À droite", `« ${titreCourt(aPlacer)} » à droite, « ${titreCourt(affiche)} » à gauche · Maj+clic fait pareil`, "cote", {
-          m: "coteAvec",
-          id: aPlacer.id,
-          cote: "droite",
-        })
+        elem("div", "menu-astuce", "Pour changer une des deux pages : clic droit sur un onglet du rail → « Remplacer la page de gauche » (ou de droite).")
       );
     }
   }
+
+  // ------------------------------------------------------------------ Plus…
+  // La longue traine, derriere UNE ligne : c'est ce repli qui ramene le menu de 915 px a sept
+  // cents, et supprime le defilement. Rien n'est retire : tout est la, un clic plus loin.
   colonne.appendChild(
-    elem("div", "menu-astuce", "Dans la barre d'adresse : Alt+Entrée ouvre dans un nouvel onglet de ce fil, Maj+Entrée à côté de cette page.")
+    ligneBouton(
+      "Plus…",
+      replies.plus ? "referme les actions de la page, de la fenêtre et de l'aide" : "actions de la page, de la fenêtre et de l'aide",
+      "points",
+      () => basculerRepli("plus"),
+      "repli plus" + (replies.plus ? " ouvert" : "")
+    )
   );
-
-  // Guets
-  colonne.appendChild(elem("div", "menu-section", "Guetteur — prévient quand un élément change"));
-  if (c.pageWeb) {
-    colonne.appendChild(lignePage("Guetter un élément de cette page", "un prix, un stock, un résultat…", "cible", { m: "guetPoser" }));
-  }
-  for (const g of c.guets || []) {
-    const ligne = elem("div", "menu-ligne guet" + (g.vu ? "" : " change"));
-    const f = document.createDocumentFragment();
-    const corps = elem("span", "corps");
-    corps.appendChild(elem("span", "n", g.libelle));
-    let detail = g.texte;
-    if (!g.vu && g.ancien) detail = g.ancien + " → " + g.texte;
-    else if (g.enCours) detail = "relecture en cours… · " + g.texte;
-    else if (g.echecs) detail = "élément introuvable (" + g.echecs + ") · dernier : " + g.texte;
-    corps.appendChild(elem("span", "d", detail));
-    f.appendChild(corps);
-    const b = actionMenu("menu-principal", "Ouvrir la page guettée", { m: "guetOuvrir", id: g.id }, f);
-    ligne.appendChild(b);
-    const relire = actionMenu("menu-epingle", "Relire maintenant", { m: "guetRelire", id: g.id }, icone("reload", "petit"));
-    ligne.appendChild(relire);
-    const retirer = actionMenu("menu-epingle", "Ne plus guetter", { m: "guetRetirer", id: g.id }, icone("x", "petit"));
-    ligne.appendChild(retirer);
-    colonne.appendChild(ligne);
-  }
-
-  // Memoire de lecture
-  colonne.appendChild(elem("div", "menu-section", "Mémoire de lecture"));
-  if (!(s.reglages && s.reglages.memoireLecture)) {
-    colonne.appendChild(lignePage("Activer la mémoire de lecture", "retrouver une page par une phrase lue", "livre", { m: "memoireLecture", actif: true }));
-  } else {
-    colonne.appendChild(elem("div", "menu-astuce", "Tapez ? suivi de quelques mots dans la barre pour retrouver une page lue. Tout reste sur ce PC."));
-    if (c.pageWeb && !c.lectureExclu) {
-      colonne.appendChild(lignePage("Ne jamais garder ce site", "et effacer ce qui en a été gardé", "livre", { m: "lectureExclure" }));
-    } else if (c.lectureExclu) {
-      colonne.appendChild(elem("div", "menu-astuce", "Ce site n'est jamais gardé (Réglages pour changer)."));
+  if (replies.plus) {
+    const bloc = elem("div", "menu-bloc plus");
+    if (actif.id && dansLeFil > 0) {
+      bloc.appendChild(lignePage("Fermer les autres du fil", `${dansLeFil} autre(s) · Ctrl+Maj+T les rouvre`, "x", { m: "fermerAutres", id: actif.id }, "danger"));
     }
+    if (actif.url && /^(https?|file):/.test(actif.url)) bloc.appendChild(ligneCopier("Copier l'adresse", actif.url, "external", "Adresse copiée."));
+    if (actif.titre) bloc.appendChild(ligneCopier("Copier le titre", actif.titre, "livre", "Titre copié."));
+    if (surPage && c.pageWeb) {
+      bloc.appendChild(
+        lignePage("Ouvrir en navigation privée", "Ctrl+Maj+N · rien n'est gardé, ni onglets, ni historique, ni cookies", "masque", { m: "prive" })
+      );
+      if (actif.id && /^https?:/.test(actif.url || "")) {
+        let site = "";
+        try {
+          site = new URL(actif.url).hostname.replace(/^www\./, "");
+        } catch (_) {
+          site = "";
+        }
+        bloc.appendChild(
+          lignePage(
+            "Effacer les cookies de ce site",
+            (site ? site + " · " : "") + "vous déconnecte de ce site, qui redemandera votre choix de cookies",
+            "x",
+            { m: "effacerCookiesSite", onglet: actif.id }
+          )
+        );
+      }
+      // Guetteur
+      bloc.appendChild(elem("div", "menu-sous", "Guetteur — prévient quand un élément change"));
+      bloc.appendChild(lignePage("Guetter un élément de cette page", "un prix, un stock, un résultat…", "cible", { m: "guetPoser" }));
+      for (const g of c.guets || []) bloc.appendChild(ligneGuet(g));
+      // Memoire de lecture
+      bloc.appendChild(elem("div", "menu-sous", "Mémoire de lecture"));
+      if (!(s.reglages && s.reglages.memoireLecture)) {
+        bloc.appendChild(lignePage("Activer la mémoire de lecture", "retrouver une page par une phrase lue", "livre", { m: "memoireLecture", actif: true }));
+      } else if (c.pageWeb && !c.lectureExclu) {
+        bloc.appendChild(lignePage("Ne jamais garder ce site", "et effacer ce qui en a été gardé", "livre", { m: "lectureExclure" }));
+      } else {
+        bloc.appendChild(elem("div", "menu-astuce", "Ce site n'est jamais gardé (Réglages pour changer)."));
+      }
+      // Rendez-vous
+      bloc.appendChild(elem("div", "menu-sous", "Rendez-vous — l'onglet revient tout seul"));
+      bloc.appendChild(
+        puces(echeances().map((e) => ({ t: e.t, titre: "Revient " + e.libelle, message: { m: "rendezVous", id: actif.id, quand: e.quand, libelle: e.libelle } })))
+      );
+      const fermetures = [
+        { t: "Dans 1 h", quand: Date.now() + 3600e3, libelle: "dans 1 h" },
+        { t: "Dans 3 h", quand: Date.now() + 3 * 3600e3, libelle: "dans 3 h" },
+        { t: "Ce soir", quand: aHeure(new Date().getHours() >= 23 ? 1 : 0, 23), libelle: "ce soir à 23 h" },
+      ].map((e) => ({ t: e.t, titre: "Se ferme " + e.libelle, message: { m: "fermeture", id: actif.id, quand: e.quand, libelle: e.libelle } }));
+      if (actif.fermeture) {
+        fermetures.push({ t: "Annuler (" + heure(actif.fermeture) + ")", classe: "annuler", message: { m: "fermeture", id: actif.id, quand: null } });
+      }
+      bloc.appendChild(elem("div", "menu-sous", "Fermer tout seul"));
+      bloc.appendChild(puces(fermetures));
+    }
+    // Cote a cote sans paire : les deux places, et le rappel du clavier.
+    if (surPage && !paire) {
+      const aPlacer = cibleMenu ? actif : c.precedent;
+      if (aPlacer && aPlacer.id && affiche.id && aPlacer.id !== affiche.id) {
+        bloc.appendChild(elem("div", "menu-sous", "Côte à côte"));
+        bloc.appendChild(
+          lignePage("À gauche", `« ${titreCourt(aPlacer)} » à gauche, « ${titreCourt(affiche)} » à droite`, "cote", { m: "coteAvec", id: aPlacer.id, cote: "gauche" })
+        );
+        bloc.appendChild(
+          lignePage("À droite", `« ${titreCourt(aPlacer)} » à droite, « ${titreCourt(affiche)} » à gauche · Maj+clic fait pareil`, "cote", {
+            m: "coteAvec",
+            id: aPlacer.id,
+            cote: "droite",
+          })
+        );
+      }
+      bloc.appendChild(elem("div", "menu-astuce", "Dans la barre d'adresse : Alt+Entrée ouvre dans un nouvel onglet de ce fil, Maj+Entrée à côté de cette page."));
+    }
+    if (!surPage) {
+      bloc.appendChild(elem("div", "menu-astuce", "Clic sur l'onglet pour l'afficher : favori, impression, guet et côte à côte s'y trouvent."));
+    }
+    bloc.appendChild(elem("div", "menu-sous", "Aide"));
+    bloc.appendChild(lignePage("Notice de Trame", "F1 · tous les raccourcis : Ctrl+/", "aide", { m: "raccourci", action: "aide" }));
+    bloc.appendChild(lignePage("Nouveautés", "ce qui a changé, version par version", "etoile", { m: "raccourci", action: "nouveautes" }));
+    colonne.appendChild(bloc);
   }
-  colonne.appendChild(elem("div", "menu-section", "Aide"));
-  colonne.appendChild(lignePage("Notice de Trame", "F1 · tous les raccourcis : Ctrl+/", "aide", { m: "raccourci", action: "aide" }));
-  colonne.appendChild(lignePage("Nouveautés", "ce qui a changé, version par version", "etoile", { m: "raccourci", action: "nouveautes" }));
+
+  // ------------------------------------------------------------- la ligne d'aide
+  // L'explication de la ligne survolee, une seule a la fois. Au repos : le titre entier, que
+  // l'en-tete tronque a une ligne.
+  const aide = ligneAide(auRepos);
+  colonne.appendChild(aide);
+  const texteAide = aide.querySelector(".t");
+  colonne.addEventListener("pointerover", (e) => {
+    const l = e.target && e.target.closest ? e.target.closest(".menu-ligne") : null;
+    const dit = l && l.dataset.aide;
+    texteAide.textContent = dit || auRepos;
+    aide.classList.toggle("actif", !!dit);
+  });
+  colonne.addEventListener("pointerleave", () => {
+    texteAide.textContent = auRepos;
+    aide.classList.remove("actif");
+  });
+
   placerMenuPage();
   ajusterHauteur();
+
+  // Un bloc qu'on vient de deplier doit se voir : quand le menu est plein, il defile, et le bloc
+  // s'ouvrait sous la ligne de flottaison (constat a la mesure du 2026-12-12).
+  if (repliFrais) {
+    const cle = repliFrais;
+    repliFrais = null;
+    const bloc = colonne.querySelector(".menu-bloc" + (cle === "plus" ? ".plus" : ".fils"));
+    if (bloc) bloc.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /**

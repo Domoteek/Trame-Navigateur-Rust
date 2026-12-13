@@ -24,6 +24,13 @@
 /docs/maquettes/rail-filtre.html
 /docs/maquettes/epingles-favoris.html
 
+# Meme raison pour la maquette du menu d'un onglet (2026-12-12) : elle reprend une capture reelle,
+# avec l'adresse de Clement dans le titre de l'onglet et les noms de ses fils. Sur le PC seulement ;
+# les captures du rendu final (`*-reel*.png`) ne portent qu'une session d'essai, elles restent.
+/docs/maquettes/menu-clic-droit.html
+/docs/maquettes/menu-clic-droit.png
+/docs/maquettes/menu-clic-droit-planche.png
+
 # Les adresses du home lab (réseau local et domaine personnel) : sur le PC seulement, jamais dans
 # le dépôt public (retiré le 2026-12-09). Le format d'un fil est décrit dans outils/exemple-fil.json.
 /outils/home-lab.json
@@ -48,3 +55,6 @@
 # La notice PDF est fabriquée dans dist/ par faire-setup ; une copie dans ui/ partait en double
 # dans l'installeur.
 /ui/notice.pdf
+
+# Scripts de sonde jetables (diagnostic ponctuel, jamais livres)
+/.artifacts/

@@ -37,10 +37,17 @@ impl App {
         // « ailleurs ». Sans cette exception, le panneau se refermait — la barre retombait a 76 px —
         // et le menu s'y dessinait ecrase, avec un fond absent et une coupe au milieu de ses lignes
         // (constate par Clement le 2026-11-23, mesure : viewport 886 -> 76 au deuxieme clic).
+        // Sauf enfin les MESURES et les ERREURS que la page envoie toute seule : `largeurPage` part
+        // 300 ms apres `load`, puis a 2 s et 5 s, et a chaque redimensionnement (`ui/ajuster.js`) ;
+        // une erreur de page peut tomber n'importe quand. Ce ne sont pas des gestes, et ils
+        // refermaient le panneau au hasard : ouvert puis disparu 200 ms plus tard (mesure du
+        // 2026-12-12, journal : « panneau ferme par le message « largeurPage » », banc des bulles
+        // en echec deux fois sur trois).
         if self.panneau_ouvert
             && !matches!(source, Source::Barre)
-            && !matches!(m, "bulle" | "menuPage" | "menuAcces")
+            && !matches!(m, "bulle" | "menuPage" | "menuAcces" | "largeurPage" | "erreurUi")
         {
+            info!("panneau ferme par le message « {m} »");
             self.panneau_ouvert = false;
             self.appliquer_geometrie();
             self.pousser_etat();

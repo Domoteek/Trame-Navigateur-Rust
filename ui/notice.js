@@ -46,7 +46,7 @@ window.NOTICE = {
         { "titre": "Ranger par site", "texte": "Quand plusieurs fils ne contiennent qu'un même site (quatre fils « github.com »), un bouton apparaît en haut du rail : il montre ce qu'il va rassembler, tu décoches ce que tu veux garder à part, puis « Ranger ». « Défaire » reste proposé 30 secondes. Un nom de fil donné à la main est gardé." },
         { "titre": "Renommer un fil", "texte": "Double-clic sur le nom du fil, dans le rail." },
         { "titre": "Ranger les fils", "texte": "Fais glisser la tête d'un fil (son nom) au-dessus ou au-dessous d'un autre. Un trait montre où il tombera." },
-        { "titre": "Clic droit sur un onglet", "texte": "Fermer, fermer les autres du fil, dupliquer, couper le son, ancrer, déplacer vers un autre fil, copier l'adresse." }
+        { "titre": "Clic droit sur un onglet", "texte": "Le menu se lit par sections : L'onglet (mettre en veille, recharger, son, dupliquer, fermer), Le garder (épingler, ancrer, à lire plus tard), Ranger (déplacer vers un fil, ajouter le site aux accès rapides), La page (favori, impression, recherche). Le reste — fermer les autres du fil, copier l'adresse ou le titre, navigation privée, cookies, guetteur, rendez-vous, fermeture automatique, aide — est sous « Plus… ». Survole une ligne : son explication s'affiche en bas du menu." }
       ],
       "conseils": [
         "Un onglet dont tu ne te sers plus s'endort : il ne prend plus de mémoire, et un clic le réveille là où tu en étais.",

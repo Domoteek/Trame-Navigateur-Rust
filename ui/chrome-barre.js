@@ -771,6 +771,9 @@ let cibleMenu = null; // onglet clique dans le rail ; null : la page affichee (b
 function ouvrirMenuPage(ancre) {
   ancreMenu = ancre && typeof ancre.y === "number" ? ancre : null;
   cibleMenu = ancre && ancre.cible ? ancre.cible : null;
+  // Un menu rouvert repart replie : « Plus… » et « Déplacer vers un fil » ne se souviennent
+  // pas de l'ouverture precedente (comme les menus de Windows).
+  replies = { plus: false, fils: false };
   ouvrirPanneau();
   extensionsVisibles = false;
   commandesVisibles = false;

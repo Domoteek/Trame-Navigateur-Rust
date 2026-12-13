@@ -1555,6 +1555,126 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
 .menu-ligne.guet.change { background: rgba(251, 191, 36, 0.09); }
 .menu-ligne.guet.change .d { color: #f7d489; }
 
+/* ------------------------------------------- menu d'un onglet : la mise en page (2026-12-12)
+
+   Le menu d'un onglet faisait 915 px dans une fenetre de 820 : chaque ligne portait sa phrase
+   d'explication, 45 px au lieu de 30. Desormais la ligne est nue (icone, libelle, raccourci a
+   droite) et l'explication s'affiche en bas du menu, au survol, une seule a la fois. Disposition
+   retenue : docs/maquettes/menu-clic-droit.html (variante C). Rien n'est retire du menu : la
+   longue traine tient derriere « Plus… », les fils derriere « Déplacer vers un fil ». */
+
+/* L'identite de l'onglet : titre sur une ligne, site, fil. */
+.menu-colonne.page .menu-tete.onglet { padding: 6px 8px 9px; align-items: flex-start; }
+.menu-colonne.page .tete-onglet { min-width: 0; flex: 1; }
+.menu-colonne.page .titre-onglet {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--texte);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-colonne.page .sous-onglet {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--texte-3);
+  min-width: 0;
+}
+.menu-colonne.page .sous-onglet .hote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fil-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  max-width: 190px;
+  height: 17px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #cbbcfc;
+  background: rgba(var(--accent-2-rgb), 0.16);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-2-rgb), 0.3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.point-fil { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; display: inline-block; }
+
+/* La ligne nue, 30 px : c'est elle qui fait tenir le menu. Pas de `gap` entre les enfants (la
+   colonne en pose 2 px, soit 44 px sur vingt-deux lignes) : le rythme vient des sections.
+   `scroll-padding-bottom` : la ligne d'aide est collee en bas, et sans cela un bloc amene a
+   l'ecran laissait ses dernieres lignes dessous. */
+.menu-colonne.page { gap: 0; scroll-padding-bottom: 44px; }
+.menu-colonne.page .menu-ligne { padding: 0; }
+.menu-colonne.page .menu-principal { height: 30px; padding: 0 8px 0 4px; gap: 9px; }
+.menu-colonne.page .menu-principal .n { flex: 1; min-width: 0; }
+.menu-colonne.page .menu-principal .d { flex: 0 0 auto; margin-left: auto; color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.menu-colonne.page .menu-principal:hover .d { color: var(--texte-2); }
+.menu-colonne.page .menu-icone.page { width: 24px; height: 24px; border-radius: 6px; }
+.menu-colonne.page .menu-section { padding: 9px 7px 3px; margin-top: 4px; }
+
+/* Ce qui ferme quelque chose est en bas de sa section, et se voit : rouge doux, jamais criard. */
+.menu-colonne.page .menu-ligne.danger .n { color: #f0b3b3; }
+.menu-colonne.page .menu-ligne.danger .menu-icone { color: #f87171; background: rgba(248, 113, 113, 0.12); }
+.menu-colonne.page .menu-ligne.danger:hover { background: rgba(248, 113, 113, 0.1); }
+
+/* Une ligne qui deplie un bloc : le chevron dit dans quel sens elle va. Le symbole `i-chevron`
+   pointe vers le BAS : replie, il se tourne vers la droite ; deplie, il garde sa place. */
+.menu-colonne.page .menu-ligne.repli .menu-icone .ic { transform: rotate(-90deg); transition: transform 0.12s; }
+.menu-colonne.page .menu-ligne.repli.ouvert .menu-icone { color: var(--accent-clair); background: rgba(var(--accent-rgb), 0.16); }
+.menu-colonne.page .menu-ligne.repli.ouvert .menu-icone .ic { transform: none; }
+
+/* Le bloc deplie : un retrait et un filet, pour qu'il se lise comme un morceau de la ligne. */
+.menu-bloc { margin: 2px 0 4px 30px; padding-left: 6px; box-shadow: inset 1px 0 0 var(--bord); }
+.menu-bloc.plus { margin: 2px 0 4px; padding-left: 0; box-shadow: inset 1px 0 0 transparent; }
+/* Treize fils ne doivent pas allonger le menu de 400 px : le bloc a sa propre hauteur. */
+.menu-colonne.page .menu-bloc.fils { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; }
+.menu-colonne.page .menu-bloc.fils .menu-principal { height: 27px; }
+.menu-colonne.page .menu-bloc.fils .n { font-size: 12px; }
+.menu-colonne.page .menu-bloc.fils::-webkit-scrollbar { width: 8px; }
+.menu-colonne.page .menu-bloc.fils::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.45);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.menu-bloc .menu-ligne.neuf .n { color: var(--accent-clair); }
+.menu-vide { font-size: 11px; color: var(--texte-3); padding: 6px 8px; }
+
+/* La ligne d'aide : l'explication de la ligne survolee, au repos le titre entier. Elle reste
+   collee au bas du menu quand il defile (bloc « Plus… » ouvert) : sinon l'explication sortait
+   du cadre au moment ou l'on en a besoin. */
+.menu-colonne.page .menu-aide {
+  position: sticky;
+  bottom: 12px;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 6px 8px 1px;
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--bord);
+  color: var(--texte-3);
+  font-size: 10.5px;
+  line-height: 1.35;
+  min-height: 30px;
+  transition: color 0.12s;
+}
+.menu-colonne.page .menu-aide .ic { width: 12px; height: 12px; flex: 0 0 auto; margin-top: 1px; }
+.menu-colonne.page .menu-aide .t {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.menu-colonne.page .menu-aide.actif { color: var(--texte-2); }
+
 /* ----------------------------------------------------- marques et attente du rail */
 
 .marque-mini.revenu { color: #7fd8c7; background: rgba(94, 234, 212, 0.14); }
