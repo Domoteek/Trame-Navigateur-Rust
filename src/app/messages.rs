@@ -740,6 +740,41 @@ impl App {
                 self.signaler(&message);
                 self.pousser_etat();
             }
+            // Serveur MCP : la porte par laquelle une IA LIT Trame (aucun outil n'ecrit).
+            "mcpActiver" => {
+                let actif = v["actif"].as_bool().unwrap_or(!self.reglages.mcp_actif);
+                self.basculer_mcp(actif);
+            }
+            "mcpCloisons" => {
+                let actif = v["actif"].as_bool().unwrap_or(!self.reglages.mcp_cloisons);
+                self.reglages.mcp_cloisons = actif;
+                self.profil.sauver_reglages(&self.reglages);
+                let message = if actif {
+                    "Les fils cloisonnés sont désormais lisibles par l'IA."
+                } else {
+                    "Les fils cloisonnés ne sont plus lisibles par l'IA."
+                };
+                self.signaler(message);
+                self.pousser_etat();
+            }
+            // Second interrupteur : « l'IA peut agir » (ouvrir, afficher, reveiller, endormir,
+            // sceller). Jamais allume par autre chose que ce clic.
+            "mcpActions" => {
+                let actif = v["actif"].as_bool().unwrap_or(!self.reglages.mcp_actions);
+                self.basculer_mcp_actions(actif);
+            }
+            // Le jeton n'est pas dans l'etat pousse (il ne defile pas dans l'interface) : la page
+            // des reglages le demande, et seulement quand Clement clique « Afficher ».
+            "mcpJeton" => {
+                let jeton = self.jeton_mcp();
+                let js = format!(
+                    "window.trame && window.trame.mcpJeton({})",
+                    serde_json::to_string(&jeton).unwrap_or_else(|_| "\"\"".to_string())
+                );
+                self.eval_sur(source, &js);
+            }
+            // Le bouton du message « Serveur MCP ouvert » : amener Clement sur le groupe.
+            "mcpReglages" => self.ouvrir_reglages_sur(Some("groupe-ia")),
             // Import d'une configuration WireGuard : c'est la seule partie du VPN integre qui ne
             // demande aucun droit administrateur (lire, valider, garder la cle chiffree).
             // `chemin` est fourni par l'interface quand un test l'impose ; sinon on ouvre le

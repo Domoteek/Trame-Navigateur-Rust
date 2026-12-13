@@ -44,6 +44,8 @@ const ESSAIS = [
   ["eprouver-epingle-hors-site.mjs", true, true],
   ["eprouver-fenetre-autorisee.mjs", true, true],
   ["eprouver-icones-acces.mjs", true, true],
+  // Serveur MCP : verrous, lecture, actions, navigation privée jamais vue (example.*).
+  ["eprouver-mcp.mjs", true, true],
 ];
 
 const resultats = [];

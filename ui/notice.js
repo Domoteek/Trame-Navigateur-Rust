@@ -293,6 +293,32 @@ window.NOTICE = {
       "voir": ["extensions", "zappeur"]
     },
     {
+      "id": "ia-mcp",
+      "titre": "Laisser une IA lire et piloter Trame",
+      "chapeau": "Ton assistant (Claude, ou tout client MCP) peut demander à Trame où tu en es : tes fils, tes onglets, le texte des pages ouvertes, ta mémoire de lecture. S'il en a le droit, il peut aussi ouvrir une page ou réveiller un onglet. Tout reste sur ce PC.",
+      "resume": "Réglages → Confidentialité → Intelligence artificielle (MCP) : deux interrupteurs, éteints au départ. Le premier laisse lire, le second laisse agir.",
+      "etapes": [
+        { "titre": "1. Ouvrir la porte", "texte": "Allume « Laisser un agent IA lire ce navigateur ». Trame ouvre http://127.0.0.1:8796/mcp, joignable de ce PC seulement, et crée un jeton." },
+        { "titre": "2. Donner le jeton à l'assistant", "texte": "« Afficher » puis « Copier », et colle-le dans la configuration de ton client MCP (exemple ci-dessous). Sans jeton, Trame ne répond à personne." },
+        { "titre": "3. Lui poser la question", "texte": "« Où en étais-je sur tel sujet ? », « Résume l'onglet que je lis », « Qu'ai-je lu sur ce site la semaine dernière ? » : il lit tes fils plutôt que des onglets isolés." },
+        { "titre": "4. Le laisser agir (si tu veux)", "texte": "« L'IA peut agir » lui permet d'ouvrir une page en arrière-plan, d'afficher, réveiller ou endormir un onglet, de sceller un fil. Chaque action s'affiche en bas de l'écran (« IA : … »)." }
+      ],
+      "code": [
+        { "titre": "Configuration d'un client MCP (HTTP)", "texte": "{\n  \"mcpServers\": {\n    \"trame\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:8796/mcp\",\n      \"headers\": { \"Authorization\": \"Bearer <le jeton copié>\" }\n    }\n  }\n}" }
+      ],
+      "conseils": [
+        "La navigation privée n'est jamais montrée à l'IA. Les fils cloisonnés non plus, sauf si tu l'autorises.",
+        "L'IA ne peut jamais fermer un onglet ni effacer quoi que ce soit, et n'ouvre que des adresses web (http, https).",
+        "Un onglet endormi n'a plus de texte : demande-lui de le réveiller d'abord, ou de chercher dans ta mémoire de lecture.",
+        "Éteindre l'interrupteur referme la porte tout de suite, sans redémarrer Trame."
+      ],
+      "actions": [
+        { "libelle": "Ouvrir les réglages", "commande": "reglages" }
+      ],
+      "mots": ["ia", "intelligence artificielle", "mcp", "claude", "chatgpt", "assistant", "agent", "automatiser", "jeton", "serveur", "api", "lire", "piloter", "contexte"],
+      "voir": ["prive", "creer-extension"]
+    },
+    {
       "id": "sauvegarde",
       "titre": "Sauvegarde, téléchargements et mises à jour",
       "chapeau": "Garder ses fils et ses réglages en lieu sûr, retrouver ses fichiers, rester à jour.",

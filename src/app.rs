@@ -81,6 +81,17 @@ pub enum UserEvent {
         /// Adresse du document qui a envoye le message (donnee par WebView2, pas par la page).
         origine: String,
     },
+    /// Une question d'un client MCP (lecture seule) : `repondre` sert a rendre la reponse au
+    /// fil d'ecoute, qui attend dessus (voir `mcp::Pont`).
+    Mcp {
+        demande: crate::mcp::Requete,
+        repondre: std::sync::mpsc::Sender<crate::mcp::Reponse>,
+    },
+    /// Le moteur a rendu le texte d'un onglet demande par `trame_texte` : `id` dit laquelle.
+    McpTexte {
+        id: u64,
+        brut: String,
+    },
     /// Les pages quittees, a cacher pour de bon une fois la nouvelle affichee (voir montrer_seul).
     CacherDiffere(Vec<TabId>),
     Tick,
@@ -422,6 +433,16 @@ pub struct App {
     /// Le tunnel monte, s'il y en a un (sa description), et l'instant de la derniere verification.
     tunnel: Option<String>,
     tunnel_verifie: u64,
+    /// Serveur MCP : l'interrupteur a chaud (le port s'ouvre au demarrage ou a la premiere
+    /// activation, et se ferme sans se detacher), le port reellement tenu, et les lectures de
+    /// texte en attente de la reponse du moteur.
+    mcp_drapeau: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// « L'IA peut agir », vu du fil d'écoute (annonce et refus des actions).
+    mcp_actions_drapeau: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    mcp_port: u16,
+    mcp_attente: Vec<mcp::AttenteTexte>,
+    /// Instants des dernières ouvertures par l'IA (au plus 20 par minute).
+    mcp_ouvertures: Vec<u64>,
     /// La configuration WireGuard importee (VPN integre) : sans la cle privee, qui vit chiffree
     /// dans `tunnel.cle` et ne sert qu'au tunnel lui-meme.
     tunnel_actif: Option<crate::tunnel::Configuration>,
@@ -595,6 +616,7 @@ mod commandes;
 mod zappeur;
 mod sauvegarde_profil;
 mod cloisons;
+mod mcp;
 
 
 /// Mesure la taille naturelle d'une fenetre d'extension : la boite du `body` (ses marges
@@ -1058,6 +1080,11 @@ impl App {
             fenetres_autorisees: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
             tunnel: None,
             tunnel_verifie: 0,
+            mcp_drapeau: None,
+            mcp_actions_drapeau: None,
+            mcp_port: crate::mcp::PORT_DEFAUT,
+            mcp_attente: Vec::new(),
+            mcp_ouvertures: Vec::new(),
             tunnel_actif,
             tunnel_erreur: None,
             tunnel_importe_le: 0,

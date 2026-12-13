@@ -11,6 +11,9 @@ impl App {
     pub fn traiter(&mut self, evenement: UserEvent) {
         match evenement {
             UserEvent::Ipc { source, corps, origine } => self.traiter_ipc(source, &corps, &origine),
+            // MCP : lecture seule, repondue sur le fil principal (voir `app/mcp.rs`).
+            UserEvent::Mcp { demande, repondre } => self.serviteur_mcp(demande, repondre),
+            UserEvent::McpTexte { id, brut } => self.mcp_texte_recu(id, brut),
             UserEvent::Lecture { onglet, url, valeur } => self.lecture_recue(onglet, url, valeur),
             UserEvent::LecturesTrouvees { rid, items } => self.lectures_trouvees(rid, items),
             UserEvent::GuetCharge { id } => self.guet_charge(id),
@@ -26,6 +29,7 @@ impl App {
                     self.restaurer_maintenant();
                 }
                 self.tick();
+                self.mcp_nettoyer();
                 self.suivre_le_son();
                 self.suivre_telechargements();
                 // Portier « tunnel obligatoire » : l'etat du reseau se relit au battement (au plus

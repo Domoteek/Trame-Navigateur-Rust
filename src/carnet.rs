@@ -447,6 +447,29 @@ pub fn compacter(chemin: &Path, garder: usize, retenir: &dyn Fn(&Lecture) -> boo
     Ok(gardees.len())
 }
 
+/// Les dernieres pages lues, une entree par adresse (la plus recente), de la plus recente a la
+/// plus ancienne. Sert au serveur MCP (`trame_lectures`) : le texte de ce que Clement a
+/// vraiment lu, sans passer par une page vivante.
+pub fn lectures_recentes(chemin: &Path, limite: usize) -> Vec<Lecture> {
+    let Ok(fichier) = std::fs::File::open(chemin) else {
+        return Vec::new();
+    };
+    let lignes: Vec<String> = std::io::BufReader::new(fichier).lines().map_while(Result::ok).collect();
+    let mut vues = HashSet::new();
+    let mut out = Vec::new();
+    for ligne in lignes.iter().rev() {
+        let Ok(l) = serde_json::from_str::<Lecture>(ligne) else { continue };
+        if !vues.insert(l.url.clone()) {
+            continue;
+        }
+        out.push(l);
+        if out.len() >= limite.max(1) {
+            break;
+        }
+    }
+    out
+}
+
 /// Nombre de pages dans la memoire (une par adresse).
 pub fn compter_lectures(chemin: &Path) -> usize {
     let Ok(fichier) = std::fs::File::open(chemin) else { return 0 };

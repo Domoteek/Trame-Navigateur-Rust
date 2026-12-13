@@ -232,6 +232,13 @@ impl App {
                 // Portier « tunnel obligatoire » : le reglage, et le tunnel reellement monte.
                 "tunnelOblige": self.reglages.tunnel_oblige,
                 "tunnel": self.tunnel.clone(),
+                // Serveur MCP : le reglage, la porte reellement ouverte, et le port tenu.
+                // Le JETON n'est pas ici : il ne defile pas dans l'interface (voir `mcpJeton`).
+                "mcpActif": self.reglages.mcp_actif,
+                "mcpCloisons": self.reglages.mcp_cloisons,
+                "mcpActions": self.reglages.mcp_actions,
+                "mcpOuvert": self.mcp_ouvert(),
+                "mcpPort": self.mcp_port,
                 // Le tunnel INTEGRE (VPN de Trame) : ce qui est importe, et son resume lisible.
                 // Deux genres cohabitent : WireGuard (le `.conf`) et OpenVPN (le `.ovpn`).
                 "tunnelImporte": self.tunnel_actif.as_ref().map(|c| match c {

@@ -465,6 +465,22 @@ pub struct Reglages {
     /// pour ne jamais laisser passer du trafic en clair a son insu.
     #[serde(default)]
     pub tunnel_oblige: bool,
+    /// Serveur MCP : quand il est allume, Trame tient un port sur la BOUCLE LOCALE
+    /// (`http://127.0.0.1:8796/mcp`, jeton obligatoire) par lequel un agent IA peut LIRE les
+    /// fils, les onglets, le texte des pages reveillees et la memoire de lecture. Eteint par
+    /// defaut : c'est une porte, elle ne s'ouvre pas toute seule (2026-12-13).
+    #[serde(default)]
+    pub mcp_actif: bool,
+    /// Laisser le serveur MCP decrire les fils CLOISONNES. Une cloison existe pour etre a part
+    /// (connexions et extensions separees) : elle reste invisible a l'IA tant que ceci est faux.
+    /// La navigation privee, elle, n'est jamais decrite, quel que soit ce reglage.
+    #[serde(default)]
+    pub mcp_cloisons: bool,
+    /// « L'IA peut agir » : second interrupteur du serveur MCP. Allumé, un agent peut ouvrir,
+    /// afficher, réveiller, endormir un onglet et sceller un fil (jamais fermer ni effacer).
+    /// Éteint par défaut, et sans effet tant que `mcp_actif` est éteint (choix « A », 2026-12-13).
+    #[serde(default)]
+    pub mcp_actions: bool,
     /// Mettre en pause (scripts, minuteries) un onglet cache depuis `pause_apres_s`, sauf s'il
     /// joue du son.
     #[serde(default = "vrai")]
@@ -769,6 +785,10 @@ impl Default for Reglages {
             // Un profil neuf n'a pas de regle choisie avant la 0.4.121.
             zap_noms_revus: true,
         tunnel_oblige: false,
+        // La porte de l'IA reste fermee tant qu'on ne l'ouvre pas, et une cloison reste a part.
+        mcp_actif: false,
+        mcp_cloisons: false,
+        mcp_actions: false,
             pause_onglets: true,
             memoire_lecture: true,
             lecture_exclus: Vec::new(),

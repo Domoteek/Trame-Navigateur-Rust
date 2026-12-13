@@ -26,6 +26,7 @@ mod jeton;
 mod log;
 mod maj;
 mod mandataire;
+mod mcp;
 mod nettoyage;
 mod model;
 mod nouveautes;
@@ -223,6 +224,11 @@ fn main() {
         .expect("fenetre principale");
 
     let mut application = App::nouveau(window, profil, proxy.clone());
+
+    // Le serveur MCP (ce que l'IA peut lire de Trame) : ouvert ici si les reglages le demandent,
+    // donc avant la premiere page, et jamais pendant qu'une interface se construit (une erreur
+    // de port se dit dans le journal, pas dans un message qui n'aurait pas d'ecran).
+    application.brancher_mcp();
 
     // Le verrou vit aussi longtemps que la boucle : le deplacer dans la closure la plus
     // longue est ce qui garantit qu'il n'est pas relache avant la fin.
