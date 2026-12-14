@@ -661,6 +661,23 @@ impl App {
             // rien ne le disait (constate le 2026-11-23). Le script s'en tient aux touches dans
             // une surface — pas de defilement, pas d'apercu Alt+clic.
             .with_initialization_script(crate::jeton::poser(RACCOURCIS))
+            // WebView2 peut adresser a une surface la fenetre d'un `chrome.tabs.create` (Joko,
+            // apres un clic sur son icone dans la barre) : sans gestionnaire, la demande se
+            // perdait sans trace (2026-12-14). Elle devient un onglet, et le journal le dit.
+            .with_new_window_req_handler({
+                let p_fenetre = self.proxy.clone();
+                let nom = nom.to_string();
+                move |url, _| {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "surface {nom} : fenetre demandee -> onglet : {}",
+                        urls::domaine_enregistrable(&url)
+                    )));
+                    if url.starts_with("http://") || url.starts_with("https://") {
+                        let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: 0, url });
+                    }
+                    NewWindowResponse::Deny
+                }
+            })
             .with_custom_protocol("trame".to_string(), move |_id, req| {
                 protocol::repondre(&racine_handler, &req.uri().to_string())
             })
@@ -702,6 +719,20 @@ impl App {
             .with_visible(false)
             .with_focused(false)
             .with_navigation_handler(garde)
+            // Meme raison que les surfaces : une fenetre d'extension ne doit pas s'y perdre.
+            .with_new_window_req_handler({
+                let p_fenetre = self.proxy.clone();
+                move |url, _| {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "vue trame : fenetre demandee -> onglet : {}",
+                        urls::domaine_enregistrable(&url)
+                    )));
+                    if url.starts_with("http://") || url.starts_with("https://") {
+                        let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: 0, url });
+                    }
+                    NewWindowResponse::Deny
+                }
+            })
             .with_custom_protocol("trame".to_string(), move |_id, req| {
                 protocol::repondre(&racine_handler, &req.uri().to_string())
             })
