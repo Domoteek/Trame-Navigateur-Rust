@@ -741,6 +741,7 @@ impl App {
         let p_ipc = self.proxy.clone();
         let p_fenetre = self.proxy.clone();
         let autorisees = self.fenetres_autorisees.clone();
+        let geste_extension = self.geste_extension.clone();
 
         // Ce garde sert UN onglet : c'est lui qui sera montre sur la page du tunnel si un site
         // est refuse (un onglet laisse noir ne se recharge pas tout seul).
@@ -823,6 +824,17 @@ impl App {
                         urls::domaine_enregistrable(&url)
                     )));
                     return NewWindowResponse::Allow;
+                }
+                // Juste apres un clic sur l'icone d'une extension (ou son installation), la
+                // fenetre vient d'elle (`chrome.tabs.create`) : elle devient un onglet de Trame,
+                // comme dans Chrome. Joko non connectee y ouvre sa page de connexion.
+                if fenetre_geste_extension(&url, &geste_extension) {
+                    let _ = p_fenetre.send_event(UserEvent::Log(format!(
+                        "onglet {id} : fenetre demandee par une extension apres un geste -> onglet : {}",
+                        urls::domaine_enregistrable(&url)
+                    )));
+                    let _ = p_fenetre.send_event(UserEvent::NouvelleFenetre { onglet: 0, url });
+                    return NewWindowResponse::Deny;
                 }
                 if url.starts_with("chrome-extension:") {
                     let fenetre = fenetre_extension(&url, f.size.is_some());

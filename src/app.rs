@@ -430,6 +430,11 @@ pub struct App {
     /// creation de fenetre (meme raison que `sites_epingles` : la decision se prend dans la
     /// webview, sans acces a `self`).
     fenetres_autorisees: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    /// Dernier geste adresse a une extension (clic sur son icone, installation) et sa duree de
+    /// validite. Une fenetre demandee pendant ce delai vient de l'extension, pas d'une pub : Joko
+    /// non connectee ouvre sa page de connexion par `chrome.tabs.create`, que WebView2 presente
+    /// comme une fenetre surgissante de la page (bloquee, « rien ne s'ouvre », 2026-12-14).
+    geste_extension: std::sync::Arc<std::sync::Mutex<Option<(std::time::Instant, std::time::Duration)>>>,
     /// Le tunnel monte, s'il y en a un (sa description), et l'instant de la derniere verification.
     tunnel: Option<String>,
     tunnel_verifie: u64,
@@ -1078,6 +1083,7 @@ impl App {
             sites_epingles: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
             navigations_voulues: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
             fenetres_autorisees: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
+            geste_extension: std::sync::Arc::new(std::sync::Mutex::new(None)),
             tunnel: None,
             tunnel_verifie: 0,
             mcp_drapeau: None,
@@ -1646,6 +1652,31 @@ fn fenetre_autorisee(
         return false;
     }
     autorisees.lock().map(|s| s.contains(&site)).unwrap_or(false)
+}
+
+/// Une fenetre web demandee juste apres un geste adresse a une extension (`geste_extension`) ?
+fn fenetre_geste_extension(
+    url: &str,
+    geste: &std::sync::Arc<std::sync::Mutex<Option<(std::time::Instant, std::time::Duration)>>>,
+) -> bool {
+    let u = url.trim().to_ascii_lowercase();
+    if !(u.starts_with("https://") || u.starts_with("http://")) {
+        return false;
+    }
+    geste
+        .lock()
+        .ok()
+        .and_then(|g| *g)
+        .is_some_and(|(quand, duree)| quand.elapsed() <= duree)
+}
+
+impl App {
+    /// Note un geste adresse a une extension : ses fenetres passent pendant `duree`.
+    pub(super) fn noter_geste_extension(&self, duree: std::time::Duration) {
+        if let Ok(mut g) = self.geste_extension.lock() {
+            *g = Some((std::time::Instant::now(), duree));
+        }
+    }
 }
 
 /// Formulaires POST qui demandent une fenetre : temoin pose par `ui/fenetres-post.js`.

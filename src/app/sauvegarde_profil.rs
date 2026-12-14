@@ -424,6 +424,8 @@ impl App {
                     i.dossier.display()
                 );
                 self.noms_en_attente.insert(i.id.clone(), i.nom.clone());
+                // Page d'accueil ouverte par l'extension a son installation (`onInstalled`).
+                self.noter_geste_extension(std::time::Duration::from_secs(30));
                 self.operer_moteur(&i.id, OperationMoteur::Charger);
                 // Installee depuis un fil cloisonne (« Ajouter a Chrome » sur une fiche ouverte
                 // dans ce fil) : elle y est voulue, on l'y active aussi.

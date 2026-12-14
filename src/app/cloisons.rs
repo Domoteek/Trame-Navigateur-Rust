@@ -456,6 +456,7 @@ impl App {
                 return;
             }
         }
+        self.noter_geste_extension(std::time::Duration::from_secs(10));
         info!("extension {id} : clic d'action transmis pour {}", urls::affichage_court(&adresse));
     }
 
