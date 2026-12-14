@@ -689,7 +689,12 @@ function marquerBoutons() {
   const montre = (id) => panneau && !panneau.hidden && !document.getElementById(id).hidden;
   allumer("btn-ext", montre("extensions"));
   allumer("btn-page", montre("menu-page"));
-  allumer("btn-zap", etat && etat.zap && etat.zap.ouvert);
+  // Le panneau de droite sert aussi aux fenetres d'extension (Bitwarden) et au volet des
+  // favoris : « Masquer » ne s'allume que pour son propre volet.
+  allumer(
+    "btn-zap",
+    etat && etat.zap && etat.zap.ouvert && !etat.panneauExtension && !etat.voletFavoris
+  );
   allumer("btn-reglages", pageInterneOuverte("reglages"));
   allumer("btn-dl", pageInterneOuverte("telechargements"));
   allumer("btn-aide", pageInterneOuverte("aide") || montre("calque-raccourcis"));

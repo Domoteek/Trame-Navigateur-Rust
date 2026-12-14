@@ -38,7 +38,7 @@ pub fn valide(recu: Option<&str>) -> bool {
 }
 
 #[cfg(windows)]
-fn tirer() -> String {
+pub fn tirer() -> String {
     use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
     let mut octets = [0u8; 16];
     let ok = unsafe { BCryptGenRandom(None, &mut octets, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.is_ok();
@@ -50,7 +50,7 @@ fn tirer() -> String {
 }
 
 #[cfg(not(windows))]
-fn tirer() -> String {
+pub fn tirer() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
     let mut out = String::new();

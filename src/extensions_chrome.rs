@@ -436,7 +436,7 @@ fn inscrire_cle(cible: &Path, identifiant: &str, cle_publique: Option<&str>) {
 
 /// Marque de l'adaptateur en tete du service worker : sa presence suffit a ne pas l'ajouter deux
 /// fois. Changer la version reapplique l'adaptateur (l'ancien bloc est remplace).
-const MARQUE_ADAPTATEUR: &str = "/* trame-adaptateur v2 */";
+const MARQUE_ADAPTATEUR: &str = "/* trame-adaptateur v3 */";
 const FIN_ADAPTATEUR: &str = "/* fin trame-adaptateur */";
 
 /// WebView2 ouvre bien la fenetre demandee par `chrome.windows.create`, mais repond `undefined`
@@ -451,7 +451,15 @@ const FIN_ADAPTATEUR: &str = "/* fin trame-adaptateur */";
 /// ecouteurs, et la page relais `trame-relais/action.html` (chargee par Trame au clic sur l'icone)
 /// lui envoie `{__trame_action: {url}}` : il retrouve l'onglet de cette adresse et appelle les
 /// ecouteurs avec lui, comme Chrome.
-const ADAPTATEUR: &str = r#"/* trame-adaptateur v2 */
+///
+/// v3 (2026-12-14, Joko) : `chrome.tabs.create` arrive a Trame comme une fenetre surgissante de
+/// l'onglet actif (sans taille), et WebView2 repond `undefined`. Joko active le cashback en ouvrant
+/// le lien d'affiliation dans un onglet de fond : Trame chargeait ce lien dans la page affichee (meme
+/// site) ou le bloquait (autre site), et Joko plantait sur `.id`. L'adaptateur emballe l'adresse
+/// dans `ADRESSE_ONGLET_EXTENSION`, signee par le secret du profil (`secret_onglets`) qu'une page
+/// web ne connait pas : Trame en fait un vrai onglet (de fond si `active: false`), et l'adaptateur
+/// rend a l'extension l'onglet apparu.
+const ADAPTATEUR: &str = r#"/* trame-adaptateur v3 */
 (() => {
   const a = globalThis.chrome && (chrome.action || chrome.browserAction);
   const r = globalThis.chrome && chrome.runtime;
@@ -517,6 +525,40 @@ const ADAPTATEUR: &str = r#"/* trame-adaptateur v2 */
   adapte.__trame = true;
   try { w.create = adapte; } catch (_) {}
 })();
+(() => {
+  const t = globalThis.chrome && chrome.tabs;
+  if (!t || typeof t.create !== "function" || t.create.__trame) return;
+  const creer = t.create.bind(t);
+  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+  const interne = (u) => /^(http:\/\/trame\.localhost|chrome-extension:)/.test(u || "");
+  const adapte = function (options, rappel) {
+    const opts = Object.assign({}, options || {});
+    const web = typeof opts.url === "string" && /^https?:\/\//i.test(opts.url);
+    if (web) {
+      opts.url = "https://trame-onglet.invalid/#" + encodeURIComponent(JSON.stringify({
+        s: "__TRAME_SECRET_ONGLETS__", url: opts.url, actif: opts.active !== false,
+      }));
+    }
+    const promesse = (async () => {
+      const avant = new Set((await t.query({})).map((o) => o.id));
+      const reponse = await creer(opts);
+      if (reponse && reponse.id !== undefined) return reponse;
+      for (let i = 0; i < 100; i++) {
+        const nouvel = (await t.query({})).find((o) => !avant.has(o.id) && !interne(o.url || o.pendingUrl));
+        if (nouvel) return nouvel;
+        await attendre(50);
+      }
+      return reponse;
+    })();
+    if (typeof rappel === "function") {
+      promesse.then((o) => rappel(o), () => rappel(undefined));
+      return;
+    }
+    return promesse;
+  };
+  adapte.__trame = true;
+  try { t.create = adapte; } catch (_) {}
+})();
 /* fin trame-adaptateur */
 "#;
 
@@ -533,7 +575,8 @@ pub fn adapter(dossier: &Path) -> bool {
     let Ok(contenu) = std::fs::read_to_string(&chemin) else {
         return false;
     };
-    let Some(nouveau) = avec_adaptateur(&contenu) else {
+    let secret = dossier.parent().map(secret_onglets).unwrap_or_default();
+    let Some(nouveau) = avec_adaptateur(&contenu, &secret) else {
         return false; // deja a jour
     };
     match std::fs::write(&chemin, nouveau) {
@@ -684,10 +727,12 @@ fn temoin_rechargement(dossiers: &Dossiers, identifiant: &str) -> PathBuf {
 
 /// Le service worker avec l'adaptateur en tete, ou `None` s'il l'a deja dans cette version.
 /// Une ancienne version de l'adaptateur est remplacee.
-fn avec_adaptateur(contenu: &str) -> Option<String> {
-    if contenu.starts_with(MARQUE_ADAPTATEUR) {
+fn avec_adaptateur(contenu: &str, secret: &str) -> Option<String> {
+    // Deja a jour : meme version ET meme secret (un profil copie ailleurs a un autre secret).
+    if contenu.starts_with(MARQUE_ADAPTATEUR) && (secret.is_empty() || contenu.contains(secret)) {
         return None;
     }
+    let adaptateur = ADAPTATEUR.replace(MARQUE_SECRET, secret);
     let sans_ancien = if contenu.starts_with("/* trame-adaptateur") {
         match contenu.find(FIN_ADAPTATEUR) {
             Some(fin) => contenu[fin + FIN_ADAPTATEUR.len()..].trim_start_matches(['\r', '\n']),
@@ -696,7 +741,55 @@ fn avec_adaptateur(contenu: &str) -> Option<String> {
     } else {
         contenu
     };
-    Some(format!("{ADAPTATEUR}{sans_ancien}"))
+    Some(format!("{adaptateur}{sans_ancien}"))
+}
+
+/// Ce que l'adaptateur porte a la place du secret tant qu'il n'est pas pose.
+const MARQUE_SECRET: &str = "__TRAME_SECRET_ONGLETS__";
+
+/// Adresse sous laquelle l'adaptateur emballe un `chrome.tabs.create` (`.invalid` : ne mene
+/// jamais nulle part si elle s'echappait).
+pub const ADRESSE_ONGLET_EXTENSION: &str = "https://trame-onglet.invalid/#";
+
+/// Secret du profil, propre au dossier des extensions Chrome (`.trame-onglets`) : cree une fois,
+/// ecrit dans le service worker adapte. Une page web ne lit pas le service worker d'une extension,
+/// donc ne peut pas se faire passer pour elle pour ouvrir des onglets de fond.
+pub fn secret_onglets(dossier_extensions: &Path) -> String {
+    let chemin = dossier_extensions.join(".trame-onglets");
+    if let Ok(s) = std::fs::read_to_string(&chemin) {
+        let s = s.trim();
+        if s.len() == 32 && s.chars().all(|c| c.is_ascii_hexdigit()) {
+            return s.to_string();
+        }
+    }
+    let s = crate::jeton::tirer();
+    let _ = std::fs::create_dir_all(dossier_extensions);
+    if let Err(e) = std::fs::write(&chemin, &s) {
+        alerte!("secret des onglets d'extension non ecrit ({e})");
+    }
+    s
+}
+
+/// Une fenetre demandee par `chrome.tabs.create` d'une extension adaptee : (adresse, au premier
+/// plan). `None` si ce n'est pas l'adresse emballee, ou si le secret ne correspond pas.
+pub fn onglet_d_extension(demande: &str, secret: &str) -> Option<(String, bool)> {
+    if secret.is_empty() {
+        return None;
+    }
+    let reste = demande.strip_prefix(ADRESSE_ONGLET_EXTENSION)?;
+    let texte = percent_encoding::percent_decode_str(reste).decode_utf8().ok()?;
+    let v: Value = serde_json::from_str(&texte).ok()?;
+    let recu = v["s"].as_str()?;
+    if recu.len() != secret.len()
+        || recu.bytes().zip(secret.bytes()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) != 0
+    {
+        return None;
+    }
+    let url = v["url"].as_str()?;
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return None;
+    }
+    Some((url.to_string(), v["actif"].as_bool().unwrap_or(true)))
 }
 
 /// Adapte toutes les extensions installees (au demarrage, avant que le moteur ne lance leurs
@@ -878,14 +971,46 @@ mod tests {
     #[test]
     fn adaptateur_ajoute_une_fois_et_remplace_l_ancien() {
         let sw = "/*! licence */\nconsole.log(1);\n";
-        let une = avec_adaptateur(sw).expect("ajoute");
+        let secret = "0123456789abcdef0123456789abcdef";
+        let une = avec_adaptateur(sw, secret).expect("ajoute");
         assert!(une.starts_with(MARQUE_ADAPTATEUR));
         assert!(une.ends_with(sw));
-        assert!(avec_adaptateur(&une).is_none(), "pas deux fois");
+        assert!(une.contains(secret) && !une.contains(MARQUE_SECRET), "secret pose");
+        assert!(avec_adaptateur(&une, secret).is_none(), "pas deux fois");
+        // un autre secret (profil copie ailleurs) : l'adaptateur est reecrit, une seule fois
+        let autre = "fedcba9876543210fedcba9876543210";
+        let reecrit = avec_adaptateur(&une, autre).expect("autre secret");
+        assert!(reecrit.contains(autre) && !reecrit.contains(secret) && reecrit.ends_with(sw));
         let ancien = format!("/* trame-adaptateur v0 */\nvieux();\n{FIN_ADAPTATEUR}\n{sw}");
-        let remplace = avec_adaptateur(&ancien).expect("remplace");
+        let remplace = avec_adaptateur(&ancien, secret).expect("remplace");
         assert!(!remplace.contains("vieux()"));
         assert!(remplace.ends_with(sw));
+    }
+
+    #[test]
+    fn seul_un_onglet_d_extension_signe_est_reconnu() {
+        let secret = "0123456789abcdef0123456789abcdef";
+        let emballer = |s: &str, url: &str, actif: bool| {
+            let json = serde_json::json!({"s": s, "url": url, "actif": actif}).to_string();
+            format!(
+                "{ADRESSE_ONGLET_EXTENSION}{}",
+                percent_encoding::utf8_percent_encode(&json, percent_encoding::NON_ALPHANUMERIC)
+            )
+        };
+        assert_eq!(
+            onglet_d_extension(&emballer(secret, "https://s.click.aliexpress.com/e/x", false), secret),
+            Some(("https://s.click.aliexpress.com/e/x".into(), false))
+        );
+        assert_eq!(
+            onglet_d_extension(&emballer(secret, "https://app.joko.com/", true), secret),
+            Some(("https://app.joko.com/".into(), true))
+        );
+        // une page qui devine l'adresse sans le secret : refusee
+        assert_eq!(onglet_d_extension(&emballer("faux", "https://pub.example/", false), secret), None);
+        assert_eq!(onglet_d_extension(&emballer("", "https://pub.example/", false), ""), None);
+        // seulement du web
+        assert_eq!(onglet_d_extension(&emballer(secret, "file:///c:/x", true), secret), None);
+        assert_eq!(onglet_d_extension("https://pub.example/", secret), None);
     }
 
     #[test]
@@ -912,8 +1037,9 @@ mod tests {
 
     #[test]
     fn adaptateur_ecrit_dans_le_service_worker_du_manifeste() {
-        let d = std::env::temp_dir().join(format!("trame-adaptateur-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let base = std::env::temp_dir().join(format!("trame-adaptateur-{}", std::process::id()));
+        let d = base.join("ext");
+        let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("manifest.json"), r#"{"manifest_version":3,"background":{"service_worker":"bg.js"}}"#).unwrap();
         std::fs::write(d.join("bg.js"), "go();").unwrap();
@@ -921,10 +1047,11 @@ mod tests {
         assert!(!adapter(&d), "deuxieme passage : rien a faire");
         let js = std::fs::read_to_string(d.join("bg.js")).unwrap();
         assert!(js.starts_with(MARQUE_ADAPTATEUR) && js.ends_with("go();"));
+        assert!(js.contains(&secret_onglets(&base)), "le secret du profil est dans le service worker");
         // un chemin qui sort du dossier est ignore
         std::fs::write(d.join("manifest.json"), r#"{"background":{"service_worker":"../x.js"}}"#).unwrap();
         assert!(!adapter(&d));
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

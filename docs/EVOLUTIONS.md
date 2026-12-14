@@ -2939,6 +2939,28 @@ comme une demande de fenêtre de l'onglet actif, sans taille, que le bloqueur de
 **Éprouvé** : `outils/eprouver-clic-action.mjs` sur le vrai binaire — échec avant (rien ne réagit),
 tout passe après (onglet mené à joko.com). Non éprouvé : la page d'accueil à l'installation.
 
+## 53. 2026-12-14 — Joko : l'activation du cashback ne plante plus (adaptateur v3)
+
+Constat de Clément après la 0.4.152 : « Joko est encore cassé », sur les deux PC. Sonde avec SA
+Joko connectée (stockage copié, Trame caché, AliExpress) : le clic sur l'icône affiche bien le
+panneau (0.4.151 comme 0.4.152). C'est « Activer le cashback » qui casse : Joko appelle
+`chrome.tabs.create({url: lien d'affiliation, active: false, pinned: true})`, que WebView2 présente
+comme une fenêtre surgissante de la page et dont il rend `undefined`. Trame chargeait le lien DANS
+la page affichée (même site) ou le bloquait (autre site), et Joko plantait (« Cannot read
+properties of undefined (reading 'id') »).
+
+- Adaptateur v3 (`extensions_chrome::ADAPTATEUR`) : `chrome.tabs.create` emballe l'adresse web dans
+  `https://trame-onglet.invalid/#…`, signée par le secret du profil (`secret_onglets`,
+  `extensions-chrome/.trame-onglets`, jamais lisible par une page), puis rend l'onglet apparu.
+- `UserEvent::NouvelleFenetre` reconnaît l'adresse signée (`onglet_d_extension`) avant tout autre
+  tri : vrai onglet, de fond si `active: false`, sans toucher à la page affichée.
+- Bouton « Masquer » de la barre : allumé seulement pour son propre volet, pas quand le panneau de
+  droite montre une extension ou les favoris (signalement de Clément sur Bitwarden, NON reproduit).
+
+**Éprouvé** : sonde Joko connectée (onglet de fond, page intacte, plus d'exception, Joko va jusqu'à
+« Pas de cookies, pas de cashback » sur un profil sans cookies acceptés) ; `eprouver-clic-action.mjs`
+(nouvelle ligne v3). Non éprouvé : la fermeture de cet onglet par Joko (`tabs.remove`).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

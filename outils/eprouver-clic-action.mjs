@@ -62,6 +62,8 @@ try {
   if (sw) {
     const c = await connecter(sw.webSocketDebuggerUrl);
     ok(await c.evaluer(`!!(chrome.action.onClicked.__trame)`), "adaptateur v2 actif dans le service worker");
+    // v3 : `chrome.tabs.create` emballé (Joko ouvre le lien d'affiliation à l'activation du cashback)
+    ok(await c.evaluer(`!!(chrome.tabs.create.__trame)`), "adaptateur v3 : chrome.tabs.create emballé");
     c.fermer();
   }
   const page = await connecter(cible.webSocketDebuggerUrl);

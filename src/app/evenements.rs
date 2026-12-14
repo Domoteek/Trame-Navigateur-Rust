@@ -291,6 +291,24 @@ impl App {
             UserEvent::CookiesEffaces { onglet, site, nombre, erreur } => self.cookies_effaces(onglet, &site, nombre, erreur),
             UserEvent::ZapApercu { cle, octets } => self.zap_apercu_recu(cle, octets),
             UserEvent::PleinEcran { onglet, actif } => self.sur_plein_ecran(onglet, actif),
+            UserEvent::NouvelleFenetre { onglet, url } if url.starts_with(extensions_chrome::ADRESSE_ONGLET_EXTENSION) => {
+                // `chrome.tabs.create` d'une extension (adaptateur v3) : un vrai onglet, de fond si
+                // elle l'a demandé (Joko ouvre ainsi le lien d'affiliation à l'activation du
+                // cashback, 2026-12-14). Sans le bon secret, rien : une page ne s'en sert pas.
+                let secret = extensions_chrome::secret_onglets(&self.dossiers_extensions_chrome().active);
+                match extensions_chrome::onglet_d_extension(&url, &secret) {
+                    Some((adresse, actif)) => {
+                        info!(
+                            "onglet demande par une extension ({}) : {}",
+                            if actif { "premier plan" } else { "fond" },
+                            urls::domaine_enregistrable(&adresse)
+                        );
+                        let parent = (onglet != 0).then_some(onglet).or(self.actif);
+                        self.ouvrir_onglet_mode(adresse, Declencheur::Lien, parent, None, actif);
+                    }
+                    None => alerte!("onglet {onglet} : adresse d'onglet d'extension mal signee, ignoree"),
+                }
+            }
             UserEvent::NouvelleFenetre { onglet, url } => {
                 // Une fenêtre demandée SANS adresse (`window.open()` ou `about:blank`) ne donne pas
                 // un onglet : le site voulait écrire dedans, et Trame a refusé la fenêtre — il ne
