@@ -2921,6 +2921,24 @@ d'example.com, ouverture en arrière-plan, endormir/réveiller/afficher/sceller,
 Réglages et jeton au clic). Il rejoint `tout-eprouver` derrière `--reseau`. Non éprouvé : l'exclusion
 d'une cloison (même règle que le privé), et un vrai client Claude branché.
 
+## 52. 2026-12-14 — Joko : la fenêtre ouverte au clic n'est plus bloquée (0.4.152)
+
+Constat de Clément : Joko installée, « rien ne s'ouvre, je ne peux pas la configurer ». Journal et
+sonde CDP sur le service worker : le clic est bien transmis (adaptateur v2), Joko non connectée
+appelle `chrome.tabs.create({url: "https://app.joko.com/auth/sign-in"})` ; WebView2 le présente
+comme une demande de fenêtre de l'onglet actif, sans taille, que le bloqueur de popunders refusait
+(« Fenêtre surgissante bloquée : joko.com »). Le toast « Toujours autoriser » (§ 50) passait inaperçu.
+
+- `App::geste_extension` : instant et durée du dernier geste adressé à une extension — 10 s après
+  le clic d'action (`clic_action_extension`), 30 s après une installation (`fin_installation`, pour
+  la page d'accueil d'`onInstalled`). Pendant ce délai, une fenêtre http(s) devient un onglet de
+  Trame (`fenetre_geste_extension`, garde de `demarrage.rs`).
+- Limite : Joko ouvre aussi `app.joko.com` en arrière-plan (onglet qu'elle referme après 5 s dans
+  Chrome) ; il peut rester un onglet de plus.
+
+**Éprouvé** : `outils/eprouver-clic-action.mjs` sur le vrai binaire — échec avant (rien ne réagit),
+tout passe après (onglet mené à joko.com). Non éprouvé : la page d'accueil à l'installation.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
