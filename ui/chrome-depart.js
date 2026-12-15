@@ -216,7 +216,12 @@ if (surface === "rail") {
   // La barre ne fait que 45 a 85 px de haut : une bulle qui n'y tient pas (puces d'extensions,
   // barre sans rangee d'extensions) passe par la colonne du panneau — l'hote agrandit la barre
   // et ne decoupe que cette carte, la page reste visible et cliquable autour (`superposer`).
+  // Les boutons de droite n'ont pas de bulle (demande de Clement, 2026-12-15) : elle recouvrait
+  // les voisins, se deplacait, et l'agrandissement de la barre faisait scintiller la fenetre.
   TrameBulles.brancher({
+    muets:
+      "#btn-favori, #btn-vpn, #btn-aide, #btn-page, #btn-dl, #btn-ext, #btn-zap, #btn-reglages, " +
+      ".pin-chip, .boutons-fenetre button",
     hote: {
       montrer(zone, hauteur) {
         if (panneauOuvert) return 0; // un vrai menu occupe deja la colonne

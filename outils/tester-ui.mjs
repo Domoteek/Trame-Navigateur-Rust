@@ -2701,7 +2701,7 @@ async function suite() {
     // 1. Rien d'exigé, aucun tunnel : la pastille est cachée.
     await pousser(p, etatDeBase());
     egal(await p.$eval("#btn-vpn", (n) => n.hidden), true, "aucun tunnel : pastille cachée");
-    // 2. Tunnel monté : pastille verte, avec le nom dans la bulle.
+    // 2. Tunnel monté : pastille verte, avec le nom pour le lecteur d'écran (pas de bulle à droite, 2026-12-15).
     await pousser(p, {
       ...etatDeBase(),
       reglages: { tunnelOblige: true, tunnel: "Tunnel intégré (WireGuard)" },
@@ -2709,15 +2709,15 @@ async function suite() {
     egal(await p.$eval("#btn-vpn", (n) => n.hidden), false, "tunnel actif : pastille visible");
     egal(await p.$eval("#btn-vpn", (n) => n.className.includes("actif")), true, "classe « actif » (verte)");
     verifier(
-      (await p.$eval("#btn-vpn", (n) => n.title)).includes("Tunnel intégré"),
-      "la bulle donne le nom du tunnel"
+      (await p.$eval("#btn-vpn", (n) => n.getAttribute("aria-label") || "")).includes("Tunnel intégré"),
+      "le nom du bouton donne celui du tunnel"
     );
-    // 3. Exigé mais absent : pastille rouge, et la bulle dit que la navigation est bloquée.
+    // 3. Exigé mais absent : pastille rouge, et son nom dit que la navigation est bloquée.
     await pousser(p, { ...etatDeBase(), reglages: { tunnelOblige: true, tunnel: null } });
     egal(await p.$eval("#btn-vpn", (n) => n.className.includes("bloque")), true, "classe « bloqué » (rouge)");
     verifier(
-      (await p.$eval("#btn-vpn", (n) => n.title)).includes("bloquée"),
-      "la bulle dit que la navigation est bloquée"
+      (await p.$eval("#btn-vpn", (n) => n.getAttribute("aria-label") || "")).includes("bloquée"),
+      "le nom du bouton dit que la navigation est bloquée"
     );
     // 4. Un clic mène aux réglages, sur la rubrique Confidentialité.
     await vider(p);
@@ -2874,7 +2874,7 @@ async function suite() {
     // Agrandie : plus de bord du haut, l'icone devient « restaurer ».
     await pousser(b, avec("bande", true));
     verifier(!(await b.isVisible(".bord-haut")), "pas de bord du haut quand la fenêtre est agrandie");
-    egal(await b.$eval(".boutons-fenetre.bande button.agrandir", (n) => n.title), "Restaurer", "bouton restaurer");
+    egal(await b.$eval(".boutons-fenetre.bande button.agrandir", (n) => n.getAttribute("aria-label")), "Restaurer", "bouton restaurer");
 
     // Bandeau : petite bande au-dessus avec le titre de l'onglet ; la barre d'adresse dessous.
     await pousser(b, avec("bandeau"));

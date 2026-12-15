@@ -19,7 +19,9 @@
  *   `hote`     { montrer(rect, hauteur) → bool, cacher() } : l'hote agrandit la webview le temps
  *              de la bulle (la barre, via la colonne de son panneau) ;
  *   `deleguer` { actif() → bool, montrer(rect, texte), cacher() } : une autre webview dessine
- *              (rail replie : la barre pose la carte a cote de l'icone, `carte(texte, y)`).
+ *              (rail replie : la barre pose la carte a cote de l'icone, `carte(texte, y)`) ;
+ *   `muets`    selecteur des elements SANS bulle, ni la notre ni celle de Windows. Leur `title`
+ *              reste leur nom pour le lecteur d'ecran (`aria-label`).
  */
 (function () {
   const GESTE = /^(Double-clic|Clic droit|Clic du milieu|Clic|Glisser|Cliquer)\s+pour\s+(.+)$/i;
@@ -195,6 +197,7 @@
       }
       return e.dataset.bulle || "";
     };
+    const muet = (e) => !!options.muets && e.matches(options.muets);
     const rendreNatif = (e) => {
       if (!e.title && e.dataset.bulle) e.title = e.dataset.bulle;
     };
@@ -307,7 +310,10 @@
     new MutationObserver((changements) => {
       for (const c of changements) {
         const e = c.target;
-        if (e.dataset && e.dataset.bulleNom === "1" && e.title) nommer(e, e.title);
+        if (!e.title) continue;
+        // Un `title` reecrit sous la souris (telechargement en cours) rendrait la bulle de Windows.
+        if (muet(e)) texteDe(e);
+        else if (e.dataset && e.dataset.bulleNom === "1") nommer(e, e.title);
       }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["title"], subtree: true });
 
@@ -315,6 +321,10 @@
       const e = ev.target.closest && ev.target.closest("[title], [data-bulle]");
       if (e === cible) return;
       if (!e) return cacher();
+      if (muet(e)) {
+        texteDe(e);
+        return cacher();
+      }
       if (options.natif && options.natif()) {
         rendreNatif(e);
         return cacher();

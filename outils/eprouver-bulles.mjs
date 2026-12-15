@@ -66,6 +66,28 @@ async function principale() {
     const base = await cdp.evaluer("innerHeight");
     console.log(`barre    : ${base} px de haut`);
 
+    // Les boutons de droite restent muets : ni bulle de Trame, ni `title` pour Windows, ni barre
+    // agrandie — même quand leur `title` est réécrit sous la souris (téléchargement en cours).
+    const droite = await cdp.evaluer(`[...document.querySelectorAll("#btn-favori, #btn-vpn, #btn-aide, #btn-page, #btn-dl, #btn-ext, #btn-zap, #btn-reglages, .pin-chip, .boutons-fenetre button")]
+      .filter((b) => b.offsetParent !== null)
+      .map((b, i) => { b.dataset.essaiMuet = i; const r = b.getBoundingClientRect(); return { i, nom: b.id || b.className, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })`);
+    dire(droite.length >= 6, `${droite.length} boutons de droite à survoler`);
+    for (const b of droite) {
+      await cdp.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: b.x, y: b.y, buttons: 0 });
+      await pause(300);
+      await cdp.evaluer(`(() => { const b = document.querySelector('[data-essai-muet="${b.i}"]'); b.title = b.dataset.bulle || "x"; return true; })()`);
+      await pause(400);
+      const vu = await cdp.evaluer(`(() => { const b = document.querySelector('[data-essai-muet="${b.i}"]'); return { survol: b.matches(":hover"), bulle: !!document.querySelector(".trame-bulle.visible"), title: b.title, nom: b.getAttribute("aria-label") || b.innerText.trim(), h: innerHeight }; })()`);
+      dire(vu.survol && !vu.bulle && !vu.title && !!vu.nom && vu.h === base, `${b.nom} : pas de bulle, garde son nom « ${vu.nom} »`);
+    }
+    // À gauche, les bulles restent.
+    const recharger = await cdp.evaluer(`(() => { const r = document.getElementById("btn-recharger").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    await cdp.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: recharger.x, y: recharger.y, buttons: 0 });
+    await cdp.attendre(`!!document.querySelector(".trame-bulle.visible")`, { delai: 3000, quoi: "bulle de Recharger" }).catch(() => {});
+    dire(await cdp.evaluer(`!!document.querySelector(".trame-bulle.visible")`), "Recharger garde sa bulle");
+    await cdp.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 5, buttons: 0 });
+    await cdp.attendre(`innerHeight === ${base}`, { delai: 5000, quoi: "la barre revient" }).catch(() => {});
+
     // Un bouton à bulle longue, en bas à gauche de la barre : rien ne tient ni dessus ni dessous.
     const pt = await cdp.evaluer(`(() => {
       const b = document.createElement("button");
