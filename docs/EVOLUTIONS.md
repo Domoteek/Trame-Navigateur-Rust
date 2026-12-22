@@ -2986,6 +2986,23 @@ l'extension elle-même, donc `chrome-extension://…`. `chrome.cookies` et `chro
 
 **Éprouvé** : `outils/eprouver-cookies-extension.mjs` (cookies factices, vraie extension comprise).
 
+### Le panneau de droite n'obéit plus aux extensions (2026-12-23, pas encore publié)
+
+Une extension affichée dans le panneau, même sans permission, pouvait donner n'importe quel ordre à
+Trame par `window.ipc.postMessage` (mesuré : ouverture d'un onglet), et un site vers lequel elle menait
+le panneau aussi. `source_interne` faisait confiance à la surface sans regarder la page affichée.
+
+- Le rail, la barre, la vue et le panneau sont jugés sur l'adresse du document émetteur, comme les
+  onglets : seules les pages `trame://localhost/` commandent.
+- Une extension dans le panneau garde un seul message, `ongletActif` ; un site n'en a aucun.
+- Un refus est écrit au journal (« message … refuse : Zap montre … »).
+- Dans l'autre sens, Trame envoyait tout son état au panneau quelle que soit la page : une extension sans
+  permission y lisait les onglets (privés compris), l'historique et les réglages. `dire_au_panneau` ne
+  parle plus qu'aux pages de Trame.
+
+**Éprouvé** : `le_panneau_n_obeit_qu_aux_pages_de_trame` (Rust) et `outils/eprouver-cookies-extension.mjs`,
+parties 5 et 6 (ordres refusés, état non reçu, volets des favoris et « Masquer » inchangés).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -1743,8 +1743,6 @@ fn adresse_moteur(url: &str) -> String {
     }
 }
 
-/// wry reecrit les URL du protocole personnalise sous Windows. On revient a la forme
-/// `trame://localhost/...` pour que les pages internes restent reconnaissables.
 /// Messages d'une page web qui AGISSENT sur Trame : ils ne passent que s'ils portent le jeton de
 /// ce lancement (`src/jeton.rs`), donc s'ils viennent d'un script que Trame a pose lui-meme.
 const SIGNES: [&str; 9] = [
@@ -1765,10 +1763,15 @@ const SIGNES: [&str; 9] = [
 /// (onglet distant ou apercu) n'a droit qu'aux messages de ses scripts, et a ceux qui agissent
 /// sur Trame seulement avec le jeton (revue de securite du 2026-12-06 : un site ouvrait les
 /// reglages, fermait l'onglet affiche ou lancait la mise a jour en imitant ces scripts).
+/// Une page etrangere affichee dans une surface de Trame (fenetre d'extension du panneau de droite)
+/// ne porte aucun de ces scripts : seule la question de `ui/onglet-extension.js` lui est ouverte.
 #[derive(Clone, Copy, Debug, Default)]
 struct Droits {
     apercu: bool,
     distant: bool,
+    /// Rail, barre, vue ou panneau de droite, par opposition a un onglet ou a l'apercu.
+    surface: bool,
+    extension: bool,
     signe: bool,
     maj_proposee: bool,
     astuce_affichee: bool,
@@ -1776,6 +1779,9 @@ struct Droits {
 
 impl Droits {
     fn autorise(&self, m: &str) -> bool {
+        if self.distant && self.surface {
+            return self.extension && m == "ongletActif";
+        }
         match m {
             // Remontees de ses propres scripts : position de lecture, stockage d'extension
             // (cloisonne par site), teinte (validee), zappeur, pastille video.
@@ -1800,6 +1806,13 @@ impl Droits {
     }
 }
 
+/// Une page servie par Trame elle-meme, sous l'une ou l'autre forme de son adresse.
+fn page_de_trame(url: &str) -> bool {
+    retranscrire_interne(url).starts_with("trame://localhost/")
+}
+
+/// wry reecrit les URL du protocole personnalise sous Windows. On revient a la forme
+/// `trame://localhost/...` pour que les pages internes restent reconnaissables.
 fn retranscrire_interne(url: &str) -> String {
     for prefixe in ["http://trame.localhost/", "https://trame.localhost/"] {
         if let Some(reste) = url.strip_prefix(prefixe) {
@@ -2167,6 +2180,26 @@ mod tests {
         assert!(!apercu.autorise("raccourci") && !apercu.autorise("extCall"));
         // Une page interne de Trame (reglages) garde ses boutons sans jeton.
         assert!(surface.autorise("majInstaller"));
+    }
+
+    #[test]
+    fn le_panneau_n_obeit_qu_aux_pages_de_trame() {
+        for url in ["http://trame.localhost/zap.html", "trame://localhost/favoris.html"] {
+            assert!(page_de_trame(url), "{url}");
+        }
+        for url in ["chrome-extension://abc/popup.html", "https://trame.localhost.evil.com/", "http://trame.localhost@evil.com/", ""] {
+            assert!(!page_de_trame(url), "{url}");
+        }
+        let interne = Droits { surface: true, ..Droits::default() };
+        assert!(interne.autorise("nouvelOnglet") && interne.autorise("zapChoisi"));
+        // Meme avec le jeton, et tout ce qu'une page web peut dire dans un onglet compris.
+        let extension = Droits { distant: true, extension: true, signe: true, maj_proposee: true, astuce_affichee: true, ..interne };
+        assert!(extension.autorise("ongletActif"));
+        for m in ["nouvelOnglet", "naviguer", "reglage", "extCall", "clicPage", "pret", "apercuOuvrir"].into_iter().chain(SIGNES) {
+            assert!(!extension.autorise(m), "{m} depuis une extension doit etre refuse");
+        }
+        let site = Droits { extension: false, ..extension };
+        assert!(!site.autorise("ongletActif") && !site.autorise("nouvelOnglet"));
     }
 
     #[test]

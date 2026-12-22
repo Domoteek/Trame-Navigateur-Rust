@@ -410,10 +410,10 @@ impl App {
                 extensions_chrome::onglet_affiche(&v["onglets"], &url)
             });
         let id = choisi.map_or_else(|| "null".to_string(), |id| id.to_string());
-        self.eval_sur(
-            Source::Zap,
-            &format!("window.__trameOngletActif && window.__trameOngletActif({numero}, {id})"),
-        );
+        // Seule reponse faite a une extension (`dire_au_panneau` l'ecarterait) : un numero d'onglet.
+        if let Some(w) = &self.zap {
+            let _ = w.evaluate_script(&format!("window.__trameOngletActif && window.__trameOngletActif({numero}, {id})"));
+        }
     }
 
     /// Navigue le panneau de droite, **en se mefiant de son etat**.

@@ -403,9 +403,7 @@ impl App {
         if let Some(w) = &self.vue {
             let _ = w.evaluate_script(&js);
         }
-        if let Some(w) = &self.zap {
-            let _ = w.evaluate_script(&js);
-        }
+        self.dire_au_panneau(&js);
         // La page d'accueil interne a besoin du meme etat : c'est elle qui montre les fils.
         let internes: Vec<TabId> = self
             .session
@@ -451,12 +449,25 @@ impl App {
             self.rail.as_ref(),
             self.barre.as_ref(),
             self.vue.as_ref(),
-            self.zap.as_ref(),
         ]
         .into_iter()
         .flatten()
         {
             let _ = w.evaluate_script(&js);
+        }
+        self.dire_au_panneau(&js);
+    }
+
+    /// Script pour le panneau de droite, seulement s'il montre une page de Trame : une extension
+    /// y recevait tout l'etat, onglets prives et historique compris (mesure du 2026-12-23). Le
+    /// script reverifie sa page : le panneau peut en changer entre l'envoi et l'execution.
+    pub(super) fn dire_au_panneau(&self, js: &str) {
+        let Some(w) = &self.zap else { return };
+        if !w.url().is_ok_and(|url| page_de_trame(&url)) {
+            return;
+        }
+        if let Err(e) = w.evaluate_script(&format!("if (location.hostname === \"trame.localhost\") {{ {js}\n}}")) {
+            alerte!("panneau de droite : evaluate_script a echoue : {e}");
         }
     }
 
@@ -514,7 +525,7 @@ impl App {
             Source::Rail => self.rail.as_ref(),
             Source::Barre => self.barre.as_ref(),
             Source::Vue => self.vue.as_ref(),
-            Source::Zap => self.zap.as_ref(),
+            Source::Zap => return self.dire_au_panneau(js),
             Source::Apercu => self.apercu.as_ref(),
             Source::Onglet(id) => self.webviews.get(&id),
         };

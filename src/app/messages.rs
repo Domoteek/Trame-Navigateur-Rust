@@ -12,16 +12,21 @@ impl App {
         };
         let Some(m) = v["m"].as_str() else { return };
 
-        let distant = matches!(source, Source::Onglet(_) | Source::Apercu) && !self.source_interne(source, origine);
+        let distant = !self.source_interne(source, origine);
         let droits = Droits {
             apercu: matches!(source, Source::Apercu),
             distant,
+            surface: !matches!(source, Source::Onglet(_) | Source::Apercu),
+            extension: origine.starts_with("chrome-extension://"),
             signe: crate::jeton::valide(v["jeton"].as_str()),
             maj_proposee: self.maj.is_some(),
             astuce_affichee: self.aide.proposee.is_some(),
         };
         if !droits.autorise(m) {
-            if distant && SIGNES.contains(&m) {
+            if distant && droits.surface {
+                let debut: String = m.chars().take(40).collect();
+                info!("message {debut:?} refuse : {source:?} montre {}", urls::affichage_court(origine));
+            } else if distant && SIGNES.contains(&m) {
                 info!("message {m} d'une page refuse : sans le jeton de Trame ({})", urls::affichage_court(origine));
             }
             return;

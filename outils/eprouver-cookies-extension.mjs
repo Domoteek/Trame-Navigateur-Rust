@@ -11,6 +11,9 @@
  * une complète, une sans `cookies`, une sans `host_permissions`. La vraie est éprouvée aussi quand
  * elle est installée sur le poste (seul son code est copié, jamais ses données).
  *
+ * Vérifie aussi que le panneau de droite n'obéit qu'aux pages de Trame : une extension d'essai y
+ * ouvrait un onglet par `window.ipc.postMessage` (mesuré le 2026-12-23).
+ *
  * Usage : node outils/eprouver-cookies-extension.mjs   (TRAME_BINAIRE, TRAME_PORT_ESSAI)
  */
 import { spawn, execFileSync } from "node:child_process";
@@ -200,7 +203,42 @@ try {
     console.log("4. (« Get cookies.txt LOCALLY » n'est pas installée ici : non éprouvée)");
   }
 
-  console.log("5. un onglet privé reste invisible");
+  console.log("5. le panneau ne donne pas d'ordre à Trame depuis une extension");
+  const ordre = (hote) => `window.ipc.postMessage(JSON.stringify({ m: "nouvelOnglet", url: "http://${hote}.localhost:${PORT_HTTP}/" })), true`;
+  const ouvert = (hote, delai) => jusqua(async () => (await cibles(PORT_CDP)).some((t) => t.url.includes(`//${hote}.localhost`)), delai);
+  await dansLaFenetre(COMPLETE, async (p) => {
+    await p.evaluer(ordre("ordre-extension"));
+    ok(!(await ouvert("ordre-extension", 3000)), "une extension n'ouvre pas d'onglet par window.ipc");
+    // L'extension mène le panneau sur un site : ce site n'a pas plus de droits qu'elle.
+    await p.evaluer(`location.href = "http://panneau.localhost:${PORT_HTTP}/", true`);
+    await p.attendre(`location.hostname === "panneau.localhost" && document.readyState === "complete"`, { delai: 8000, pas: 100 });
+    await p.evaluer(ordre("ordre-site"));
+    ok(!(await ouvert("ordre-site", 3000)), "un site chargé dans le panneau non plus");
+  });
+  await ipc({ m: "ouvrir", action: { type: "commande", id: "favoris" } });
+  // Remplace la réception de l'état par une oreille, puis provoque un envoi.
+  const ecouter = async (p) => {
+    await p.evaluer(`window.recu = "", window.trame = { etat: (e) => { window.recu += JSON.stringify(e); }, budget: (b) => { window.recu += JSON.stringify(b); }, toast() {} }, true`);
+    await ipc({ m: "pret" });
+    await pause(1500);
+    return p.evaluer(`window.recu`);
+  };
+  const favoris = await connecter((await attendreCible(PORT_CDP, "favoris.html")).webSocketDebuggerUrl);
+  await favoris.attendre(`location.pathname === "/favoris.html" && document.readyState === "complete" && !!window.ipc`, { delai: 8000, pas: 100 });
+  await favoris.evaluer(ordre("ordre-interne"));
+  ok(await ouvert("ordre-interne", 8000), "le volet des favoris, page de Trame, garde ses droits");
+  ok((await ecouter(favoris)).includes(HOTE), "et reçoit toujours l'état de Trame");
+  favoris.fermer();
+  // La commande bascule : la première referme les favoris, la seconde ouvre « Masquer ».
+  await ipc({ m: "ouvrir", action: { type: "commande", id: "zap" } });
+  await pause(400);
+  await ipc({ m: "ouvrir", action: { type: "commande", id: "zap" } });
+  const zap = await connecter((await attendreCible(PORT_CDP, "zap.html")).webSocketDebuggerUrl);
+  await zap.attendre(`location.pathname === "/zap.html" && document.readyState === "complete" && !!window.trame`, { delai: 8000, pas: 100 });
+  ok((await ecouter(zap)).includes(HOTE), "le volet « Masquer » aussi");
+  zap.fermer();
+
+  console.log("6. un onglet privé reste invisible");
   await ipc({ m: "prive" });
   await pause(2500);
   await ipc({ m: "naviguer", url: SECRET });
@@ -209,6 +247,10 @@ try {
   await dansLaFenetre(COMPLETE, async (p) => {
     ok(!(await p.evaluer(`Promise.all([${ACTIF}, chrome.tabs.query({})]).then((l) => JSON.stringify(l))`)).includes("prive.localhost"), "ni l'onglet privé affiché, ni son adresse");
     ok((await p.evaluer(cookiesDe(JSON.stringify(SECRET)))) === "", "aucun cookie de la navigation privée");
+  });
+  await dansLaFenetre(SANS_SITES, async (p) => {
+    const recu = await ecouter(p);
+    ok(recu === "", `l'extension ne reçoit rien de l'état de Trame (${recu.length} caractères)`);
   });
 } catch (e) {
   ok(false, e.message);

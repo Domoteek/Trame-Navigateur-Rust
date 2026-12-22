@@ -16,15 +16,17 @@ impl App {
         });
     }
 
-    /// Le message vient-il d'une page de Trame ? Pour un onglet, on juge sur l'adresse que
-    /// WebView2 donne pour le document emetteur (`origine`) : l'adresse memorisee de l'onglet
-    /// suit la navigation avec un temps de retard. Sans origine (jamais vu), repli sur elle.
+    /// Le message vient-il d'une page de Trame ? On juge sur l'adresse que WebView2 donne pour le
+    /// document emetteur (`origine`) : l'adresse memorisee de l'onglet suit la navigation avec un
+    /// temps de retard. Sans origine (jamais vu), repli sur elle. Les surfaces de Trame aussi : le
+    /// panneau de droite montre des extensions, qui commandaient tout Trame (2026-12-23).
     pub(super) fn source_interne(&self, source: Source, origine: &str) -> bool {
         match source {
             Source::Onglet(id) if origine.is_empty() => self.trouver(id).map(|o| o.interne()).unwrap_or(false),
-            Source::Onglet(_) => retranscrire_interne(origine).starts_with("trame://localhost/"),
             Source::Apercu => false,
-            _ => true,
+            // Sans origine : Trame qui rejoue ses propres messages (`traiter_json`, `TRAME_IPC`).
+            Source::Rail | Source::Barre if origine.is_empty() => true,
+            _ => page_de_trame(origine),
         }
     }
 
