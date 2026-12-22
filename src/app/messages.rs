@@ -186,6 +186,12 @@ impl App {
                     let _ = w.reload();
                 }
             }
+            "rechargerSansCache" => {
+                let id = v["id"].as_u64().map(|n| n as TabId).or(self.actif);
+                if let Some(w) = id.and_then(|id| self.webviews.get(&id)) {
+                    crate::moteur_ext::recharger_sans_cache(w);
+                }
+            }
             "reveillerFond" => {
                 // Reveiller sans afficher (menu de l'onglet).
                 if let Some(id) = v["id"].as_u64().map(|n| n as TabId) {

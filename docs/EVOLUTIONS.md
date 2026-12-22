@@ -2961,6 +2961,15 @@ properties of undefined (reading 'id') »).
 « Pas de cookies, pas de cashback » sur un profil sans cookies acceptés) ; `eprouver-clic-action.mjs`
 (nouvelle ligne v3). Non éprouvé : la fermeture de cet onglet par Joko (`tabs.remove`).
 
+### Recharger sans le cache (0.4.156, 2026-12-22)
+
+Des badges redessinés sous le même nom restaient les anciens : `reload` de WebView2 reprend les
+images que le site permet de garder. Ctrl+F5, Ctrl+Maj+R et « Plus… → Recharger sans le cache »
+passent par `moteur_ext::recharger_sans_cache` (`Page.reload`, `ignoreCache`, protocole DevTools de
+la webview), avec le rechargement simple en secours.
+
+**Éprouvé** : `outils/eprouver-sans-cache.mjs` (site local, demandes de l'image comptées).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

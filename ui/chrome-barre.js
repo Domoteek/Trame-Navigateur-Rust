@@ -284,7 +284,7 @@ function actionMenu(classe, titre, message, contenu) {
       [
         "nouvelOnglet", "chromePopup", "ouvrirReglages", "imprimer", "chercherPage", "guetPoser",
         "guetOuvrir", "rendezVous", "coteAvec", "coteFermer", "coteInverser", "lectureExclure",
-        "endormir", "reveillerFond", "recharger", "tisser",
+        "endormir", "reveillerFond", "recharger", "rechargerSansCache", "tisser",
       ].includes(message.m)
     )
       fermerPanneau();

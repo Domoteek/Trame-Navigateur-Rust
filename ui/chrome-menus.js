@@ -689,6 +689,9 @@ function rendreMenuPage(s) {
     if (actif.titre) bloc.appendChild(ligneCopier("Copier le titre", actif.titre, "livre", "Titre copié."));
     if (surPage && c.pageWeb) {
       bloc.appendChild(
+        lignePage("Recharger sans le cache", "retélécharge tout, images comprises", "reload", { m: "rechargerSansCache", id: actif.id }, "", "Ctrl+F5")
+      );
+      bloc.appendChild(
         lignePage("Ouvrir en navigation privée", "Ctrl+Maj+N · rien n'est gardé, ni onglets, ni historique, ni cookies", "masque", { m: "prive" })
       );
       if (actif.id && /^https?:/.test(actif.url || "")) {

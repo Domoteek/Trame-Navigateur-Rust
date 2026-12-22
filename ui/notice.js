@@ -398,6 +398,7 @@ window.NOTICE = {
     { "groupe": "Onglets", "touche": "Clic droit", "effet": "Menu de l'onglet" },
 
     { "groupe": "Pages", "touche": "Ctrl+R / F5", "effet": "Recharger", "action": "recharger" },
+    { "groupe": "Pages", "touche": "Ctrl+F5 / Ctrl+Maj+R", "effet": "Recharger sans le cache (images comprises)", "action": "rechargerSansCache" },
     { "groupe": "Pages", "touche": "Échap", "effet": "Arrêter le chargement", "action": "arret" },
     { "groupe": "Pages", "touche": "Ctrl+F", "effet": "Chercher dans la page", "action": "chercherPage" },
     { "groupe": "Pages", "touche": "Ctrl+D", "effet": "Ajouter aux favoris, ou modifier le favori de la page", "action": "favori" },

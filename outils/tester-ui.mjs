@@ -1961,6 +1961,7 @@ async function suite() {
       ["Control+k", "couture"],
       ["Control+l", "couture"],
       ["Control+r", "recharger"],
+      ["Control+Shift+r", "rechargerSansCache"],
       ["Control+b", "rail"],
       ["Control+,", "reglages"],
       ["Control+f", "chercherPage"],
@@ -1974,6 +1975,7 @@ async function suite() {
       ["Control+1", "onglet:1"],
       ["Control+9", "onglet:9"],
       ["F5", "recharger"],
+      ["Control+F5", "rechargerSansCache"],
     ];
     const manquants = [];
     for (const [touche, action] of attendus) {
@@ -2471,7 +2473,7 @@ async function suite() {
     egal(await p.$eval("#menu-page .menu-aide .t", (n) => n.textContent), "l'aperçu d'impression", "l'explication suit la ligne survolée");
     await p.click('#menu-page .menu-ligne.plus .menu-principal');
     const dedans = await p.$eval("#menu-page", (n) => n.textContent);
-    for (const attendu of ["Rendez-vous", "Guetter", "navigation privée", "Copier l'adresse", "Copier le titre", "Notice de Trame"]) {
+    for (const attendu of ["Recharger sans le cache", "Rendez-vous", "Guetter", "navigation privée", "Copier l'adresse", "Copier le titre", "Notice de Trame"]) {
       verifier(dedans.includes(attendu), `« ${attendu} » manque dans « Plus… »`);
     }
     // Le detail d'un guet (ancien → nouveau) n'a plus sa ligne : il est dans l'aide de la ligne.

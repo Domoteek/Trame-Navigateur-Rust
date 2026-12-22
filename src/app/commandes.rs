@@ -320,6 +320,10 @@ impl App {
                     let _ = w.reload();
                 }
             }
+            // Ctrl+F5, Ctrl+Maj+R : retelecharger la page, images comprises.
+            "rechargerSansCache" => {
+                let _ = self.traiter_json(json!({"m": "rechargerSansCache"}));
+            }
             "arret" => {
                 // Pas d'API d'arret propre dans wry : on recharge la page courante, ce qui
                 // interrompt un chargement en cours sans perdre l'onglet.

@@ -399,6 +399,27 @@ pub fn effacer_cookies_site(webview: &WebView, proxy: EventLoopProxy<UserEvent>,
     }
 }
 
+/// Ctrl+F5 : recharger la page en retelechargeant tout, images comprises. `reload` de WebView2
+/// reprend les images encore valables pour le moteur (un badge redessine sous le meme nom
+/// restait l'ancien une journee, 2026-12-22) ; `Page.reload` du protocole DevTools sait
+/// ignorer le cache. S'il est refuse, on recharge simplement.
+pub fn recharger_sans_cache(webview: &WebView) {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    let coeur = webview.webview();
+    let secours = coeur.clone();
+    let fin = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |resultat, _| {
+        if resultat.is_err() {
+            unsafe { secours.Reload()? };
+        }
+        Ok(())
+    }));
+    let methode = HSTRING::from("Page.reload");
+    let params = HSTRING::from(r#"{"ignoreCache":true}"#);
+    if unsafe { coeur.CallDevToolsProtocolMethod(&methode, &params, &fin) }.is_err() {
+        let _ = webview.reload();
+    }
+}
+
 /// Vignette d'une zone de la page (`x`, `y`, largeur, hauteur en pixels CSS de la page), en JPEG
 /// d'au plus 240 px de large, par le protocole DevTools de la webview (`Page.captureScreenshot`).
 /// Sert de petite image a une regle du zappeur (2026-12-07). Le resultat revient en

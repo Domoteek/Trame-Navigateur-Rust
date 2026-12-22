@@ -279,7 +279,7 @@
       const k = (e.key || "").toLowerCase();
       const ctrl = e.ctrlKey || e.metaKey;
       let action = null;
-      if (e.key === "F5") action = "recharger";
+      if (e.key === "F5") action = ctrl ? "rechargerSansCache" : "recharger";
       else if (e.key === "F12") action = "devtools";
       // F1 : la Notice. Ctrl+/ (Ctrl+Maj+: sur un clavier AZERTY, ou le / du pave) : les raccourcis.
       else if (e.key === "F1") action = "aide";
@@ -296,7 +296,8 @@
       else if (ctrl && k === "w") action = "fermerOnglet";
       else if (ctrl && k === "l") action = "couture";
       else if (ctrl && k === "k") action = "couture";
-      else if (ctrl && k === "r") action = "recharger";
+      // Ctrl+Maj+R (et Ctrl+F5) : retelecharger la page, images comprises.
+      else if (ctrl && k === "r") action = e.shiftKey ? "rechargerSansCache" : "recharger";
       else if (ctrl && k === "b") action = "rail";
       else if (ctrl && k === ",") action = "reglages";
       else if (ctrl && k === "j") action = "telechargements";
@@ -316,7 +317,7 @@
       if (action) {
         e.preventDefault();
         e.stopPropagation();
-        if (action === "recharger") noterLecture();
+        if (action === "recharger" || action === "rechargerSansCache") noterLecture();
         envoiSigne("raccourci", [["action", action]]);
       }
     },
