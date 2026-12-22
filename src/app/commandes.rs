@@ -476,6 +476,7 @@ impl App {
             // Le panneau n'est pas une fenetre de navigateur : une page qui s'y ferme
             // elle-meme ne doit pas emporter la webview (voir SANS_FERMETURE).
             .with_initialization_script(SANS_FERMETURE)
+            .with_initialization_script(ONGLET_EXTENSION_JS)
             .with_bounds(geo.zap)
             .with_background_color(self.couleur_fond())
             .with_visible(false)

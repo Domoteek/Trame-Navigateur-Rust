@@ -792,6 +792,17 @@ pub fn onglet_d_extension(demande: &str, secret: &str) -> Option<(String, bool)>
     Some((url.to_string(), v["actif"].as_bool().unwrap_or(true)))
 }
 
+/// Parmi les onglets vus par une extension (`[numero, adresse, dernier acces]`), celui dont
+/// l'adresse est `url`. Plusieurs a la meme adresse : le dernier consulte.
+pub fn onglet_affiche(onglets: &Value, url: &str) -> Option<i64> {
+    onglets
+        .as_array()?
+        .iter()
+        .filter(|o| o[1].as_str() == Some(url))
+        .max_by(|a, b| a[2].as_f64().unwrap_or(0.0).total_cmp(&b[2].as_f64().unwrap_or(0.0)))?[0]
+        .as_i64()
+}
+
 /// Adapte toutes les extensions installees (au demarrage, avant que le moteur ne lance leurs
 /// service workers). Ne reinstalle rien : ecrit seulement les fichiers qui n'ont pas l'adaptateur.
 pub fn adapter_toutes(dossiers: &Dossiers) {
@@ -985,6 +996,20 @@ mod tests {
         let remplace = avec_adaptateur(&ancien, secret).expect("remplace");
         assert!(!remplace.contains("vieux()"));
         assert!(remplace.ends_with(sw));
+    }
+
+    #[test]
+    fn l_onglet_affiche_est_retrouve_par_son_adresse() {
+        let vus = serde_json::json!([
+            [11, "https://a.example/", 100.5],
+            [12, "https://b.example/", 300.0],
+            [13, "https://a.example/", 200.5],
+        ]);
+        assert_eq!(onglet_affiche(&vus, "https://b.example/"), Some(12));
+        assert_eq!(onglet_affiche(&vus, "https://a.example/"), Some(13), "le dernier consulte");
+        // une adresse que l'extension ne voit pas (permission absente) : rien, on ne devine pas
+        assert_eq!(onglet_affiche(&vus, "https://c.example/"), None);
+        assert_eq!(onglet_affiche(&Value::Null, "https://a.example/"), None);
     }
 
     #[test]

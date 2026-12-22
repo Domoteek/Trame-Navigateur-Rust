@@ -2970,6 +2970,22 @@ la webview), avec le rechargement simple en secours.
 
 **Éprouvé** : `outils/eprouver-sans-cache.mjs` (site local, demandes de l'image comptées).
 
+### L'onglet actif vu par la fenêtre d'une extension (0.4.157, 2026-12-23)
+
+« Get cookies.txt LOCALLY » n'affichait aucun cookie. Pour WebView2, chaque webview est un onglet
+« actif » dans sa propre fenêtre : `chrome.tabs.query({active, currentWindow})` rendait la fenêtre de
+l'extension elle-même, donc `chrome-extension://…`. `chrome.cookies` et `chrome.downloads` marchent.
+
+- `ui/onglet-extension.js` (posé dans le panneau de droite) envoie à Trame les onglets que Chromium
+  montre déjà à l'extension ; `repondre_onglet_actif` ne rend que le numéro de celui affiché. Les
+  permissions restent donc appliquées par Chromium.
+- Rien pour un onglet privé ou d'une autre cloison que le panneau.
+- Limites : le service worker d'une extension garde la réponse de WebView2 ; une extension qui n'a que
+  `activeTab` ne voit toujours pas l'adresse ; `chrome.downloads` écrit dans le dossier
+  « Téléchargements » de Windows, pas dans celui choisi dans les Réglages.
+
+**Éprouvé** : `outils/eprouver-cookies-extension.mjs` (cookies factices, vraie extension comprise).
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

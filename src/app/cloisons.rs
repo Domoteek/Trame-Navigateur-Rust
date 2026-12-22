@@ -395,6 +395,27 @@ impl App {
         self.pousser_etat();
     }
 
+    /// Dit a la fenetre d'extension lequel des onglets qu'elle voit est affiche
+    /// (`ui/onglet-extension.js`). Rien si l'onglet affiche vit dans un autre profil que le
+    /// panneau : un onglet prive ou cloisonne ne se devine pas depuis le profil principal.
+    pub(super) fn repondre_onglet_actif(&self, v: &Value) {
+        let Some(numero) = v["n"].as_u64() else { return };
+        let choisi = self
+            .actif
+            .and_then(|a| self.trouver(a))
+            .filter(|o| self.cloison_du_fil(o.fil).map(|c| c.profil) == self.zap_profil)
+            .and_then(|o| {
+                // L'adresse vivante de la webview : celle que Chromium donne a l'extension.
+                let url = self.webviews.get(&o.id).and_then(|w| w.url().ok()).unwrap_or_else(|| o.url.clone());
+                extensions_chrome::onglet_affiche(&v["onglets"], &url)
+            });
+        let id = choisi.map_or_else(|| "null".to_string(), |id| id.to_string());
+        self.eval_sur(
+            Source::Zap,
+            &format!("window.__trameOngletActif && window.__trameOngletActif({numero}, {id})"),
+        );
+    }
+
     /// Navigue le panneau de droite, **en se mefiant de son etat**.
     ///
     /// Un panneau peut etre devenu inutilisable sans que Trame l'ait voulu. Cause mesuree le

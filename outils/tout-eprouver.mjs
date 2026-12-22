@@ -42,6 +42,8 @@ const ESSAIS = [
   ["eprouver-bulles.mjs", true, false],
   ["eprouver-rappel-revue.mjs", true, false],
   ["eprouver-sans-cache.mjs", true, false],
+  // Onglet affiché vu par la fenêtre d'une extension, cookies factices, permissions, privé exclu.
+  ["eprouver-cookies-extension.mjs", true, false],
   ["eprouver-epingle-hors-site.mjs", true, true],
   ["eprouver-fenetre-autorisee.mjs", true, true],
   ["eprouver-icones-acces.mjs", true, true],

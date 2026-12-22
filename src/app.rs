@@ -1389,6 +1389,10 @@ const SANS_FERMETURE: &str = r#"(() => {
   } catch (e) {}
 })();"#;
 
+/// `chrome.tabs.query` rendu conforme dans la fenetre d'une extension : l'onglet affiche, et non la
+/// fenetre elle-meme (`ui/onglet-extension.js`, message `ongletActif`).
+const ONGLET_EXTENSION_JS: &str = include_str!("../ui/onglet-extension.js");
+
 /// Selecteur intelligent du zappeur (molette = bloc parent, semblables, menu de choix).
 /// Le script vit dans `ui/zap-choisir.js`, embarque a la compilation.
 const SELECTEUR_JS: &str = include_str!("../ui/zap-choisir.js");

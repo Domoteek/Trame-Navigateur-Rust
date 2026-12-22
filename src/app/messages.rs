@@ -45,7 +45,7 @@ impl App {
         // en echec deux fois sur trois).
         if self.panneau_ouvert
             && !matches!(source, Source::Barre)
-            && !matches!(m, "bulle" | "menuPage" | "menuAcces" | "largeurPage" | "erreurUi")
+            && !matches!(m, "bulle" | "menuPage" | "menuAcces" | "largeurPage" | "erreurUi" | "ongletActif")
         {
             info!("panneau ferme par le message « {m} »");
             self.panneau_ouvert = false;
@@ -76,6 +76,7 @@ impl App {
 
         match m {
             "pret" | "hello" => self.pousser_etat(),
+            "ongletActif" => self.repondre_onglet_actif(&v),
             "naviguer" => {
                 let saisie = v["url"].as_str().unwrap_or("").to_string();
                 self.naviguer_actif(&saisie);
