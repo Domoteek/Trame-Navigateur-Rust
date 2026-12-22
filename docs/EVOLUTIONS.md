@@ -2986,7 +2986,7 @@ l'extension elle-même, donc `chrome-extension://…`. `chrome.cookies` et `chro
 
 **Éprouvé** : `outils/eprouver-cookies-extension.mjs` (cookies factices, vraie extension comprise).
 
-### Le panneau de droite n'obéit plus aux extensions (2026-12-23, pas encore publié)
+### Le panneau de droite n'obéit plus aux extensions (2026-12-23, 0.4.158)
 
 Une extension affichée dans le panneau, même sans permission, pouvait donner n'importe quel ordre à
 Trame par `window.ipc.postMessage` (mesuré : ouverture d'un onglet), et un site vers lequel elle menait
