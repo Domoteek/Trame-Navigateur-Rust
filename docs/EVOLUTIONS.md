@@ -3003,17 +3003,6 @@ le panneau aussi. `source_interne` faisait confiance à la surface sans regarder
 **Éprouvé** : `le_panneau_n_obeit_qu_aux_pages_de_trame` (Rust) et `outils/eprouver-cookies-extension.mjs`,
 parties 5 et 6 (ordres refusés, état non reçu, volets des favoris et « Masquer » inchangés).
 
-## 12. Où lire quoi
-
-| Question | Réponse |
-|---|---|
-| Pourquoi les onglets s'endorment ? | `docs/CONCEPT.md` § vitalité, et la mesure de 112 Mo/onglet |
-| Comment l'interface est servie ? | `docs/ARCHITECTURE.md` § 5 (et pourquoi pas `file://`) |
-| Quels pièges ont coûté du temps ? | `docs/ARCHITECTURE.md` § 8, 9, 14 |
-| Comment écrire une extension Trame ? | `docs/FORMAT-EXTENSION.md` |
-| Comment installer/gérer une extension Chrome ? | `README.md` § Installer une extension Chrome |
-| Qu'est-ce qui est testé, et comment ? | `README.md` § Tester, et `_tools/rapports/2026-11-21-tests-trame.md` |
-
 ### Les pages élastiques ne se dézooment plus en chaîne (2026-12-23, 0.4.159)
 
 L'ajustement à la largeur (0.4.132) supposait qu'une page trop large garde sa largeur quand on
@@ -3025,3 +3014,14 @@ les zooms. Journal du 2026-12-23 : spotify.com de 99 à 67 %, cran par cran, en 
   n'est plus ajustée sur ce site. Les pages à largeur minimale (AliExpress) le sont toujours.
 
 **Éprouvé** : `outils/eprouver-ajuster.mjs`, point 5 (100vw et 110vw : 67 % avant, 100 % après).
+
+## 12. Où lire quoi
+
+| Question | Réponse |
+|---|---|
+| Pourquoi les onglets s'endorment ? | `docs/CONCEPT.md` § vitalité, et la mesure de 112 Mo/onglet |
+| Comment l'interface est servie ? | `docs/ARCHITECTURE.md` § 5 (et pourquoi pas `file://`) |
+| Quels pièges ont coûté du temps ? | `docs/ARCHITECTURE.md` § 8, 9, 14 |
+| Comment écrire une extension Trame ? | `docs/FORMAT-EXTENSION.md` |
+| Comment installer/gérer une extension Chrome ? | `README.md` § Installer une extension Chrome |
+| Qu'est-ce qui est testé, et comment ? | `README.md` § Tester, et `_tools/rapports/2026-11-21-tests-trame.md` |
