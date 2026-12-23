@@ -22,9 +22,11 @@
     const vue = d.clientWidth;
     const page = Math.max(d.scrollWidth, document.body.scrollWidth);
     if (!vue || !page) return;
+    // Place prise par la barre de défilement : une page en `100vw` la recouvre sans être coupée.
+    const barre = Math.max(0, innerWidth - vue);
     try {
       window.ipc.postMessage(
-        JSON.stringify({ m: "largeurPage", page, vue, site: location.host, charge })
+        JSON.stringify({ m: "largeurPage", page, vue, barre, site: location.host, charge })
       );
     } catch (e) {
       /* page sans pont */

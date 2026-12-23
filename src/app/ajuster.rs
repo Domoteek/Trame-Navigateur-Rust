@@ -10,7 +10,10 @@
 //!  - la fenêtre s'élargit → on remonte vers 100 % d'après la largeur retenue ;
 //!  - on change de site → retour à 100 % (le nouveau site sera remesuré) ;
 //!  - un zoom choisi à la main (Ctrl +, Ctrl -, Ctrl 0) l'emporte : l'onglet n'est plus ajusté
-//!    tant qu'il reste sur ce site.
+//!    tant qu'il reste sur ce site ;
+//!  - une page ÉLASTIQUE (elle s'élargit avec la vue : `100vw` sous une barre de défilement, bandeau
+//!    qui dépasse) déborde à tous les zooms : on revient à 100 % et on n'y touche plus sur ce site.
+//!    Sans cela, spotify.com descendait de 99 à 67 % cran par cran (journal du 2026-12-23).
 //!
 //! Le zoom passe par `SetZoomFactor` comme le zoom manuel, jamais par un `zoom` CSS.
 
@@ -27,6 +30,10 @@ const TOLERANCE_PX: f64 = 4.0;
 pub(super) struct Ajustement {
     /// Largeur de la page en px CSS (celle qui débordait).
     pub largeur: f64,
+    /// Largeur de la vue en px CSS lors de cette mesure.
+    pub vue: f64,
+    /// La page suit la largeur de la vue : dézoomer n'y change rien, on la laisse à 100 %.
+    pub elastique: bool,
     /// Site mesuré : un autre site repart de 100 %.
     pub site: String,
 }
@@ -45,6 +52,13 @@ pub(super) fn zoom_ajuste(place: f64, page: f64) -> Option<f64> {
     (facteur >= ZOOM_AUTO_MIN).then_some(facteur)
 }
 
+/// La page s'est-elle élargie autant que la vue depuis la mesure `avant` ? Une page à largeur
+/// minimale ne bouge pas quand on dézoome ; une page élastique suit, et déborde toujours.
+fn est_elastique(avant: &Ajustement, page: f64, vue: f64) -> bool {
+    let gain_vue = vue - avant.vue;
+    gain_vue > 1.0 && (0.8..=1.6).contains(&((page - avant.largeur) / gain_vue))
+}
+
 impl App {
     /// Message `largeurPage` de `ui/ajuster.js`.
     pub(super) fn traiter_largeur_page(&mut self, id: TabId, v: &Value) {
@@ -52,6 +66,8 @@ impl App {
         let vue = v["vue"].as_f64().unwrap_or(0.0);
         let site = v["site"].as_str().unwrap_or("").to_string();
         let charge = v["charge"].as_bool().unwrap_or(false);
+        // Barre de défilement verticale : une page en `100vw` passe dessous, rien n'est coupé.
+        let barre = v["barre"].as_f64().unwrap_or(0.0).clamp(0.0, 40.0);
         // Un zoom choisi à la main vaut pour le site où il a été choisi.
         if let Some(manuel) = self.zoom_manuel.get_mut(&id) {
             match manuel {
@@ -71,13 +87,21 @@ impl App {
         let actuel = *self.zooms.get(&id).unwrap_or(&1.0);
         // Place disponible à 100 % : la vue mesurée est en px CSS AU ZOOM ACTUEL.
         let place = vue * actuel;
-        let deborde = page > vue + TOLERANCE_PX;
+        let deborde = page > vue + barre + TOLERANCE_PX;
+        let precedent = self.ajustements.get(&id).filter(|a| a.site == site).cloned();
+        if precedent.as_ref().is_some_and(|a| a.elastique) {
+            return;
+        }
+        let elastique = deborde && precedent.is_some_and(|a| est_elastique(&a, page, vue));
 
-        let cible = if deborde {
+        let cible = if elastique {
+            self.ajustements.insert(id, Ajustement { largeur: page, vue, elastique, site });
+            1.0
+        } else if deborde {
             // Les px CSS de la page ne dépendent pas du zoom ; ceux de la vue, si.
             match zoom_ajuste(place, page) {
                 Some(f) => {
-                    self.ajustements.insert(id, Ajustement { largeur: page, site });
+                    self.ajustements.insert(id, Ajustement { largeur: page, vue, elastique, site });
                     f
                 }
                 None => return, // trop large : on laisse défiler
@@ -98,7 +122,10 @@ impl App {
         }
         if (cible - 1.0).abs() < 0.005 {
             self.zooms.remove(&id);
-            self.ajustements.remove(&id);
+            // Une page élastique reste retenue : sinon elle serait dézoomée à la mesure suivante.
+            if !elastique {
+                self.ajustements.remove(&id);
+            }
         } else {
             self.zooms.insert(id, cible);
         }
@@ -109,8 +136,9 @@ impl App {
             }
         }
         info!(
-            "ajustement onglet {id} : page {page} px dans {vue} px → {} %",
-            (cible * 100.0).round()
+            "ajustement onglet {id} : page {page} px dans {vue} px → {} %{}",
+            (cible * 100.0).round(),
+            if elastique { " (page élastique, laissée ainsi)" } else { "" }
         );
     }
 }
@@ -136,6 +164,20 @@ mod tests {
         assert_eq!(zoom_ajuste(800.0, 2000.0), None);
         assert_eq!(zoom_ajuste(0.0, 1200.0), None);
         assert_eq!(zoom_ajuste(f64::NAN, 1200.0), None);
+    }
+
+    #[test]
+    fn une_page_qui_suit_la_vue_est_elastique() {
+        let mesure = |largeur, vue| Ajustement { largeur, vue, elastique: false, site: String::new() };
+        // Journal du 2026-12-23 : spotify.com, puis un site à barre de 15 px.
+        assert!(est_elastique(&mesure(1621.0, 1613.0), 1637.0, 1629.0));
+        assert!(est_elastique(&mesure(1628.0, 1613.0), 1644.0, 1629.0));
+        // Bandeau à 110 % de la vue.
+        assert!(est_elastique(&mesure(1220.0, 1110.0), 1356.0, 1233.0));
+        // AliExpress : largeur minimale, la page ne bouge pas quand la vue grandit.
+        assert!(!est_elastique(&mesure(1200.0, 1110.0), 1200.0, 1206.0));
+        // Même vue, page qui finit de se construire : ce n'est pas de l'élasticité.
+        assert!(!est_elastique(&mesure(1200.0, 1110.0), 1300.0, 1110.0));
     }
 
     #[test]

@@ -8,6 +8,8 @@
  *   3. une page démesurée (3 000 px) n'est pas dézoomée (illisible) : elle défile ;
  *   4. Ctrl+0 sur une page large : remise à 100 %, et plus d'ajustement sur ce site (un autre
  *      site l'est de nouveau : le vrai site en 5 s'ouvre dans le même onglet).
+ *   5. une page ÉLASTIQUE (100vw sous la barre de défilement, ou 110 % de la vue) reste à 100 %
+ *      (spotify.com descendait à 67 % cran par cran, 2026-12-23).
  *
  * Usage : node outils/eprouver-ajuster.mjs [url]   (TRAME_BINAIRE=… pour un autre binaire ;
  *         une url en argument ajoute la mesure d'un vrai site, ex. https://fr.aliexpress.com)
@@ -33,10 +35,12 @@ const ok = (c, quoi) => {
 };
 
 const serveur = http.createServer((req, res) => {
-  const largeur = Number(new URL(req.url, "http://x").searchParams.get("l") || 0);
+  const params = new URL(req.url, "http://x").searchParams;
+  const largeur = Number(params.get("l") || 0);
+  const vw = Number(params.get("vw") || 0);
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><title>banc ajuster ${largeur}</title>
-<style>body{margin:0;font:16px sans-serif}${largeur ? `main{min-width:${largeur}px}` : ""}</style>
+<style>body{margin:0;font:16px sans-serif}${largeur ? `main{min-width:${largeur}px}` : ""}${vw ? `main{width:${vw}vw;height:3000px}` : ""}</style>
 <main><p>page ${largeur || "souple"}</p></main>`);
 });
 await new Promise((r) => serveur.listen(0, "127.0.0.1", r));
@@ -129,8 +133,19 @@ try {
   const m4b = await mesure(await aller(`http://localhost:${port}/?l=1300&ctrl0-encore`, "ctrl0-encore"));
   ok(Math.abs(m4b.dpr - base.dpr) < 0.001, "même site, autre page : toujours pas ajustée");
 
+  console.log("\n5. pages élastiques");
+  // Deux noms d'hôte : le site 4 a gardé un zoom choisi à la main, il ne prouverait rien.
+  for (const [vw, hote] of [[100, "127.0.0.1"], [110, "elastique.localhost"]]) {
+    const page = await aller(`http://${hote}:${port}/?vw=${vw}`, `vw=${vw}`);
+    await pause(6000);
+    const m = await mesure(page);
+    console.log(`    ${vw}vw`, JSON.stringify(m), `zoom ≈ ${Math.round((m.dpr / base.dpr) * 100)} %`);
+    ok(m.page > m.vue, `${vw}vw : la page déborde bien (le cas est réel)`);
+    ok(Math.abs(m.dpr - base.dpr) < 0.001, `${vw}vw : reste à 100 %`);
+  }
+
   if (VRAI_SITE) {
-    console.log(`\n5. vrai site : ${VRAI_SITE}`);
+    console.log(`\n6. vrai site : ${VRAI_SITE}`);
     const vrai = await aller(VRAI_SITE, new URL(VRAI_SITE).host);
     await pause(5000);
     const m5 = await mesure(vrai);

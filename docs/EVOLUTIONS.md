@@ -3013,3 +3013,15 @@ parties 5 et 6 (ordres refusés, état non reçu, volets des favoris et « Masqu
 | Comment écrire une extension Trame ? | `docs/FORMAT-EXTENSION.md` |
 | Comment installer/gérer une extension Chrome ? | `README.md` § Installer une extension Chrome |
 | Qu'est-ce qui est testé, et comment ? | `README.md` § Tester, et `_tools/rapports/2026-11-21-tests-trame.md` |
+
+### Les pages élastiques ne se dézooment plus en chaîne (2026-12-23, 0.4.159)
+
+L'ajustement à la largeur (0.4.132) supposait qu'une page trop large garde sa largeur quand on
+dézoome. Une page en `100vw` sous une barre de défilement s'élargit avec la vue : elle déborde à tous
+les zooms. Journal du 2026-12-23 : spotify.com de 99 à 67 %, cran par cran, en 9 secondes.
+
+- `ui/ajuster.js` mesure aussi la barre de défilement ; un débordement qui tient dessous est ignoré.
+- `est_elastique` (`app/ajuster.rs`) : une page qui s'élargit autant que la vue revient à 100 % et
+  n'est plus ajustée sur ce site. Les pages à largeur minimale (AliExpress) le sont toujours.
+
+**Éprouvé** : `outils/eprouver-ajuster.mjs`, point 5 (100vw et 110vw : 67 % avant, 100 % après).
