@@ -434,14 +434,15 @@ impl App {
                     }
                     change = true;
                 }
-            }            // Le moteur oublie parfois de dire qu'il a fini (WebView2 #5638) : l'operation reste
+            }
+            // Le moteur oublie parfois de dire qu'il a fini (WebView2 #5638) : l'operation reste
             // « en cours » alors que tous les octets sont arrives. L'interroger n'aide pas, son
             // `State` reste bloque — mais le fichier, lui, porte la taille annoncee. Cela vaut
-            // preuve : `BytesReceived` compte les octets ecrits, pas ceux en vol.
-            if t.total.is_some_and(|total| total > 0 && t.recu >= total)
-                && crate::telechargements::fichier_complet(&t.chemin, t.total)
-            {
-                clos.push((t.id, t.recu));
+            // preuve a lui seul. Ne pas exiger en plus `BytesReceived == total` : ce compteur se
+            // fige parfois en route (constat du 2026-12-25 : 943 Ko affiches sur 2,2 Mo, fichier
+            // entier sur le disque).
+            if crate::telechargements::fichier_complet(&t.chemin, t.total) {
+                clos.push((t.id, t.total.unwrap_or(t.recu)));
             }
         }
         if change {
@@ -551,8 +552,19 @@ impl App {
                     _ => "annuler",
                 };
                 if !crate::telechargements::commander(id, ordre) {
-                    self.signaler("Ce téléchargement n'est plus en cours.");
-                    return;
+                    // Le moteur n'a plus la main dessus. La liste doit suivre, sinon l'entree reste
+                    // « en cours » pour toujours : ni annulable, ni retirable.
+                    if crate::telechargements::fichier_complet(&t.chemin, t.total) {
+                        let recu = t.total.unwrap_or(t.recu);
+                        self.telechargement_etat(id, true, false, false, 0, recu);
+                        return;
+                    }
+                    if ordre != "annuler" {
+                        self.signaler("Ce téléchargement n'est plus en cours.");
+                        return;
+                    }
+                    info!("telechargement {} : le moteur refuse l'annulation, entree close", t.fichier);
+                    crate::telechargements::oublier(id);
                 }
                 if let Some(e) = self.telechargements.iter_mut().find(|e| e.id == id) {
                     match ordre {

@@ -3015,6 +3015,20 @@ les zooms. Journal du 2026-12-23 : spotify.com de 99 à 67 %, cran par cran, en 
 
 **Éprouvé** : `outils/eprouver-ajuster.mjs`, point 5 (100vw et 110vw : 67 % avant, 100 % après).
 
+### Un téléchargement fini ne reste plus « en cours » (2026-12-25, 0.4.160)
+
+`Plugin_Vault_Setup.exe` restait affiché à 943 Ko sur 2,2 Mo alors que le fichier était entier sur le
+disque, et « Annuler » répondait « n'est plus en cours » sans rien changer. WebView2 oublie parfois de
+dire qu'il a fini (#5638) ; la déduction de Trame exigeait en plus que `BytesReceived` soit au bout, or
+ce compteur peut se figer lui aussi.
+
+- `suivre_telechargements` : un fichier qui a la taille annoncée suffit à conclure.
+- Une commande refusée par le moteur met la liste à jour : « terminé » si le fichier est complet,
+  « annulé » si on annulait. L'entrée peut alors être retirée.
+
+**Éprouvé** : `outils/eprouver-telechargement-onglet.mjs` et `outils/eprouver-rangement-telechargements.mjs`
+(pas de régression). Le compteur figé et le refus d'annulation n'ont pas pu être reproduits.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
