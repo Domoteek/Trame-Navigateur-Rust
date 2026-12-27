@@ -94,6 +94,10 @@ pub enum UserEvent {
     },
     /// Les pages quittees, a cacher pour de bon une fois la nouvelle affichee (voir montrer_seul).
     CacherDiffere(Vec<TabId>),
+    /// Le processus principal de WebView2 s'est arrete (`moteur_perdu`) : plus aucune page.
+    MoteurArrete { code: i32 },
+    /// Trame a renonce a relancer le moteur, et la boite de Windows qui le dit est fermee.
+    MoteurAbandon,
     Tick,
     /// Mesure reelle de l'arbre de processus (fil de mesure, toutes les 4 s).
     Memoire(probe::Mesure),
@@ -585,6 +589,10 @@ pub struct App {
     message_restauration: Option<String>,
     /// Trame doit se fermer : une restauration s'applique au demarrage suivant.
     quitter: bool,
+    /// Le moteur WebView2 s'est arrete, a cet instant : une relance suit (voir `moteur_perdu`).
+    moteur_perdu: Option<u64>,
+    /// Trame a renonce a relancer : il attend que la boite de Windows soit fermee.
+    moteur_abandonne: bool,
 
     // ---- sauvegarde automatique (voir `sauvegarde_auto.rs`)
     /// Derniere sauvegarde automatique (instant, fichier, erreur), relu au demarrage.
@@ -614,6 +622,7 @@ mod demarrage;
 mod geometrie;
 mod onglets;
 mod battement;
+mod moteur;
 mod etat;
 mod evenements;
 mod messages;
@@ -1161,6 +1170,8 @@ impl App {
             restauration: None,
             message_restauration: None,
             quitter: false,
+            moteur_perdu: None,
+            moteur_abandonne: false,
             auto_etat: crate::sauvegarde_auto::lire(racine_auto.as_path()),
             auto_en_cours: None,
             auto_prochain_essai: 0,

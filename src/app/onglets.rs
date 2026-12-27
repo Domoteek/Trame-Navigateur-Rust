@@ -681,7 +681,7 @@ impl App {
         if self.actif == Some(id) || self.dans_cote_affiche(id) || self.incrustes.contains(&id) {
             return false;
         }
-        let retire = self.webviews.remove(&id).is_some();
+        let retire = self.detruire_webview(id);
         if retire {
             if let Some(o) = self.onglet_mut(id) {
                 o.eveille = false;
@@ -723,7 +723,7 @@ impl App {
         let suivant = self.session.onglets[position + 1..].iter().find(present).map(|o| o.id);
 
         let onglet = self.session.onglets.remove(position);
-        self.webviews.remove(&id);
+        self.detruire_webview(id);
         // On garde de quoi rouvrir (Ctrl+Maj+T), sans limite raisonnable.
         self.aide_sur_fermeture(&onglet.url);
         self.fermes.push(onglet.clone());

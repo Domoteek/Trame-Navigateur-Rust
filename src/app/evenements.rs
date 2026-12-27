@@ -9,6 +9,16 @@ impl App {
     // ---------------------------------------------------------------- evenements
 
     pub fn traiter(&mut self, evenement: UserEvent) {
+        // Moteur arrete : il n'y a plus de page a piloter, et rien ne doit modifier la session
+        // qui vient d'etre ecrite. Seule compte la relance, au battement.
+        if self.moteur_perdu.is_some() {
+            match evenement {
+                UserEvent::Tick => self.relancer_apres_moteur(maintenant_ms()),
+                UserEvent::MoteurAbandon => self.quitter = true,
+                _ => {}
+            }
+            return;
+        }
         match evenement {
             UserEvent::Ipc { source, corps, origine } => self.traiter_ipc(source, &corps, &origine),
             // MCP : lecture seule, repondue sur le fil principal (voir `app/mcp.rs`).
@@ -373,6 +383,8 @@ impl App {
             }
             UserEvent::Log(ligne) => info!("{ligne}"),
             UserEvent::CacherDiffere(ids) => self.cacher_differe(ids),
+            UserEvent::MoteurArrete { code } => self.sur_moteur_arrete(code),
+            UserEvent::MoteurAbandon => {}
             UserEvent::Installation { libelle, issue } => self.fin_installation(libelle, issue),
             UserEvent::Sauvegarde(issue) => self.fin_sauvegarde(issue),
             UserEvent::MajTelechargee { chemin, version } => self.maj_telechargee(chemin, version),

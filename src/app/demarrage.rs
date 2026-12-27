@@ -30,6 +30,11 @@ impl App {
             self.profil.sauver_reglages(&self.reglages);
             self.message_demarrage = Some("Le dossier choisi pour les sauvegardes ou les téléchargements était illisible : choisis-le à nouveau (Réglages).".into());
         }
+        if crate::moteur_perdu::relance().is_some() {
+            self.ajouter_message_demarrage(
+                "Le moteur d'affichage s'est arrêté : Trame a redémarré et rouvert tes onglets.",
+            );
+        }
         self.appliquer_nettoyage();
         // Telechargements : la liste, et ceux qu'une fermeture a coupes en route.
         *self.dossier_dl.borrow_mut() = self.dossier_telechargements();
@@ -696,6 +701,7 @@ impl App {
                     rect,
                     w.bounds().ok()
                 );
+                crate::moteur_ext::surveiller_moteur(&w, self.proxy.clone(), nom == "rail");
                 Some(w)
             }
             Err(e) => {

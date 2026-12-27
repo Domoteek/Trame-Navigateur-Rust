@@ -519,6 +519,42 @@ pub fn suivre_plein_ecran(webview: &WebView, proxy: EventLoopProxy<UserEvent>, o
     }
 }
 
+/// Previent quand un processus du moteur tombe. Seul l'arret du processus principal emporte
+/// toutes les pages (`UserEvent::MoteurArrete`) ; WebView2 remplace les autres lui-meme, ils ne
+/// sont notes qu'au journal (`noter_autres`, sur une seule surface pour ne pas les repeter).
+pub fn surveiller_moteur(webview: &WebView, proxy: EventLoopProxy<UserEvent>, noter_autres: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2ProcessFailedEventArgs2, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+    let gestionnaire = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut sorte = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        let mut code = 0i32;
+        unsafe {
+            args.ProcessFailedKind(&mut sorte)?;
+            if let Ok(a) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+                let _ = a.ExitCode(&mut code);
+            }
+        }
+        if sorte == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+            let _ = proxy.send_event(UserEvent::MoteurArrete { code });
+        } else if noter_autres && sorte != COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE {
+            let _ = proxy.send_event(UserEvent::Log(format!(
+                "moteur : un processus secondaire s'est arrete (sorte {}, code {code:#x})",
+                sorte.0
+            )));
+        }
+        Ok(())
+    }));
+    let mut jeton = 0i64;
+    if let Err(e) = unsafe { webview.webview().add_ProcessFailed(&gestionnaire, &mut jeton) } {
+        crate::alerte!("moteur : arret non surveille ({})", e.message());
+    }
+}
+
 /// Reprend une webview mise en pause (avant de l'afficher).
 pub fn reprendre(webview: &WebView) {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;

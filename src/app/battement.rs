@@ -260,9 +260,12 @@ impl App {
     pub fn sauver(&mut self) {
         // Les adresses changees sans rechargement (YouTube) : sinon la session rouvrirait
         // l'accueil du site au lieu de la video.
-        let vivants: Vec<TabId> = self.webviews.keys().copied().collect();
-        for id in vivants {
-            self.actualiser_adresse(id);
+        // Moteur arrete : plus personne pour repondre, les dernieres adresses connues suffisent.
+        if self.moteur_perdu.is_none() {
+            let vivants: Vec<TabId> = self.webviews.keys().copied().collect();
+            for id in vivants {
+                self.actualiser_adresse(id);
+            }
         }
         self.session.rail_replie = self.rail_replie;
         self.session.actif = self.actif;

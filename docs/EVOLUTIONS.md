@@ -3029,6 +3029,22 @@ ce compteur peut se figer lui aussi.
 **Éprouvé** : `outils/eprouver-telechargement-onglet.mjs` et `outils/eprouver-rangement-telechargements.mjs`
 (pas de régression). Le compteur figé et le refus d'annulation n'ont pas pu être reproduits.
 
+### Le moteur s'arrête : Trame redémarre seul (2026-12-27, pas encore publié)
+
+Les 23 et 27/12, le processus principal de WebView2 (159.0.4402.78) a planté une seconde après la mise
+en veille d'un onglet : accès mémoire invalide dans `aura::WindowTreeHost::DestroyCompositor`, dans le
+code de Microsoft (deux vidages identiques). Trame restait une fenêtre morte, sans une ligne au journal.
+
+- `moteur_ext::surveiller_moteur` écoute `ProcessFailed` sur le rail et la barre. À l'arrêt du processus
+  principal : session écrite, 1,5 s de grâce (arrêt de Windows), puis un nouveau Trame prend la suite.
+- La fenêtre revient sans prendre le focus si elle était au fond, et réduite si elle l'était.
+- Trois relances rapprochées au plus, puis Trame le dit et se ferme (`moteur_perdu::prochaine`). Un arrêt
+  du moteur ne compte pas comme une sortie propre : le mode sans échec peut donc prendre le relais.
+- `App::detruire_webview` : un onglet en pause est repris avant d'être détruit. Les deux plantages ont suivi
+  la destruction d'un onglet en pause, mais ~300 autres se sont bien passées : **piste, pas cause prouvée**.
+
+**Éprouvé** : `outils/eprouver-moteur-arrete.mjs` (moteur tué). Le plantage lui-même n'est pas reproduit.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

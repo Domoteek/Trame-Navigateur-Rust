@@ -92,7 +92,7 @@ impl App {
         }
     }
 
-    fn au_premier_plan(&self) -> bool {
+    pub(super) fn au_premier_plan(&self) -> bool {
         use tao::platform::windows::WindowExtWindows;
         let ici = self.window.hwnd() as *mut core::ffi::c_void;
         unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow().0 == ici }

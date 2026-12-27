@@ -68,6 +68,11 @@ pub fn lancer() {
 /// l'appelant qui decide comment il s'arrete — le chien de garde coupe net, un redemarrage
 /// demande par l'utilisateur ferme proprement (session ecrite).
 pub fn preparer_relance() -> Result<(), String> {
+    preparer_relance_avec(&[])
+}
+
+/// Pareil, avec des variables d'environnement en plus pour le nouveau Trame.
+pub fn preparer_relance_avec(variables: &[(&str, String)]) -> Result<(), String> {
     let pid = std::process::id();
     let exe = std::env::current_exe()
         .map_err(|e| format!("executable introuvable ({e})"))?;
@@ -75,6 +80,7 @@ pub fn preparer_relance() -> Result<(), String> {
     let mut commande = std::process::Command::new(&exe);
     // La sonde de blocage ne doit pas suivre : le relance se figerait a son tour.
     commande.env(VAR_RELANCE, pid.to_string()).env_remove("TRAME_SONDE_BLOCAGE");
+    commande.envs(variables.iter().map(|(nom, valeur)| (*nom, valeur.as_str())));
     if let Some(d) = dossier {
         commande.current_dir(d);
     }

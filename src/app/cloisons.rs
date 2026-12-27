@@ -91,7 +91,7 @@ impl App {
             .map(|o| o.id)
             .collect();
         for id in &ids {
-            self.webviews.remove(id);
+            self.detruire_webview(*id);
             if let Some(o) = self.onglet_mut(*id) {
                 o.eveille = false;
                 o.chargement = false;

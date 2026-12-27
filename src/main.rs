@@ -32,6 +32,7 @@ mod model;
 mod nouveautes;
 mod ombre;
 mod moteur_ext;
+mod moteur_perdu;
 mod moteur;
 mod ovpn;
 mod probe;
@@ -121,6 +122,8 @@ fn main() {
     // Un lien recu de Windows (Trame navigateur par defaut) ou de la ligne de commande.
     let adresse = externe::adresse_des_arguments(std::env::args().skip(1));
 
+    moteur_perdu::au_demarrage();
+
     // Un seul Trame par profil : deux instances ecraseraient mutuellement leur session. La
     // seconde transmet son lien (ou simplement « reviens au premier plan ») a la premiere.
     chien_de_garde::attendre_l_ancien();
@@ -200,9 +203,20 @@ fn main() {
     }
     // `TRAME_CACHEE` (diagnostic) : fenetre jamais affichee, pour mesurer sans occuper l'ecran
     // ni prendre le focus (les pages tournent quand meme).
-    if std::env::var("TRAME_CACHEE").is_ok() {
+    let cachee = std::env::var("TRAME_CACHEE").is_ok();
+    if cachee {
         constructeur = constructeur.with_visible(false).with_focused(false);
     }
+    // Relance apres un arret du moteur : la fenetre revient comme elle etait, sans passer devant
+    // un jeu ou une autre appli. Agrandir l'activerait : si elle etait au fond, c'est pour plus
+    // tard, quand on y revient.
+    let relance = moteur_perdu::relance().filter(|_| !cachee).unwrap_or_default();
+    let discrete = relance.fond || relance.reduite;
+    if discrete {
+        constructeur = constructeur.with_focused(false);
+    }
+    let mut agrandir_au_retour = relance.agrandie && discrete;
+    constructeur = constructeur.with_maximized(relance.agrandie && !discrete);
     // Barre de la fenetre : sauf le style « windows », Trame dessine ses propres boutons
     // (reduire, agrandir, fermer) et retire la barre de titre de Windows. L'ombre de tao garde
     // les bords invisibles de Windows : on redimensionne par la gauche, la droite et le bas
@@ -224,6 +238,11 @@ fn main() {
         .expect("fenetre principale");
 
     let mut application = App::nouveau(window, profil, proxy.clone());
+
+    // Reduite sans rien activer (la reduction de tao peut activer la fenetre suivante).
+    if relance.reduite {
+        application.reduire_sans_activer();
+    }
 
     // Le serveur MCP (ce que l'IA peut lire de Trame) : ouvert ici si les reglages le demandent,
     // donc avant la premiere page, et jamais pendant qu'une interface se construit (une erreur
@@ -290,8 +309,14 @@ fn main() {
                 // Une restauration a ete confirmee, ou l'interface demande un redemarrage : on
                 // ferme proprement (la session est ecrite a la sortie, comme d'habitude).
                 if application.a_quitter() {
-                    info!("arret demande par l'interface, fermeture propre");
-                    sans_echec::sortie_propre(&racine_profil);
+                    // Un moteur tombe n'est pas une sortie propre : le compteur du mode sans
+                    // echec doit garder la trace d'un demarrage interrompu.
+                    if application.moteur_est_perdu() {
+                        info!("moteur arrete : ce processus se termine");
+                    } else {
+                        info!("arret demande par l'interface, fermeture propre");
+                        sans_echec::sortie_propre(&racine_profil);
+                    }
                     *controle = ControlFlow::Exit;
                     return;
                 }
@@ -313,7 +338,12 @@ fn main() {
                 WindowEvent::Resized(_) => application.redimensionner(),
                 WindowEvent::Moved(_) => application.deplacee(),
                 WindowEvent::ScaleFactorChanged { .. } => application.redimensionner(),
-                WindowEvent::Focused(true) => application.refocaliser(),
+                WindowEvent::Focused(true) => {
+                    if std::mem::take(&mut agrandir_au_retour) {
+                        application.agrandir();
+                    }
+                    application.refocaliser()
+                }
                 // La souris n'arrive a la fenetre principale que hors des pages : c'est-a-dire
                 // sur la separation du cote a cote, qu'on peut faire glisser.
                 WindowEvent::CursorMoved { position, .. } => application.souris_bouge(position.x, position.y),
@@ -337,7 +367,10 @@ fn main() {
                 }
             }
             Event::LoopDestroyed => {
-                application.sauver();
+                // Moteur arrete : la session a ete ecrite a ce moment-la.
+                if !application.moteur_est_perdu() {
+                    application.sauver();
+                }
             }
             _ => {}
         }
