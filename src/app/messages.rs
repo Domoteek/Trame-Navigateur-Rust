@@ -1637,6 +1637,15 @@ impl App {
                 #[cfg(not(debug_assertions))]
                 self.signaler("Inspecteur disponible en build de developpement uniquement.");
             }
+            "historiqueListe" => self.envoyer_historique(source),
+            "historiqueOuvrir" => {
+                let url = v["url"].as_str().unwrap_or("").to_string();
+                self.ouvrir_visite(&url, v["fond"].as_bool().unwrap_or(false));
+            }
+            "historiqueOublier" => {
+                let dates = v["dates"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
+                self.oublier_visites(&dates);
+            }
             "historiqueVider" => {
                 self.historique.clear();
                 self.profil.reecrire_historique(&[]);

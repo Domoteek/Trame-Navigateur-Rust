@@ -328,6 +328,7 @@ window.NOTICE = {
         { "titre": "Réglages des extensions", "texte": "Coche « Réglages des extensions Chrome » (Bitwarden, Joko…) et choisis un mot de passe : ils sont chiffrés avec lui. Trame ne le garde pas. Les sauvegardes automatiques ne les emportent jamais." },
         { "titre": "Restaurer à la carte", "texte": "« Restaurer… » montre ce que contient le fichier : décoche ce que tu ne veux pas remettre, extension par extension. Les extensions qui manquent sont réinstallées depuis le magasin. Un fichier retouché ou abîmé est signalé en rouge." },
         { "titre": "Une seule extension", "texte": "Réglages → Extensions → « Exporter ses réglages… » sur une extension : un fichier chiffré pour elle seule. On le remet par « Restaurer… »." },
+        { "titre": "Historique", "texte": "Ctrl+H, ou menu ⋯ → Historique : les pages visitées, jour par jour, avec une recherche. Un clic sur un site ne montre que lui ; la croix retire une page, « Effacer… » une période." },
         { "titre": "Téléchargements", "texte": "Ctrl+J. Les fichiers vont dans le dossier de Trame, jamais écrasés ; le dossier se change sur la même page." },
         { "titre": "Rangement", "texte": "Réglages → Téléchargements → « Ranger les téléchargements » : chaque fichier arrive directement dans son sous-dossier (Images, Vidéos, Documents…), selon son type ou selon une règle (« tout ce qui vient de pronote.fr → École »). Les règles passent avant les types ; « Essayer » montre où irait un fichier. Sur la page des téléchargements, « Remettre à la racine » annule un rangement." },
         { "titre": "Doublons", "texte": "Quand un fichier arrive alors qu'un identique (même contenu, octet par octet) est déjà là, la page des téléchargements affiche « Déjà là » : « Garder les deux », ou « Mettre celui-ci à la Corbeille » (récupérable). Se coupe dans Réglages → Téléchargements → Options." },
@@ -341,6 +342,7 @@ window.NOTICE = {
         "L'idée du rangement vient de FolderFresh, de Trihedron1240 (github.com/Trihedron1240/FolderFresh). Merci à lui."
       ],
       "actions": [
+        { "libelle": "Historique", "commande": "historique" },
         { "libelle": "Téléchargements", "commande": "telechargements" },
         { "libelle": "Nouveautés", "commande": "nouveautes" },
         { "libelle": "Réglages", "commande": "reglages" }
@@ -419,6 +421,7 @@ window.NOTICE = {
     { "groupe": "Trame", "touche": "Ctrl+Espace", "effet": "La trame (vue d'ensemble)", "action": "trame" },
     { "groupe": "Trame", "touche": "Ctrl+B", "effet": "Replier le rail", "action": "rail" },
     { "groupe": "Trame", "touche": "Ctrl+,", "effet": "Réglages", "action": "reglages" },
+    { "groupe": "Trame", "touche": "Ctrl+H", "effet": "Historique", "action": "historique" },
     { "groupe": "Trame", "touche": "Ctrl+J", "effet": "Téléchargements", "action": "telechargements" },
     { "groupe": "Trame", "touche": "F1", "effet": "Notice", "action": "aide" },
     { "groupe": "Trame", "touche": "Ctrl+/", "effet": "Ce calque des raccourcis", "action": "raccourcisCalque" },

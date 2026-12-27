@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Historique</title>
+    <link rel="stylesheet" href="palette.css" />
+    <style>
+      :root {
+        --bord: rgba(255, 255, 255, 0.08);
+        --bord-fort: rgba(255, 255, 255, 0.16);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background:
+          radial-gradient(55% 40% at 12% 0%, rgba(var(--accent-rgb), 0.10), transparent 62%),
+          radial-gradient(50% 35% at 92% 4%, rgba(var(--accent-2-rgb), 0.09), transparent 60%),
+          var(--fond);
+        color: var(--texte);
+        font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        padding: 44px 40px 60px;
+      }
+      .enveloppe { max-width: 900px; margin: 0 auto; }
+      header.entete { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 6px; }
+      h1 { font-size: 26px; margin: 0; font-weight: 600; letter-spacing: -0.015em; }
+      .compte { color: var(--texte-3); font-size: 12.5px; padding-bottom: 5px; }
+      .outils { display: flex; gap: 10px; align-items: center; margin: 18px 0 14px; flex-wrap: wrap; }
+      .recherche { flex: 1; min-width: 220px; position: relative; }
+      .recherche input {
+        width: 100%; font: inherit; color: var(--texte); background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--bord); border-radius: 9px; padding: 8px 11px 8px 32px; outline: none;
+      }
+      .recherche input:focus { border-color: rgba(var(--accent-rgb), 0.5); }
+      .recherche svg { position: absolute; left: 10px; top: 9px; width: 15px; height: 15px; color: var(--texte-3); }
+      button {
+        font: inherit; font-size: 12px; color: var(--texte); background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--bord); border-radius: 8px; padding: 6px 11px; cursor: pointer; transition: all 0.15s;
+      }
+      button:hover { background: rgba(255, 255, 255, 0.10); border-color: var(--bord-fort); }
+      button.lien { background: none; border: 0; padding: 2px 4px; color: var(--accent); }
+      button.lien:hover { text-decoration: underline; background: none; }
+      button.danger:hover { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+      select {
+        font: inherit; font-size: 12px; color: var(--texte); background: var(--surface-2);
+        border: 1px solid var(--bord); border-radius: 8px; padding: 7px 9px; cursor: pointer;
+      }
+      :is(button, select, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      .jour { font-size: 13px; color: var(--texte-2); margin: 26px 2px 8px; font-weight: 600; }
+      .jour::first-letter { text-transform: uppercase; }
+      .visite {
+        display: grid; grid-template-columns: 44px 26px minmax(0, 1fr) auto 28px; gap: 12px; align-items: center;
+        padding: 7px 8px 7px 10px; border-radius: 9px;
+      }
+      .visite:hover, .visite:focus-within { background: rgba(255, 255, 255, 0.045); }
+      .heure { color: var(--texte-3); font-size: 12px; }
+      .lettre {
+        width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+        font-size: 12px; font-weight: 700; color: #0b1020; text-transform: uppercase;
+      }
+      .titre { color: var(--texte); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+      .titre:hover { color: var(--accent); }
+      .fois { color: var(--texte-3); font-size: 11.5px; margin-left: 8px; }
+      .ligne-titre { min-width: 0; display: flex; align-items: baseline; }
+      button.site { background: none; border: 0; padding: 2px 4px; color: var(--texte-3); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      button.site:hover { color: var(--accent); background: none; text-decoration: underline; }
+      .retirer { background: none; border: 0; color: var(--texte-3); padding: 4px 8px; font-size: 15px; line-height: 1; opacity: 0; }
+      .visite:hover .retirer, .retirer:focus-visible { opacity: 1; }
+      .vide { text-align: center; color: var(--texte-3); padding: 60px 20px; line-height: 1.7; }
+      .vide b { color: var(--texte-2); font-weight: 600; display: block; font-size: 15px; margin-bottom: 4px; }
+      .note { color: var(--texte-3); font-size: 11.5px; margin-top: 26px; line-height: 1.6; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="enveloppe">
+      <header class="entete">
+        <h1>Historique</h1>
+        <span class="compte" id="compte" aria-live="polite"></span>
+      </header>
+      <div class="outils">
+        <label class="recherche">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input id="filtre" type="search" placeholder="Chercher un titre, un site ou une adresse" aria-label="Chercher dans l'historique" autocomplete="off" autofocus />
+        </label>
+        <button class="danger" id="effacer-vus" hidden></button>
+        <select id="effacer" aria-label="Effacer une période">
+          <option value="">Effacer…</option>
+          <option value="heure">La dernière heure</option>
+          <option value="jour">Aujourd'hui</option>
+          <option value="tout">Tout l'historique</option>
+        </select>
+      </div>
+      <div id="liste"></div>
+      <div id="suite" aria-hidden="true"></div>
+      <p class="note">Les 5 000 dernières pages sont gardées dans le profil de Trame. La navigation privée n'y entre jamais. Le texte des pages lues (mémoire de lecture) s'efface à part, dans Réglages → Confidentialité.</p>
+    </div>
+
+    <script src="teintes.js"></script>
+    <script src="bulles.js"></script>
+    <script>
+      (function () {
+        const ipc = (o) => { try { window.ipc.postMessage(JSON.stringify(o)); } catch (e) {} };
+        const $ = (id) => document.getElementById(id);
+        const elem = (tag, classe, texte) => {
+          const d = document.createElement(tag);
+          if (classe) d.className = classe;
+          if (texte != null) d.textContent = String(texte);
+          return d;
+        };
+        const PAR_TOUR = 150;
+        let visites = null; // [{ ts, url, titre, site, cherche }], la plus récente d'abord
+        let lignes = []; // une ligne par page et par jour : { ...visite, jour, dates: [ts] }
+        let montrees = 0;
+        let dernierJour = null;
+        let nombreConnu = null;
+
+        const siteDe = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+        const heure = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const pluriel = (n, mot) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
+        const simple = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        function nomDuJour(ms) {
+          const d = new Date(ms), a = new Date(), hier = new Date();
+          hier.setDate(a.getDate() - 1);
+          const date = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== a.getFullYear() && { year: "numeric" }) });
+          if (d.toDateString() === a.toDateString()) return `Aujourd'hui, ${date}`;
+          if (d.toDateString() === hier.toDateString()) return `Hier, ${date}`;
+          return date;
+        }
+        const couleur = (site) => {
+          let h = 0;
+          for (const c of site) h = (h * 31 + c.charCodeAt(0)) % 360;
+          return `hsl(${h} 60% 72%)`;
+        };
+
+        window.trame = {
+          etat(s) {
+            if (window.TrameTeintes) window.TrameTeintes.suivre(s);
+            // Une visite de plus (ou un effacement ailleurs) : on relit la liste.
+            if (nombreConnu !== null && s.historique !== nombreConnu) demander();
+            nombreConnu = s.historique;
+          },
+          historique(l) {
+            visites = l.map(([ts, url, titre]) => ({ ts, url, titre: titre || url, site: siteDe(url), cherche: simple(`${titre} ${url}`) }));
+            filtrer(true);
+          },
+          budget() {}, resultats() {}, toast() {}, focusCouture() {},
+        };
+        const demander = () => ipc({ m: "historiqueListe" });
+
+        /** `garder` : même recherche, liste rafraîchie — on reste au même endroit de la page. */
+        function filtrer(garder) {
+          if (!visites) return;
+          const mots = simple($("filtre").value).split(/\s+/).filter(Boolean);
+          const vues = visites.filter((v) => mots.every((m) => v.cherche.includes(m)));
+          lignes = [];
+          let jour = null, parUrl = null;
+          for (const v of vues) {
+            const j = new Date(v.ts).toDateString();
+            if (j !== jour) { jour = j; parUrl = new Map(); }
+            const deja = parUrl.get(v.url);
+            if (deja) { deja.dates.push(v.ts); continue; }
+            const l = { ...v, jour: j, dates: [v.ts] };
+            parUrl.set(v.url, l);
+            lignes.push(l);
+          }
+          let compte = "";
+          if (mots.length) compte = `${pluriel(vues.length, "visite")} sur ${visites.length.toLocaleString("fr-FR")}`;
+          else if (visites.length) compte = pluriel(visites.length, "visite");
+          $("compte").textContent = compte;
+          $("effacer").hidden = !visites.length;
+          const b = $("effacer-vus");
+          b.hidden = !mots.length || !vues.length;
+          b.textContent = `Effacer ces résultats (${vues.length.toLocaleString("fr-FR")})`;
+          b.onclick = () => oublier(vues.map((v) => v.ts), `Effacer ${pluriel(vues.length, "visite")} de l'historique ?`);
+
+          const voulu = garder ? Math.max(montrees, PAR_TOUR) : PAR_TOUR;
+          $("liste").textContent = "";
+          montrees = 0;
+          dernierJour = null;
+          if (!lignes.length) {
+            const vide = elem("div", "vide");
+            vide.appendChild(elem("b", null, mots.length ? "Aucune page ne correspond" : "L'historique est vide"));
+            vide.appendChild(elem("span", null, mots.length ? "Essaie un autre mot, ou le nom du site." : "Les pages que tu visites apparaîtront ici."));
+            $("liste").appendChild(vide);
+          }
+          montrer(voulu);
+        }
+
+        function montrer(n) {
+          const bloc = document.createDocumentFragment();
+          for (const l of lignes.slice(montrees, montrees + n)) {
+            if (l.jour !== dernierJour) { bloc.appendChild(elem("h2", "jour", nomDuJour(l.ts))); dernierJour = l.jour; }
+            bloc.appendChild(ligne(l));
+          }
+          montrees = Math.min(lignes.length, montrees + n);
+          $("liste").appendChild(bloc);
+        }
+
+        function ligne(l) {
+          const d = elem("div", "visite");
+          d.appendChild(elem("span", "heure", heure(l.ts)));
+          const lettre = elem("span", "lettre", l.site.charAt(0) || "?");
+          lettre.style.background = couleur(l.site);
+          lettre.setAttribute("aria-hidden", "true");
+          d.appendChild(lettre);
+          const t = elem("div", "ligne-titre");
+          const a = elem("a", "titre", l.titre);
+          a.href = l.url;
+          a.title = l.url.length > 300 ? l.url.slice(0, 300) + "…" : l.url;
+          // Clic : nouvel onglet affiché. Ctrl+clic ou clic du milieu : en arrière-plan.
+          const ouvrir = (e, fond) => { e.preventDefault(); e.stopPropagation(); ipc({ m: "historiqueOuvrir", url: l.url, fond }); };
+          a.addEventListener("click", (e) => ouvrir(e, e.ctrlKey));
+          a.addEventListener("auxclick", (e) => { if (e.button === 1) ouvrir(e, true); });
+          t.appendChild(a);
+          if (l.dates.length > 1) t.appendChild(elem("span", "fois", `${l.dates.length} fois`));
+          d.appendChild(t);
+          const s = elem("button", "site", l.site);
+          s.title = `Ne voir que ${l.site}`;
+          s.onclick = () => { $("filtre").value = l.site; filtrer(); window.scrollTo(0, 0); };
+          d.appendChild(s);
+          const x = elem("button", "retirer", "×");
+          x.title = "Retirer de l'historique";
+          x.setAttribute("aria-label", `Retirer « ${l.titre} » de l'historique`);
+          x.onclick = () => oublier(l.dates);
+          d.appendChild(x);
+          return d;
+        }
+
+        function oublier(dates, question) {
+          if (!dates.length || (question && !confirm(question))) return;
+          ipc({ m: "historiqueOublier", dates });
+        }
+
+        $("effacer").onchange = (e) => {
+          const quoi = e.target.value;
+          e.target.value = "";
+          if (quoi === "tout") {
+            if (confirm("Effacer tout l'historique ? Les pages visitées ne seront plus proposées dans la Couture.")) ipc({ m: "historiqueVider" });
+            return;
+          }
+          const debut = quoi === "heure" ? Date.now() - 3600000 : new Date().setHours(0, 0, 0, 0);
+          const dates = visites.filter((v) => v.ts >= debut).map((v) => v.ts);
+          const nom = quoi === "heure" ? "de la dernière heure" : "d'aujourd'hui";
+          if (dates.length) oublier(dates, `Effacer ${pluriel(dates.length, "visite")} ${nom} ?`);
+        };
+        $("filtre").addEventListener("input", () => filtrer());
+        new IntersectionObserver((e) => { if (e[0].isIntersecting && montrees < lignes.length) montrer(PAR_TOUR); }, { rootMargin: "600px" }).observe($("suite"));
+
+        const commencer = () => { ipc({ m: "pret", surface: "historique" }); demander(); };
+        commencer();
+        const relance = setInterval(() => (visites ? clearInterval(relance) : commencer()), 900);
+      })();
+    </script>
+  </body>
+</html>

@@ -760,6 +760,7 @@ function rendreMenuPage(s) {
     if (!surPage) {
       bloc.appendChild(elem("div", "menu-astuce", "Clic sur l'onglet pour l'afficher : favori, impression, guet et côte à côte s'y trouvent."));
     }
+    bloc.appendChild(lignePage("Historique", "Ctrl+H · les pages visitées, jour par jour", "horloge", { m: "raccourci", action: "historique" }));
     bloc.appendChild(elem("div", "menu-sous", "Aide"));
     bloc.appendChild(lignePage("Notice de Trame", "F1 · tous les raccourcis : Ctrl+/", "aide", { m: "raccourci", action: "aide" }));
     bloc.appendChild(lignePage("Nouveautés", "ce qui a changé, version par version", "etoile", { m: "raccourci", action: "nouveautes" }));

@@ -38,6 +38,8 @@ const ESSAIS = [
   // Moteur WebView2 tué : relance avec la session, renoncement, sortie de pause.
   ["eprouver-moteur-arrete.mjs", true, false],
   ["eprouver-accessibilite.mjs", true, false],
+  // Page Historique : Ctrl+H, pages sans rechargement, vrais titres, effacement.
+  ["eprouver-historique.mjs", true, false],
   ["eprouver-rangement.mjs", true, false],
   ["eprouver-ajuster.mjs", true, false],
   ["eprouver-nouveautes.mjs", true, false],

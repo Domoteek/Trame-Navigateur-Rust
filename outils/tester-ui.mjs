@@ -3751,6 +3751,53 @@ async function suite() {
     await p.close();
   });
 
+  await cas("historique : jours, recherche, regroupement, ouvrir et retirer", async () => {
+    const p = await page("historique.html");
+    p.on("dialog", (d) => d.accept());
+    const midi = new Date().setHours(12, 0, 0, 0);
+    const JOUR = 86400000;
+    const liste = [
+      [midi + 3, "https://www.youtube.com/watch?v=b", "Électrolyte solide"],
+      [midi + 2, "https://fr.wikipedia.org/wiki/Tram", "Tramway"],
+      [midi + 1, "https://www.youtube.com/watch?v=b", "Électrolyte solide"],
+      [midi - JOUR, "https://fr.wikipedia.org/wiki/Tram", "Tramway"],
+      ...Array.from({ length: 400 }, (_, i) => [midi - 3 * JOUR - i, `https://exemple.fr/${i}`, `Page ${i}`]),
+    ];
+    const donner = (l) => p.evaluate((x) => window.trame.historique(x), l);
+    await donner(liste);
+    const jours = await p.$$eval(".jour", (n) => n.map((x) => x.textContent.split(",")[0]));
+    egal(jours.slice(0, 2), ["Aujourd'hui", "Hier"], "un titre par jour");
+    egal(await p.$$eval(".visite .titre", (n) => n.slice(0, 3).map((x) => x.textContent)), ["Électrolyte solide", "Tramway", "Tramway"], "même page le même jour : une ligne");
+    egal(await p.$eval(".fois", (n) => n.textContent), "2 fois", "et son nombre");
+    verifier((await p.$$(".visite")).length < 403, "les lignes arrivent au fil du défilement");
+    await vider(p);
+    await p.click(".visite .titre");
+    verifier((await messages(p)).some((m) => m.m === "historiqueOuvrir" && m.url.endsWith("v=b") && m.fond === false), "clic : ouvrir");
+    await vider(p);
+    await p.hover(".visite");
+    await p.click(".visite .retirer");
+    egal((await messages(p)).find((m) => m.m === "historiqueOublier")?.dates, [midi + 3, midi + 1], "la croix retire toutes les visites de la ligne");
+    await p.fill("#filtre", "electrolyte YOUTUBE");
+    egal((await p.$$(".visite")).length, 1, "recherche sans accents, plusieurs mots");
+    await vider(p);
+    await p.click("#effacer-vus");
+    egal((await messages(p)).find((m) => m.m === "historiqueOublier")?.dates.length, 2, "effacer les résultats");
+    await p.fill("#filtre", "zzz");
+    egal(await p.$eval(".vide b", (n) => n.textContent), "Aucune page ne correspond", "rien trouvé : on le dit");
+    await p.fill("#filtre", "");
+    await p.click(".visite .site");
+    egal(await p.$eval("#filtre", (n) => n.value), "youtube.com", "clic sur le site : lui seul");
+    await p.fill("#filtre", "");
+    await vider(p);
+    await p.selectOption("#effacer", "jour");
+    egal((await messages(p)).find((m) => m.m === "historiqueOublier")?.dates.length, 3, "effacer aujourd'hui");
+    await p.selectOption("#effacer", "tout");
+    verifier((await messages(p)).some((m) => m.m === "historiqueVider"), "effacer tout");
+    await donner([[midi, "https://x.fr/", "<img src=x onerror=window.pirate=1>"]]);
+    verifier(!(await p.evaluate(() => window.pirate || document.querySelector("#liste img"))), "un titre piégé reste du texte");
+    await p.close();
+  });
+
   await cas("telechargements : un doublon se garde ou part à la Corbeille", async () => {
     const p = await page("telechargements.html");
     const d = {
@@ -3820,7 +3867,7 @@ async function suite() {
     await r.close();
 
     // Les pages internes suivent la même teinte, et reviennent à l'origine avec « Défaut ».
-    for (const fichier of ["newtab.html", "telechargements.html", "zap.html", "trame.html"]) {
+    for (const fichier of ["newtab.html", "telechargements.html", "historique.html", "zap.html", "trame.html"]) {
       const q = await page(fichier);
       const fondOrigine = await q.evaluate(() => getComputedStyle(document.body).backgroundColor);
       await pousser(q, { ...etatDeBase(), theme: "menthe" });

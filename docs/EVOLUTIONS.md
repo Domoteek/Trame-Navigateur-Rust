@@ -3045,6 +3045,21 @@ code de Microsoft (deux vidages identiques). Trame restait une fenêtre morte, s
 
 **Éprouvé** : `outils/eprouver-moteur-arrete.mjs` (moteur tué). Le plantage lui-même n'est pas reproduit.
 
+### Page Historique, Ctrl+H (2026-12-27, pas encore publiée)
+
+Trame notait les visites depuis le début (`history.jsonl`) sans page pour les voir. `ui/historique.html` les
+montre jour par jour : recherche, clic sur un site pour ne voir que lui, retrait d'une page, des résultats ou
+d'une période. Aussi dans le menu ⋯, la Couture, la Notice et Réglages → Confidentialité.
+
+Deux défauts de ce qui était noté, corrigés dans `src/app/historique.rs` :
+
+- une page qui change d'adresse sans recharger (vidéo suivante de YouTube) n'était jamais notée ;
+- le titre pouvait être celui de la page d'avant (169 visites sur 3 304). Il est corrigé dans les 30 s : la
+  ligne est réécrite avec la même date, et la dernière l'emporte à la relecture. L'ancien n'est pas repris.
+
+Une page rechargée ou réveillée dans la demi-heure n'est plus une nouvelle visite. Google Docs garde son
+Ctrl+H. **Éprouvé** : `outils/eprouver-historique.mjs` et le cas « historique » de `tester-ui`.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

@@ -151,7 +151,7 @@ pub fn classer(
 
 /// Actions proposees quand la requete commence par `>` (et au clic droit sur le logo du rail).
 pub fn commandes(requete: &str) -> Vec<Resultat> {
-    const TABLE: [(&str, &str, &str); 18] = [
+    const TABLE: [(&str, &str, &str); 19] = [
         ("nouvel-onglet", "Nouvel onglet", "Ctrl+T"),
         ("prive", "Navigation privée : rien n'est gardé", "Ctrl+Maj+N"),
         ("fermer-onglet", "Fermer l'onglet", "Ctrl+W"),
@@ -167,6 +167,7 @@ pub fn commandes(requete: &str) -> Vec<Resultat> {
         ("devtools", "Inspecter l'onglet actif", "F12"),
         ("anchrer", "Ancrer / detacher l'onglet actif", ""),
         ("alire", "Marquer l'onglet actif a lire plus tard", ""),
+        ("historique", "Voir l'historique", "Ctrl+H"),
         ("vider-historique", "Vider l'historique", ""),
         ("reparer", "Réparer Trame : caches du moteur, extensions à neuf", ""),
         ("rapport", "Écrire un rapport pour Claude (dépannage)", ""),

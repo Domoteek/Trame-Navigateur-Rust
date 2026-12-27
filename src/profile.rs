@@ -429,7 +429,7 @@ impl Profil {
                 continue;
             }
             match serde_json::from_str::<EntreeHistorique>(ligne) {
-                Ok(e) => out.push(e),
+                Ok(e) => ajouter_ou_corriger(&mut out, e),
                 Err(_) => ignorees += 1,
             }
         }
@@ -922,6 +922,15 @@ fn slug(nom: &str) -> String {
     }
 }
 
+/// Une visite deja lue (meme date, meme adresse) revient quand son titre a ete corrige : la
+/// derniere ligne l'emporte. La correction suit de pres : inutile de chercher loin.
+fn ajouter_ou_corriger(visites: &mut Vec<EntreeHistorique>, e: EntreeHistorique) {
+    match visites.iter_mut().rev().take(100).find(|v| v.ts == e.ts && v.url == e.url) {
+        Some(v) => *v = e,
+        None => visites.push(e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1162,6 +1171,17 @@ mod tests {
         assert_eq!(relu[0].url, "https://a.fr/");
         assert_eq!(relu[1].url, "https://b.fr/");
         let _ = fs::remove_dir_all(p.racine());
+    }
+
+    #[test]
+    fn un_titre_corrige_remplace_la_visite_au_lieu_d_en_ajouter_une() {
+        let p = profil("historique-titre");
+        let visite = |url: &str, titre: &str, ts| EntreeHistorique { url: url.into(), titre: titre.into(), ts };
+        p.ajouter_historique(&visite("https://a.fr/", "Page d'avant", 10));
+        p.ajouter_historique(&visite("https://b.fr/", "B", 11));
+        p.ajouter_historique(&visite("https://a.fr/", "A", 10));
+        let relu = p.charger_historique();
+        assert_eq!(relu.iter().map(|e| e.titre.as_str()).collect::<Vec<_>>(), ["A", "B"]);
     }
 
     #[test]

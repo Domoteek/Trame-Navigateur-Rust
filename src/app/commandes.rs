@@ -149,6 +149,7 @@ impl App {
             }
             "reglages" => self.ouvrir_reglages(),
             "telechargements" => self.ouvrir_page_interne(PAGE_TELECHARGEMENTS),
+            "historique" => self.ouvrir_page_interne(PAGE_HISTORIQUE),
             "nouveautes" => self.ouvrir_page_interne(PAGE_NOUVEAUTES),
             "zap" => self.basculer_zap(),
             "trame" => self.basculer_trame(),
@@ -372,6 +373,7 @@ impl App {
             }
             "reglages" => self.ouvrir_reglages(),
             "telechargements" => self.ouvrir_page_interne(PAGE_TELECHARGEMENTS),
+            "historique" => self.ouvrir_page_interne(PAGE_HISTORIQUE),
             "nouveautes" => self.ouvrir_page_interne(PAGE_NOUVEAUTES),
             "ongletSuivant" | "ongletPrecedent" => {
                 let ids: Vec<TabId> = self.session.onglets.iter().map(|o| o.id).collect();

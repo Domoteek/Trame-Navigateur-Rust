@@ -116,6 +116,7 @@ const TOUCHES = {
   fermerOnglet: ["w", "KeyW", 87],
   reglages: [",", "Comma", 188],
   telechargements: ["j", "KeyJ", 74],
+  historique: ["h", "KeyH", 72],
   rail: ["b", "KeyB", 66],
   ongletSuivant: ["Tab", "Tab", 9],
   aide: ["F1", "F1", 112, 0],

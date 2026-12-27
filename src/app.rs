@@ -34,6 +34,7 @@ pub const HAUTEUR_PANNEAU: f64 = 420.0;
 pub const PAGE_REGLAGES: &str = "trame://localhost/reglages.html";
 pub const PAGE_TELECHARGEMENTS: &str = "trame://localhost/telechargements.html";
 /// Ce qui a change, version par version (`app/nouveautes.rs`).
+pub const PAGE_HISTORIQUE: &str = "trame://localhost/historique.html";
 pub const PAGE_NOUVEAUTES: &str = "trame://localhost/nouveautes.html";
 /// Page qui explique qu'aucun tunnel (VPN) n'est monté alors qu'il est exigé.
 pub const PAGE_TUNNEL: &str = "trame://localhost/tunnel.html";
@@ -361,6 +362,8 @@ pub struct App {
 
     extensions: Vec<Extension>,
     historique: Vec<EntreeHistorique>,
+    /// Derniere visite notee par onglet (adresse, date), voir `app/historique.rs`.
+    derniere_visite: std::collections::HashMap<TabId, (String, u64)>,
     ext_storage: Value,
     reglages: Reglages,
     /// Accélération matérielle du moteur, figée à la PREMIÈRE webview de la session : les
@@ -624,6 +627,7 @@ mod onglets;
 mod battement;
 mod moteur;
 mod etat;
+mod historique;
 mod evenements;
 mod messages;
 mod commandes;
@@ -1059,6 +1063,7 @@ impl App {
             chrome_disponibles: Vec::new(),
             extensions: Vec::new(),
             historique: Vec::new(),
+            derniere_visite: Default::default(),
             ext_storage: Value::Object(serde_json::Map::new()),
             reglages: Reglages::default(),
             acceleration_moteur: None,

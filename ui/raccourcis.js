@@ -301,6 +301,8 @@
       else if (ctrl && k === "b") action = "rail";
       else if (ctrl && k === ",") action = "reglages";
       else if (ctrl && k === "j") action = "telechargements";
+      // Ctrl+H : l'historique. Google Docs s'en sert pour « Rechercher et remplacer » : il le garde.
+      else if (ctrl && !e.shiftKey && !e.altKey && k === "h" && location.hostname !== "docs.google.com") action = "historique";
       else if (ctrl && (e.key === " " || k === "spacebar")) action = "trame";
       else if (ctrl && k === "tab") action = e.shiftKey ? "ongletPrecedent" : "ongletSuivant";
       else if (ctrl && (k === "=" || k === "+")) action = "zoomPlus";

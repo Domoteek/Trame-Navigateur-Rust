@@ -836,6 +836,7 @@
                   <b>Historique</b>
                   <span id="c-historique">—</span>
                 </div>
+                <button id="btn-voir-historique">Voir</button>
                 <button class="danger" id="btn-vider-historique">Vider l'historique…</button>
               </div>
               <div class="ligne">
@@ -2382,6 +2383,7 @@
         // traite par un simple `pousser_etat()` — il ne relisait donc rien. Seul `chromeScan`
         // (« Chercher dans Chrome / Edge ») rescanne vraiment.
         $("btn-profil").onclick = () => ipc({ m: "profilDossier" });
+        $("btn-voir-historique").onclick = () => ipc({ m: "raccourci", action: "historique" });
         $("btn-vider-historique").onclick = () => {
           if (!confirm("Vider tout l'historique ? Les pages visitées ne seront plus proposées dans la Couture.")) return;
           ipc({ m: "historiqueVider" });

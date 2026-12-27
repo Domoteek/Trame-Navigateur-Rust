@@ -172,7 +172,8 @@ impl App {
             UserEvent::Titre { onglet, titre } => {
                 // Un site a page unique (YouTube…) change d'adresse sans recharger : seul le
                 // titre le signale. On relit donc l'adresse reelle a chaque titre.
-                if self.actualiser_adresse(onglet) {
+                let adresse_changee = self.actualiser_adresse(onglet);
+                if adresse_changee {
                     self.marquer_modifie();
                     self.pousser_etat();
                 }
@@ -186,6 +187,13 @@ impl App {
                         self.pousser_etat();
                     }
                 }
+                // Une fois le titre pose, pour que la visite porte le bon.
+                if adresse_changee {
+                    if let Some(url) = self.trouver(onglet).map(|o| o.url.clone()) {
+                        self.noter_visite(onglet, &url);
+                    }
+                }
+                self.corriger_titre_visite(onglet);
             }
             UserEvent::Chargement {
                 onglet,
@@ -619,27 +627,7 @@ impl App {
             self.recharger_onglet(id);
         }
 
-        // Historique : uniquement du web reel, et jamais depuis une navigation privee.
-        if url.starts_with("http") && !self.onglet_prive(id) {
-            let titre = self.trouver(id).map(|o| o.libelle()).unwrap_or_default();
-            let deja = self
-                .historique
-                .last()
-                .map(|e| e.url == url && maintenant_ms().saturating_sub(e.ts) < 3_000)
-                .unwrap_or(false);
-            if !deja {
-                let entree = EntreeHistorique {
-                    url: url.clone(),
-                    titre,
-                    ts: maintenant_ms(),
-                };
-                self.profil.ajouter_historique(&entree);
-                self.historique.push(entree);
-                if self.historique.len() > 5000 {
-                    self.historique.remove(0);
-                }
-            }
-        }
+        self.noter_visite(id, &url);
 
         // Extensions : injection en fin de chargement.
         let a_injecter: Vec<String> = extensions::applicables(&self.extensions, &url)
