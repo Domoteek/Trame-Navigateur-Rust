@@ -3029,7 +3029,7 @@ ce compteur peut se figer lui aussi.
 **Éprouvé** : `outils/eprouver-telechargement-onglet.mjs` et `outils/eprouver-rangement-telechargements.mjs`
 (pas de régression). Le compteur figé et le refus d'annulation n'ont pas pu être reproduits.
 
-### Le moteur s'arrête : Trame redémarre seul (2026-12-27, pas encore publié)
+### Le moteur s'arrête : Trame redémarre seul (2026-12-27, 0.4.161)
 
 Les 23 et 27/12, le processus principal de WebView2 (159.0.4402.78) a planté une seconde après la mise
 en veille d'un onglet : accès mémoire invalide dans `aura::WindowTreeHost::DestroyCompositor`, dans le
@@ -3045,7 +3045,7 @@ code de Microsoft (deux vidages identiques). Trame restait une fenêtre morte, s
 
 **Éprouvé** : `outils/eprouver-moteur-arrete.mjs` (moteur tué). Le plantage lui-même n'est pas reproduit.
 
-### Page Historique, Ctrl+H (2026-12-27, pas encore publiée)
+### Page Historique, Ctrl+H (2026-12-27, 0.4.161)
 
 Trame notait les visites depuis le début (`history.jsonl`) sans page pour les voir. `ui/historique.html` les
 montre jour par jour : recherche, clic sur un site pour ne voir que lui, retrait d'une page, des résultats ou
