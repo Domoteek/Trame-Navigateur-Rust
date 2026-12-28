@@ -3073,6 +3073,22 @@ champs, Ctrl+Maj+L, enregistrement) prenait la fenêtre de l'extension pour l'on
 **Éprouvé** : `outils/eprouver-onglet-worker.mjs` (12 échecs sur la 0.4.161), vrai Bitwarden compris, coffre
 non connecté : le remplissage d'un mot de passe n'a pas été éprouvé.
 
+### Images manquantes : relevé et une relance sans cache (2026-12-28, pas encore publié)
+
+Signalé par Clément : Gmail de nouveau sans icônes, logo ni photo, F5 sans effet, comme le 4 décembre
+(§ 10 octovicies). Cause toujours inconnue. `src/app/images.rs` + `ui/images-manquantes.js` :
+
+- 4 s après chaque chargement de l'onglet affiché (20 s s'il ne finit pas), compte des images absentes,
+  fonds CSS compris (les icônes de Gmail n'étaient pas dans `document.images`) ;
+- au moins 4 absentes et la moitié du total : ligne « images manquantes sur … » au journal (sites seulement,
+  en attente ou cassées, service worker), puis une relance sans cache ; le relevé suivant dit si elle a suffi ;
+- sans effet : ce site n'est plus relancé jusqu'à la fermeture de Trame ;
+- jamais de relance pendant une saisie ou une lecture, ni sur une page issue d'un formulaire (un message
+  propose Ctrl+F5) ; tant que des images arrivent, on attend ; rien en navigation privée.
+
+**Éprouvé** : `outils/eprouver-images-manquantes.mjs`, pages locales. La vraie panne de Gmail n'a pas été
+reproduite : rien ne prouve encore que la relance la répare. Lire la ligne au journal la prochaine fois.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

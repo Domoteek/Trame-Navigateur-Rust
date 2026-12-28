@@ -84,6 +84,7 @@ impl App {
         self.relire_icone_affichee(now);
         self.relire_icones_carnet(now);
         self.secours_chargement(now);
+        self.images_tick(now);
         self.relever_liens_externes();
         self.outils_tick(now);
         self.aide_tick();

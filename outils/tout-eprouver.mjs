@@ -46,6 +46,8 @@ const ESSAIS = [
   ["eprouver-bulles.mjs", true, false],
   ["eprouver-rappel-revue.mjs", true, false],
   ["eprouver-sans-cache.mjs", true, false],
+  // Images absentes après un chargement : une relance sans cache, jamais au prix d'une saisie.
+  ["eprouver-images-manquantes.mjs", true, false],
   // Onglet affiché vu par la fenêtre d'une extension, cookies factices, permissions, privé exclu.
   ["eprouver-cookies-extension.mjs", true, false],
   // Le même onglet vu par son service worker (Bitwarden), fenêtre ouverte puis refermée.

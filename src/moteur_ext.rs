@@ -216,6 +216,13 @@ pub fn intercepter_pistage(
         let mut contexte = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
         let document = unsafe { args.ResourceContext(&mut contexte) }.is_ok()
             && contexte == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT;
+        if document {
+            let mut brut = PWSTR::null();
+            let envoi = unsafe { args.Request().and_then(|r| r.Method(&mut brut)) }.is_ok() && take_pwstr(brut) == "POST";
+            if envoi {
+                let _ = proxy.send_event(UserEvent::DocumentEnvoye { onglet, adresse: uri.clone() });
+            }
+        }
         if !document || !reglage.0.load(Relaxed) {
             return Ok(());
         }
@@ -418,6 +425,35 @@ pub fn recharger_sans_cache(webview: &WebView) {
     if unsafe { coeur.CallDevToolsProtocolMethod(&methode, &params, &fin) }.is_err() {
         let _ = webview.reload();
     }
+}
+
+/// Evalue un script qui rend une promesse de chaine, et envoie sa valeur (`ExecuteScript` de
+/// WebView2 n'attend pas les promesses). Page partie ou script en erreur : rien n'est envoye.
+pub fn evaluer_promesse(
+    webview: &WebView,
+    script: &str,
+    proxy: EventLoopProxy<UserEvent>,
+    evenement: impl Fn(String) -> UserEvent + 'static,
+) {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    let fin = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |resultat, json: String| {
+        let valeur = resultat
+            .ok()
+            .and_then(|_| serde_json::from_str::<serde_json::Value>(&json).ok())
+            .and_then(|v| v["result"]["value"].as_str().map(str::to_string));
+        if let Some(valeur) = valeur {
+            let _ = proxy.send_event(evenement(valeur));
+        }
+        Ok(())
+    }));
+    let params = serde_json::json!({ "expression": script, "awaitPromise": true, "returnByValue": true });
+    let _ = unsafe {
+        webview.webview().CallDevToolsProtocolMethod(
+            &HSTRING::from("Runtime.evaluate"),
+            &HSTRING::from(params.to_string()),
+            &fin,
+        )
+    };
 }
 
 /// Vignette d'une zone de la page (`x`, `y`, largeur, hauteur en pixels CSS de la page), en JPEG

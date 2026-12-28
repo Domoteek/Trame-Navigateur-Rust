@@ -155,6 +155,10 @@ pub enum UserEvent {
     ApercuAdresse(String),
     /// Reponse du moteur a une demande de mise en pause d'un onglet cache.
     PauseOnglet { onglet: TabId, faite: bool },
+    /// Releve des images de l'onglet affiche (`app/images.rs`).
+    ImagesRelevees { onglet: TabId, essai: u8, json: String },
+    /// Un document a ete demande par l'envoi d'un formulaire (POST) : le recharger renverrait tout.
+    DocumentEnvoye { onglet: TabId, adresse: String },
     /// Une navigation a ete refusee pour etre relancee sans ses parametres de pistage.
     AdresseNettoyee {
         onglet: TabId,
@@ -420,6 +424,10 @@ pub struct App {
     /// Onglets deja recharges une fois par le filet de securite (jamais deux).
     secours_faits: std::collections::HashSet<TabId>,
     recharger_apres_chargement: std::collections::HashSet<TabId>,
+    /// Images manquantes (`app/images.rs`) : releves prevus, relances par site, pages de formulaire.
+    releves_images: std::collections::HashMap<TabId, images::ReleveAttendu>,
+    relances_images: std::collections::HashMap<String, images::Relance>,
+    documents_envoyes: std::collections::HashMap<TabId, String>,
     /// Nettoyage des adresses : (actif, garder l'affiliation), partage avec les gardes de
     /// navigation (qui vivent dans les webviews, hors de la boucle).
     nettoyage: std::sync::Arc<(std::sync::atomic::AtomicBool, std::sync::atomic::AtomicBool)>,
@@ -628,6 +636,7 @@ mod battement;
 mod moteur;
 mod etat;
 mod historique;
+mod images;
 mod evenements;
 mod messages;
 mod commandes;
@@ -1136,6 +1145,9 @@ impl App {
             ajouts_silencieux: std::collections::HashSet::new(),
             secours_faits: std::collections::HashSet::new(),
             recharger_apres_chargement: std::collections::HashSet::new(),
+            releves_images: std::collections::HashMap::new(),
+            relances_images: std::collections::HashMap::new(),
+            documents_envoyes: std::collections::HashMap::new(),
             reveil_demande: std::env::var("TRAME_REVEILLER").map(|v| !v.is_empty()).unwrap_or(false),
             noms_en_attente: std::collections::HashMap::new(),
             cache_extensions_chrome: std::cell::RefCell::new(None),

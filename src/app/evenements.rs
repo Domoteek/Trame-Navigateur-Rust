@@ -474,6 +474,10 @@ impl App {
                     self.apercu_url = url;
                 }
             }
+            UserEvent::ImagesRelevees { onglet, essai, json } => self.sur_images_relevees(onglet, essai, &json),
+            UserEvent::DocumentEnvoye { onglet, adresse } => {
+                self.documents_envoyes.insert(onglet, adresse);
+            }
             UserEvent::PauseOnglet { onglet, faite } => {
                 if faite && self.webviews.contains_key(&onglet) {
                     info!("onglet {onglet} : en pause (cache depuis {} min)", pause_apres_ms() / 60_000);
@@ -608,6 +612,7 @@ impl App {
             }
             o.chargement = !termine;
         }
+        self.prevoir_releve_images(id, termine);
         if !termine {
             self.pousser_etat();
             return;
