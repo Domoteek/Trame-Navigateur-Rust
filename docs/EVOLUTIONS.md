@@ -3073,7 +3073,7 @@ champs, Ctrl+Maj+L, enregistrement) prenait la fenêtre de l'extension pour l'on
 **Éprouvé** : `outils/eprouver-onglet-worker.mjs` (12 échecs sur la 0.4.161), vrai Bitwarden compris, coffre
 non connecté : le remplissage d'un mot de passe n'a pas été éprouvé.
 
-### Images manquantes : relevé et une relance sans cache (2026-12-28, pas encore publié)
+### Images manquantes : relevé et une relance sans cache (2026-12-28, 0.4.163)
 
 Signalé par Clément : Gmail de nouveau sans icônes, logo ni photo, F5 sans effet, comme le 4 décembre
 (§ 10 octovicies). Cause toujours inconnue. `src/app/images.rs` + `ui/images-manquantes.js` :
