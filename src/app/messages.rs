@@ -652,6 +652,11 @@ impl App {
                 }
                 if self.panneau_extension.as_deref() == Some(id.as_str()) {
                     self.fermer_panneau_droit();
+                    // Le focus revient a la page, comme dans Chrome : sans cela, le moteur tenait
+                    // la fenetre fermee pour l'onglet actif (Bitwarden, 2026-12-28).
+                    if let Some(w) = self.actif.and_then(|a| self.webviews.get(&a)) {
+                        let _ = w.focus();
+                    }
                 } else {
                     self.ouvrir_popup_extension(&id);
                 }

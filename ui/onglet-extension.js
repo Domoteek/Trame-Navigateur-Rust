@@ -47,9 +47,19 @@
     }));
   });
 
+  const ongletAffiche = async (moi) => affiche((await lire({})).filter((o) => o.id !== moi));
+
+  // Le service worker de l'extension n'a pas de lien avec Trame : il pose la question ici
+  // (adaptateur v4, `src/extensions_chrome.rs`).
+  chrome.runtime.onMessage.addListener((m, envoyeur, repondre) => {
+    if (!m || m.__trame_onglet !== true || envoyeur.id !== chrome.runtime.id || envoyeur.tab) return;
+    soiMeme().then(ongletAffiche).then(repondre, () => repondre(null));
+    return true;
+  });
+
   const chercher = async (filtre) => {
     const moi = await soiMeme();
-    const actif = await affiche((await lire({})).filter((o) => o.id !== moi));
+    const actif = await ongletAffiche(moi);
     if (actif === null) return lire(filtre);
     const { active, highlighted, ...reste } = filtre;
     // Tous les onglets de Trame sont dans sa seule fenêtre.

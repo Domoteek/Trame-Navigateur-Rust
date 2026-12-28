@@ -3060,6 +3060,19 @@ Deux défauts de ce qui était noté, corrigés dans `src/app/historique.rs` :
 Une page rechargée ou réveillée dans la demi-heure n'est plus une nouvelle visite. Google Docs garde son
 Ctrl+H. **Éprouvé** : `outils/eprouver-historique.mjs` et le cas « historique » de `tester-ui`.
 
+### Bitwarden et l'onglet affiché (2026-12-28, 0.4.162)
+
+Signalé par Clément : Bitwarden ne reconnaissait pas l'onglet affiché. Son service worker (menu dans les
+champs, Ctrl+Maj+L, enregistrement) prenait la fenêtre de l'extension pour l'onglet actif, pendant qu'elle
+était ouverte et encore après sa fermeture. La 0.4.157 n'avait corrigé que la fenêtre elle-même.
+
+- Adaptateur v4 (`extensions_chrome::ADAPTATEUR`) : le service worker demande l'onglet affiché à la fenêtre
+  de l'extension, qui interroge Trame (`ui/onglet-extension.js`). Sans réponse : la dernière page consultée.
+- Refermer une extension par son icône rend le focus à la page.
+
+**Éprouvé** : `outils/eprouver-onglet-worker.mjs` (12 échecs sur la 0.4.161), vrai Bitwarden compris, coffre
+non connecté : le remplissage d'un mot de passe n'a pas été éprouvé.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

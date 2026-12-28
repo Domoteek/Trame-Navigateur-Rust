@@ -436,7 +436,7 @@ fn inscrire_cle(cible: &Path, identifiant: &str, cle_publique: Option<&str>) {
 
 /// Marque de l'adaptateur en tete du service worker : sa presence suffit a ne pas l'ajouter deux
 /// fois. Changer la version reapplique l'adaptateur (l'ancien bloc est remplace).
-const MARQUE_ADAPTATEUR: &str = "/* trame-adaptateur v3 */";
+const MARQUE_ADAPTATEUR: &str = "/* trame-adaptateur v4 */";
 const FIN_ADAPTATEUR: &str = "/* fin trame-adaptateur */";
 
 /// WebView2 ouvre bien la fenetre demandee par `chrome.windows.create`, mais repond `undefined`
@@ -459,7 +459,15 @@ const FIN_ADAPTATEUR: &str = "/* fin trame-adaptateur */";
 /// dans `ADRESSE_ONGLET_EXTENSION`, signee par le secret du profil (`secret_onglets`) qu'une page
 /// web ne connait pas : Trame en fait un vrai onglet (de fond si `active: false`), et l'adaptateur
 /// rend a l'extension l'onglet apparu.
-const ADAPTATEUR: &str = r#"/* trame-adaptateur v3 */
+///
+/// v4 (2026-12-28, Bitwarden) : pour WebView2, la barre, le rail et le panneau de droite sont des
+/// fenetres comme les autres. `chrome.tabs.query({active, currentWindow})`, demande par le service
+/// worker, rendait donc la fenetre de l'extension des qu'on l'avait ouverte, et encore apres sa
+/// fermeture : Bitwarden proposait les comptes de sa propre fenetre au lieu de ceux de la page.
+/// L'adaptateur ecarte ces surfaces et demande l'onglet affiche a la fenetre de l'extension, qui
+/// interroge Trame (`ui/onglet-extension.js`). Sans reponse, il rend la derniere page consultee :
+/// un secours seulement, car un onglet ouvert en arriere-plan compte comme consulte.
+const ADAPTATEUR: &str = r#"/* trame-adaptateur v4 */
 (() => {
   const a = globalThis.chrome && (chrome.action || chrome.browserAction);
   const r = globalThis.chrome && chrome.runtime;
@@ -558,6 +566,47 @@ const ADAPTATEUR: &str = r#"/* trame-adaptateur v3 */
   };
   adapte.__trame = true;
   try { t.create = adapte; } catch (_) {}
+})();
+(() => {
+  const t = globalThis.chrome && chrome.tabs;
+  const r = globalThis.chrome && chrome.runtime;
+  if (!t || typeof t.query !== "function" || !r || t.query.__trame) return;
+  const natif = t.query.bind(t);
+  const action = (r.getManifest().action || r.getManifest().browser_action || {}).default_popup;
+  const fenetre = action ? r.getURL(action).split(/[?#]/)[0] : null;
+  // Une page de l'extension ouverte dans un vrai onglet, ou sa fenetre detachee (`uilocation`),
+  // reste une reponse valable : seule sa fenetre d'action est ecartee.
+  const surface = (u) => /^https?:\/\/trame\.localhost\/chrome\.html/.test(u)
+    || (u.startsWith("chrome-extension:") && !u.startsWith(r.getURL("")))
+    || (!!fenetre && u.split(/[?#]/)[0] === fenetre && !u.includes("uilocation="));
+  const affiche = () => Promise.race([
+    Promise.resolve().then(() => r.sendMessage({ __trame_onglet: true })).catch(() => null),
+    new Promise((ok) => setTimeout(ok, 1700, null)),
+  ]);
+  const adapte = function (filtre, rappel) {
+    const f = filtre || {};
+    if (f.active !== true || !(f.currentWindow === true || f.lastFocusedWindow === true || f.windowId === -2)) {
+      return natif(...arguments);
+    }
+    const promesse = (async () => {
+      const recu = await natif(f);
+      if (!recu.some((o) => surface(o.url || ""))) return recu;
+      const reste = Object.assign({}, f);
+      delete reste.currentWindow;
+      delete reste.lastFocusedWindow;
+      if (reste.windowId === -2) delete reste.windowId;
+      const pages = (await natif(reste)).filter((o) => o.url && !surface(o.url));
+      const id = await affiche();
+      const exact = pages.filter((o) => o.id === id);
+      if (exact.length) return exact;
+      return pages.sort((x, y) => (y.lastAccessed || 0) - (x.lastAccessed || 0)).slice(0, 1);
+    })();
+    if (typeof rappel !== "function") return promesse;
+    // En cas d'erreur, l'appel d'origine : lui seul sait remplir `chrome.runtime.lastError`.
+    promesse.then((l) => rappel(l), () => natif(filtre, rappel));
+  };
+  adapte.__trame = true;
+  try { t.query = adapte; } catch (_) {}
 })();
 /* fin trame-adaptateur */
 "#;
