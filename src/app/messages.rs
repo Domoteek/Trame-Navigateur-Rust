@@ -381,6 +381,10 @@ impl App {
             "trame" => self.basculer_trame(),
             "panneau" => {
                 let ouvert = v["open"].as_bool().unwrap_or(false);
+                // Rendu dans l'etat : la barre y reconnait une fermeture anterieure a son ouverture.
+                if let Some(n) = v["n"].as_u64() {
+                    self.panneau_numero = n;
+                }
                 // Colonne du menu des extensions (sinon : toute la largeur).
                 let zone = match (v["zone"]["x"].as_f64(), v["zone"]["l"].as_f64()) {
                     (Some(x), Some(l)) if l > 10.0 => Some((x, l, v["zone"]["y"].as_f64().unwrap_or(0.0).max(0.0))),
@@ -653,9 +657,12 @@ impl App {
                 if self.panneau_extension.as_deref() == Some(id.as_str()) {
                     self.fermer_panneau_droit();
                     // Le focus revient a la page, comme dans Chrome : sans cela, le moteur tenait
-                    // la fenetre fermee pour l'onglet actif (Bitwarden, 2026-12-28).
-                    if let Some(w) = self.actif.and_then(|a| self.webviews.get(&a)) {
-                        let _ = w.focus();
+                    // la fenetre fermee pour l'onglet actif (Bitwarden, 2026-12-28). Pas quand un
+                    // menu de la barre prend sa place : perdre le focus le refermerait.
+                    if !v["menu"].as_bool().unwrap_or(false) {
+                        if let Some(w) = self.actif.and_then(|a| self.webviews.get(&a)) {
+                            let _ = w.focus();
+                        }
                     }
                 } else {
                     self.ouvrir_popup_extension(&id);

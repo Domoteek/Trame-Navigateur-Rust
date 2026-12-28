@@ -43,6 +43,8 @@ const ESSAIS = [
   ["eprouver-rangement.mjs", true, false],
   ["eprouver-ajuster.mjs", true, false],
   ["eprouver-nouveautes.mjs", true, false],
+  // Clic droit sur un onglet : menu entier, barre occupée ou extension ouverte comprises.
+  ["eprouver-menu-onglet.mjs", true, false],
   ["eprouver-bulles.mjs", true, false],
   ["eprouver-rappel-revue.mjs", true, false],
   ["eprouver-sans-cache.mjs", true, false],

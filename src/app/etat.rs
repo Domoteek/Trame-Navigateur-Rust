@@ -170,6 +170,7 @@ impl App {
             "hauteurFenetre": (self.window.inner_size().height as f64 / self.window.scale_factor()).round(),
             "largeurFenetre": (self.window.inner_size().width as f64 / self.window.scale_factor()).round(),
             "panneau": self.panneau_ouvert,
+            "panneauNumero": self.panneau_numero,
             "version": crate::maj::ACTUELLE,
             "theme": self.reglages.theme,
             "railStyle": { "acces": self.reglages.rail_acces(), "onglets": self.reglages.rail_onglets() },

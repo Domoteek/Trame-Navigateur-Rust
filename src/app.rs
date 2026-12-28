@@ -268,6 +268,8 @@ pub struct App {
     rail_replie: bool,
     vue_trame: bool,
     panneau_ouvert: bool,
+    /// Numero de la derniere ouverture du panneau demandee par la barre (`ui/chrome-barre.js`).
+    panneau_numero: u64,
     /// Hauteur demandee par l'interface quand le panneau est ouvert (elle epouse son contenu).
     panneau_hauteur: f64,
     /// Colonne du menu des extensions dans la barre (x, largeur, en pixels logiques), quand
@@ -1012,6 +1014,7 @@ impl App {
             rail_replie: false,
             vue_trame: false,
             panneau_ouvert: false,
+            panneau_numero: 0,
             panneau_hauteur: HAUTEUR_PANNEAU,
             panneau_zone: None,
             popup_taille: None,

@@ -3073,6 +3073,18 @@ champs, Ctrl+Maj+L, enregistrement) prenait la fenêtre de l'extension pour l'on
 **Éprouvé** : `outils/eprouver-onglet-worker.mjs` (12 échecs sur la 0.4.161), vrai Bitwarden compris, coffre
 non connecté : le remplissage d'un mot de passe n'a pas été éprouvé.
 
+### Clic droit sur un onglet : un grand rectangle vide (2026-12-28, 0.4.162)
+
+Signalé par Clément sur la 0.4.161. Le clic droit fait envoyer un état « panneau fermé », qui pouvait arriver
+juste APRÈS l'ouverture du menu : la barre le cachait et restait agrandie, vide, à 72 % de la fenêtre.
+
+- Chaque ouverture du panneau porte un numéro (`numeroPanneau`, `panneauNumero` dans l'état) : la barre
+  ignore une fermeture d'avant son ouverture.
+- Clic droit pendant qu'une fenêtre d'extension est ouverte : elle se ferme, elle n'est plus rouverte.
+
+**Éprouvé** : `outils/eprouver-menu-onglet.mjs` (vrai clic droit, barre occupée, extension ouverte ; 9 échecs
+sur la 0.4.161). Il n'était pas dans `tout-eprouver.mjs`, il y est désormais.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |
