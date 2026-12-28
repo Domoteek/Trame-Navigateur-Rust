@@ -1564,7 +1564,8 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
    longue traine tient derriere « Plus… », les fils derriere « Déplacer vers un fil ». */
 
 /* L'identite de l'onglet : titre sur une ligne, site, fil. */
-.menu-colonne.page .menu-tete.onglet { padding: 6px 8px 9px; align-items: flex-start; }
+/* `height: auto` : la classe `onglet` est aussi celle du rail, qui lui donnait 32 px. */
+.menu-colonne.page .menu-tete.onglet { height: auto; padding: 6px 8px 9px; align-items: flex-start; }
 .menu-colonne.page .tete-onglet { min-width: 0; flex: 1; }
 .menu-colonne.page .titre-onglet {
   font-size: 12.5px;
@@ -1613,6 +1614,11 @@ button.marque-mini.double:hover { background: rgba(251, 191, 36, 0.3); color: #f
    `scroll-padding-bottom` : la ligne d'aide est collee en bas, et sans cela un bloc amene a
    l'ecran laissait ses dernieres lignes dessous. */
 .menu-colonne.page { gap: 0; scroll-padding-bottom: 44px; }
+/* Un menu qui defile garde ses lignes entieres : l'en-tete se tassait sous son trait. */
+.menu-colonne.page > * { flex-shrink: 0; }
+/* Rien ne passe sous la ligne d'aide, collee 12 px au-dessus du bord. */
+.menu-colonne.page .menu-aide::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; background: var(--surface); }
+.menu-colonne.page .menu-poignee { z-index: 2; }
 .menu-colonne.page .menu-ligne { padding: 0; }
 .menu-colonne.page .menu-principal { height: 30px; padding: 0 8px 0 4px; gap: 9px; }
 .menu-colonne.page .menu-principal .n { flex: 1; min-width: 0; }

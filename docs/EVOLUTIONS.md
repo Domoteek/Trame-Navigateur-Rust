@@ -3101,6 +3101,25 @@ juste APRÈS l'ouverture du menu : la barre le cachait et restait agrandie, vide
 **Éprouvé** : `outils/eprouver-menu-onglet.mjs` (vrai clic droit, barre occupée, extension ouverte ; 9 échecs
 sur la 0.4.161). Il n'était pas dans `tout-eprouver.mjs`, il y est désormais.
 
+### Bouton « … » muet, rendez-vous au clic droit, Notice contrôlée (2026-12-28, 0.4.164)
+
+Signalé par Clément sur la 0.4.163 : les rendez-vous de la Notice introuvables, puis le bouton « … » sans effet.
+
+- Quand l'hôte fermait le panneau (clic dans la page), la barre gardait `pageVisible` : « … » et le puzzle
+  croyaient ensuite refermer un menu déjà fermé. `rangerPanneau` oublie tout, quel que soit celui qui ferme.
+- Un menu se refermait tout seul quand la page envoyait « couleur », un défilement ou le stockage d'une
+  extension livrée : `message_spontane` les écarte, seul un geste referme un menu.
+- Ctrl+K, Ctrl+D et l'étoile, clavier déjà dans la barre : l'hôte lui redonnait le focus, elle le perdait et
+  le retrouvait aussitôt, et refermait ce qui venait de s'ouvrir. Elle attend 60 ms avant d'en juger.
+- Rendez-vous et fermeture programmée au premier rang du menu, pour tout onglet de site, même endormi.
+- « À gauche / À droite » manquaient au clic droit sur un onglet : l'onglet cliqué se place maintenant.
+- Passer du menu « … » au puzzle les empilait : un seul menu à la fois.
+- Menu « … » jusqu'à 780 px de haut ; en-tête du menu (32 px hérités du rail) et bas du menu réparés.
+- Notice : les chemins qui oubliaient « Plus… » sont corrigés ; loupe et version de la page remises en place.
+
+**Éprouvé** : `outils/eprouver-fonctions.mjs`, nouveau : chaque bouton et chaque raccourci de la Notice, deux
+fois de suite. Hors de ce banc : Ctrl+F, Ctrl+P, F12, la vidéo flottante et la livraison réelle d'un rendez-vous à l'heure.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

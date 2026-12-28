@@ -63,9 +63,11 @@ const MESURE_BARRE = `(() => {
 })()`;
 
 async function fermerTout(barre, rail) {
-  await barre.evaluer(`window.dispatchEvent(new Event('blur')), true`);
+  // Un focus vraiment perdu : la barre ignore celui qui revient aussitot (60 ms).
+  await barre.evaluer(`document.hasFocus = () => false, window.dispatchEvent(new Event('blur')), true`);
   await rail.evaluer(`window.dispatchEvent(new Event('blur')), true`);
   await pause(500);
+  await barre.evaluer(`delete document.hasFocus, true`);
 }
 
 function juger(nom, m) {

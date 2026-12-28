@@ -47,7 +47,7 @@
       .sommaire .marque { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--texte-3); }
       .sommaire h1 { font-size: 22px; margin: 2px 0 0; font-weight: 600; letter-spacing: -0.015em; }
       .sommaire .version { color: var(--texte-3); font-size: 12px; margin-top: 2px; }
-      .recherche { position: relative; margin: 14px 0 4px; }
+      .recherche { display: block; position: relative; margin: 14px 0 4px; }
       .recherche input {
         width: 100%; font: inherit; color: var(--texte); background: rgba(255, 255, 255, 0.05);
         border: 1px solid var(--bord); border-radius: 10px; padding: 9px 11px 9px 32px; outline: none;
@@ -445,7 +445,7 @@
           prat.appendChild(riche(elem("div"), "Dans Trame, cette notice s'ouvre avec F1, sur la fiche de ce que tu regardes."));
           const nv = prat.appendChild(elem("div"));
           nv.appendChild(elem("b", "", "Les nouveautés"));
-          nv.appendChild(document.createTextNode(" de chaque version : menu ⋯ → Nouveautés."));
+          nv.appendChild(document.createTextNode(" de chaque version : menu ⋯ → « Plus… » → Nouveautés."));
           couv.appendChild(prat);
           d.appendChild(couv);
 

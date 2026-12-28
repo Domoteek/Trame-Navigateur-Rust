@@ -1203,7 +1203,10 @@ async function suite() {
     await pousser(p, etat);
     await p.click("#couture");
     // La barre perd le focus (clic dans la page) : c'est un `blur` de SA fenetre.
-    await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+    // La barre attend de voir si le focus revient (60 ms) : ici, il est vraiment parti.
+    await p.evaluate(() => { document.hasFocus = () => false; window.dispatchEvent(new Event("blur")); });
+    await p.waitForTimeout(120);
+    await p.evaluate(() => { delete document.hasFocus; });
     etat.url = "amazon.fr/";
     await pousser(p, etat);
     egal(await p.$eval("#couture", (n) => n.value), "amazon.fr/", "l'adresse reelle s'affiche");
@@ -2466,14 +2469,15 @@ async function suite() {
     for (const attendu of ["Ajouter aux favoris", "Imprimer", "Chercher dans la page", "Plus…"]) {
       verifier(texte.includes(attendu), `« ${attendu} » absent du menu`);
     }
-    verifier(!texte.includes("Rendez-vous"), "la longue traîne est repliée dans « Plus… »");
+    verifier(!texte.includes("Guetter"), "la longue traîne est repliée dans « Plus… »");
+    verifier(texte.includes("Rendez-vous, fermeture programmée"), "les rendez-vous sont au premier rang (2026-12-28)");
     if (process.env.TRAME_CAPTURES) await p.screenshot({ path: `${process.env.TRAME_CAPTURES}/menu-onglet.png`, clip: { x: 690, y: 30, width: 460, height: 700 } });
     // L'explication d'une ligne se lit en bas du menu, au survol — une seule a la fois.
     await p.hover('#menu-page .menu-principal >> text=Imprimer ou enregistrer en PDF');
     egal(await p.$eval("#menu-page .menu-aide .t", (n) => n.textContent), "l'aperçu d'impression", "l'explication suit la ligne survolée");
     await p.click('#menu-page .menu-ligne.plus .menu-principal');
     const dedans = await p.$eval("#menu-page", (n) => n.textContent);
-    for (const attendu of ["Recharger sans le cache", "Rendez-vous", "Guetter", "navigation privée", "Copier l'adresse", "Copier le titre", "Notice de Trame"]) {
+    for (const attendu of ["Recharger sans le cache", "Guetter", "navigation privée", "Copier l'adresse", "Copier le titre", "Notice de Trame"]) {
       verifier(dedans.includes(attendu), `« ${attendu} » manque dans « Plus… »`);
     }
     // Le detail d'un guet (ancien → nouveau) n'a plus sa ligne : il est dans l'aide de la ligne.
@@ -2488,6 +2492,7 @@ async function suite() {
       "le menu de la page demande la navigation privée"
     );
     await vider(p);
+    await p.click("#menu-page .menu-ligne.rdv .menu-principal");
     await p.dispatchEvent(".puce >> text=Demain matin", "pointerdown", { button: 0 });
     const rdv = (await messages(p)).find((m) => m.m === "rendezVous");
     verifier(rdv && rdv.id === 1 && rdv.quand > Date.now() + 3600e3, `rendez-vous : ${JSON.stringify(rdv)}`);
@@ -2595,10 +2600,22 @@ async function suite() {
     await vider(p);
     await p.click("#menu-page .menu-principal >> text=Réveiller");
     verifier((await messages(p)).some((m) => m.m === "reveillerFond" && m.id === 2), "réveil en arrière-plan");
+    // Rendez-vous d'un onglet ENDORMI, sans l'afficher (demande de Clément, 2026-12-28).
+    await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
+    await p.click("#menu-page .menu-ligne.rdv .menu-principal");
+    await vider(p);
+    await p.dispatchEvent(".puce >> text=Demain matin", "pointerdown", { button: 0 });
+    verifier((await messages(p)).some((m) => m.m === "rendezVous" && m.id === 2), "rendez-vous de l'onglet visé, pas de l'affiché");
+    // Côte à côte : c'est l'onglet cliqué qui prend la place.
+    await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
+    await p.click("#menu-page .menu-ligne.plus .menu-principal");
+    await vider(p);
+    await p.click("#menu-page .menu-principal >> text=À gauche");
+    egal((await messages(p)).filter((m) => m.m === "coteAvec"), [{ m: "coteAvec", id: 2, cote: "gauche" }], "« À gauche » place l'onglet cliqué");
     // Les fils ne sont plus un nuage de puces : la liste se deplie dans le menu.
     await p.evaluate(() => window.trame.menuPage({ y: 150, h: 1200, cible: 2 }));
     egal(await p.$$eval("#menu-page .menu-ligne.fil-ligne", (n) => n.length), 0, "les fils sont repliés au départ");
-    await p.click('#menu-page .menu-ligne.repli:not(.plus) .menu-principal');
+    await p.click('#menu-page .menu-ligne.repli:not(.plus):not(.rdv) .menu-principal');
     const filsListe = await p.$$eval("#menu-page .menu-ligne.fil-ligne .n", (n) => n.map((x) => x.textContent));
     egal(filsListe, ["Vidéos"], "la liste montre les autres fils, pas celui de l'onglet");
     await vider(p);

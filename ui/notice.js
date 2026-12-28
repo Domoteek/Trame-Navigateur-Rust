@@ -22,7 +22,7 @@ window.NOTICE = {
       "etapes": [
         { "titre": "Le rail, à gauche", "texte": "Tes onglets, rangés en fils (un fil = un sujet). Clic pour afficher, clic droit pour tout ce qu'on peut faire d'un onglet. Ctrl+B le replie en une colonne d'icônes." },
         { "titre": "La barre, en haut", "texte": "Tape une adresse, une recherche, ou le nom d'un onglet déjà ouvert : c'est la Couture (Ctrl+K)." },
-        { "titre": "Le menu ⋯", "texte": "Tout ce qui concerne la page affichée : favori, impression, côte à côte, rendez-vous, guet." }
+        { "titre": "Le menu ⋯", "texte": "Tout ce qui concerne la page affichée : favori, impression, recherche, rendez-vous. « Plus… », en bas du menu, cache le reste : côte à côte, guetteur, cookies, historique." }
       ],
       "conseils": [
         "F1 ouvre cette notice, sur la fiche qui va avec ce que tu regardes.",
@@ -46,7 +46,7 @@ window.NOTICE = {
         { "titre": "Ranger par site", "texte": "Quand plusieurs fils ne contiennent qu'un même site (quatre fils « github.com »), un bouton apparaît en haut du rail : il montre ce qu'il va rassembler, tu décoches ce que tu veux garder à part, puis « Ranger ». « Défaire » reste proposé 30 secondes. Un nom de fil donné à la main est gardé." },
         { "titre": "Renommer un fil", "texte": "Double-clic sur le nom du fil, dans le rail." },
         { "titre": "Ranger les fils", "texte": "Fais glisser la tête d'un fil (son nom) au-dessus ou au-dessous d'un autre. Un trait montre où il tombera." },
-        { "titre": "Clic droit sur un onglet", "texte": "Le menu se lit par sections : L'onglet (mettre en veille, recharger, son, dupliquer, fermer), Le garder (épingler, ancrer, à lire plus tard), Ranger (déplacer vers un fil, ajouter le site aux accès rapides), La page (favori, impression, recherche). Le reste — fermer les autres du fil, copier l'adresse ou le titre, navigation privée, cookies, guetteur, rendez-vous, fermeture automatique, aide — est sous « Plus… ». Survole une ligne : son explication s'affiche en bas du menu." }
+        { "titre": "Clic droit sur un onglet", "texte": "Le menu se lit par sections : L'onglet (mettre en veille, recharger, son, dupliquer, fermer), Le garder (épingler, ancrer, à lire plus tard, rendez-vous et fermeture programmée), Ranger (déplacer vers un fil, ajouter le site aux accès rapides), La page (favori, impression, recherche). Le reste — fermer les autres du fil, copier l'adresse ou le titre, côte à côte, navigation privée, cookies, guetteur, historique, aide — est sous « Plus… ». Survole une ligne : son explication s'affiche en bas du menu." }
       ],
       "conseils": [
         "Un onglet dont tu ne te sers plus s'endort : il ne prend plus de mémoire, et un clic le réveille là où tu en étais.",
@@ -119,7 +119,7 @@ window.NOTICE = {
       "etapes": [
         { "titre": "Maj + clic sur un onglet", "texte": "L'onglet s'ouvre du côté opposé à la page que tu lis : à droite si tu lis à gauche, à gauche si tu lis à droite. La page que tu lis ne change jamais de côté." },
         { "titre": "Maj + Entrée dans la barre", "texte": "Ce que tu viens de taper s'ouvre à droite, ta page reste à gauche." },
-        { "titre": "Menu ⋯ → Côte à côte", "texte": "Deux lignes disent le côté : « À gauche » et « À droite ». Elles mettent à côté le dernier onglet que tu as regardé." },
+        { "titre": "Menu ⋯ → « Plus… » → Côte à côte", "texte": "Deux lignes disent le côté : « À gauche » et « À droite ». Elles mettent à côté le dernier onglet que tu as regardé. Par un clic droit sur un onglet du rail, c'est cet onglet qui se place." },
         { "titre": "Clic droit sur un onglet du rail", "texte": "Pendant un côte à côte : « Remplacer la page de gauche » ou « Remplacer la page de droite ». C'est ainsi qu'on change la page de gauche." }
       ],
       "conseils": [
@@ -160,13 +160,15 @@ window.NOTICE = {
       "id": "rendez-vous",
       "titre": "Rendez-vous et fermeture programmée",
       "chapeau": "Mettre une page de côté jusqu'à plus tard, ou la laisser partir toute seule.",
+      "resume": "Clic droit sur un onglet → « Rendez-vous, fermeture programmée », puis choisis quand.",
       "etapes": [
-        { "titre": "Rendez-vous", "texte": "Menu ⋯ → « Dans 1 h », « ce soir », « demain matin », « ce week-end », « lundi ». L'onglet quitte le rail et s'endort, puis revient seul à l'heure dite, marqué « revenu »." },
-        { "titre": "Fermeture programmée", "texte": "Menu ⋯ → « Se ferme dans 1 h / 3 h / ce soir ». L'onglet part tout seul ; Ctrl+Maj+T le rouvre." },
+        { "titre": "Rendez-vous", "texte": "Clic droit sur un onglet, même endormi (ou menu ⋯ pour la page affichée) → « Rendez-vous, fermeture programmée » → « Dans 1 h », « Ce soir », « Demain matin », « Ce week-end » ou « Lundi ». L'onglet quitte le rail et s'endort, puis revient seul à l'heure dite, marqué « revenu »." },
+        { "titre": "Fermeture programmée", "texte": "Au même endroit, sous « Fermer tout seul » : « Dans 1 h », « Dans 3 h » ou « Ce soir ». L'onglet part tout seul ; Ctrl+Maj+T le rouvre. Pour changer d'avis : « Annuler », au même endroit." },
         { "titre": "Ceux qui attendent", "texte": "Une ligne en bas du rail liste les rendez-vous à venir." }
       ],
       "conseils": [
-        "Un onglet en rendez-vous ne prend aucune mémoire pendant l'attente."
+        "Un onglet en rendez-vous ne prend aucune mémoire pendant l'attente.",
+        "Pour les sites seulement : les pages de Trame (Notice, Réglages…) n'ont pas de rendez-vous."
       ],
       "actions": [],
       "mots": ["rendez-vous", "rappel", "plus tard", "lire plus tard", "demain", "ce soir", "minuterie", "fermeture", "fermer automatiquement", "programmer"],
@@ -177,7 +179,7 @@ window.NOTICE = {
       "titre": "Le guetteur : surveiller un prix, un stock",
       "chapeau": "Tu désignes un morceau de page (un prix, « en stock », un résultat) et Trame te prévient quand il change.",
       "etapes": [
-        { "titre": "Désigner", "texte": "Menu ⋯ → « Guetter un élément de cette page », puis clique sur le prix ou le texte à surveiller. Échap annule." },
+        { "titre": "Désigner", "texte": "Affiche la page, puis menu ⋯ → « Plus… » → « Guetter un élément de cette page », puis clique sur le prix ou le texte à surveiller. Échap annule." },
         { "titre": "Trame relit", "texte": "Toutes les 30 minutes, dans une page cachée et muette, jamais quand le PC manque de mémoire." },
         { "titre": "Il te prévient", "texte": "Message « 39,90 € → 34,90 € », clignotement dans la barre des tâches, pastille sur ⋯." }
       ],
@@ -212,7 +214,7 @@ window.NOTICE = {
         { "titre": "Ouvrir", "texte": "Ctrl+Maj+N, le bouton « Privé » en bas du rail, ou le Nouvel onglet." },
         { "titre": "Ce qui est oublié", "texte": "Les onglets privés ne sont jamais sauvegardés, rien n'entre dans l'historique ni dans la mémoire de lecture." },
         { "titre": "Effacé", "texte": "Tout ce que la navigation privée a écrit est effacé au démarrage suivant." },
-        { "titre": "Les cookies d'un seul site", "texte": "Hors navigation privée, les cookies sont gardés. Menu de la page → « Effacer les cookies de ce site » : ce site seul (sous-domaines compris) vous déconnecte et redemande votre choix de cookies ; les autres sites ne bougent pas." }
+        { "titre": "Les cookies d'un seul site", "texte": "Hors navigation privée, les cookies sont gardés. Menu ⋯ → « Plus… » → « Effacer les cookies de ce site » : ce site seul (sous-domaines compris) vous déconnecte et redemande votre choix de cookies ; les autres sites ne bougent pas." }
       ],
       "conseils": [
         "Pour garder des comptes séparés de façon durable, un fil cloisonné (bouclier dans l'en-tête du fil) a son propre profil et ses propres extensions."
@@ -328,13 +330,13 @@ window.NOTICE = {
         { "titre": "Réglages des extensions", "texte": "Coche « Réglages des extensions Chrome » (Bitwarden, Joko…) et choisis un mot de passe : ils sont chiffrés avec lui. Trame ne le garde pas. Les sauvegardes automatiques ne les emportent jamais." },
         { "titre": "Restaurer à la carte", "texte": "« Restaurer… » montre ce que contient le fichier : décoche ce que tu ne veux pas remettre, extension par extension. Les extensions qui manquent sont réinstallées depuis le magasin. Un fichier retouché ou abîmé est signalé en rouge." },
         { "titre": "Une seule extension", "texte": "Réglages → Extensions → « Exporter ses réglages… » sur une extension : un fichier chiffré pour elle seule. On le remet par « Restaurer… »." },
-        { "titre": "Historique", "texte": "Ctrl+H, ou menu ⋯ → Historique : les pages visitées, jour par jour, avec une recherche. Un clic sur un site ne montre que lui ; la croix retire une page, « Effacer… » une période." },
+        { "titre": "Historique", "texte": "Ctrl+H, ou menu ⋯ → « Plus… » → Historique : les pages visitées, jour par jour, avec une recherche. Un clic sur un site ne montre que lui ; la croix retire une page, « Effacer… » une période." },
         { "titre": "Téléchargements", "texte": "Ctrl+J. Les fichiers vont dans le dossier de Trame, jamais écrasés ; le dossier se change sur la même page." },
         { "titre": "Rangement", "texte": "Réglages → Téléchargements → « Ranger les téléchargements » : chaque fichier arrive directement dans son sous-dossier (Images, Vidéos, Documents…), selon son type ou selon une règle (« tout ce qui vient de pronote.fr → École »). Les règles passent avant les types ; « Essayer » montre où irait un fichier. Sur la page des téléchargements, « Remettre à la racine » annule un rangement." },
         { "titre": "Doublons", "texte": "Quand un fichier arrive alors qu'un identique (même contenu, octet par octet) est déjà là, la page des téléchargements affiche « Déjà là » : « Garder les deux », ou « Mettre celui-ci à la Corbeille » (récupérable). Se coupe dans Réglages → Téléchargements → Options." },
         { "titre": "Ranger ce qui est déjà en vrac", "texte": "Réglages → Téléchargements → « Voir l'aperçu… » : Trame montre où irait chaque fichier déjà à la racine, puis range sur « Ranger ». Les noms ne changent pas. « Défaire » remet tout en place pendant 30 jours." },
         { "titre": "Mises à jour", "texte": "Trame propose seul une nouvelle version (fenêtre en bas à droite), avec ce qu'elle apporte : « Installer » suffit, « Tout lire… » montre les notes complètes. Au premier démarrage d'une nouvelle version, une carte dit « Trame est à jour »." },
-        { "titre": "Nouveautés", "texte": "Menu ⋯ → Nouveautés, ou Réglages → Général : ce qui a changé, version par version, lu sur GitHub (une copie reste sur le PC pour le hors ligne). La version installée porte une pastille." }
+        { "titre": "Nouveautés", "texte": "Menu ⋯ → « Plus… » → Nouveautés, ou Réglages → Général : ce qui a changé, version par version, lu sur GitHub (une copie reste sur le PC pour le hors ligne). La version installée porte une pastille." }
       ],
       "conseils": [
         "Les favoris s'exportent et s'importent au format de Chrome, Edge et Firefox, dossiers compris.",

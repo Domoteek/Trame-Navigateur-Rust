@@ -45,6 +45,10 @@ const ESSAIS = [
   ["eprouver-nouveautes.mjs", true, false],
   // Clic droit sur un onglet : menu entier, barre occupée ou extension ouverte comprises.
   ["eprouver-menu-onglet.mjs", true, false],
+  // Chaque bouton et chaque raccourci promis par la Notice, deux fois, clic dans la page entre les deux.
+  ["eprouver-fonctions.mjs", true, false],
+  // Tous les menus, à quatre tailles de fenêtre : entiers, jamais coupés ni empilés.
+  ["eprouver-menus.mjs", true, false],
   ["eprouver-bulles.mjs", true, false],
   ["eprouver-rappel-revue.mjs", true, false],
   ["eprouver-sans-cache.mjs", true, false],

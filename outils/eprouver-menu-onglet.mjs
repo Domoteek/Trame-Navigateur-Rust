@@ -21,6 +21,7 @@
  */
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync } from "node:crypto";
+import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -195,6 +196,46 @@ try {
     ok(!(await extensionAffichee()), "et la fenêtre de l'extension s'est fermée");
     await refermer();
   }
+
+  // ---- 2026-12-28 (0.4.163) : le bouton « … » ne repondait plus apres un clic dans la page. C'est
+  // l'hote qui fermait alors le menu, et la barre le croyait encore ouvert.
+  const cliquer = async (cdp, x, y) => {
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await cdp.envoyer("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
+    }
+  };
+  const boutonBarre = async (id) => {
+    const b = await barre.evaluer(`(() => { const r = document.getElementById("${id}").getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    await cliquer(barre, b.x, b.y);
+    await pause(900);
+  };
+  const serveur = createServer((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!doctype html><title>page du banc</title><p>bonjour"); });
+  await new Promise((r) => serveur.listen(PORT + 2, "127.0.0.1", r));
+  for (const [quoi, geste, adresse] of [
+    ["page web", { m: "nouvelOnglet", url: `http://banc-menu.localhost:${PORT + 2}/` }, "banc-menu.localhost"],
+    ["Notice", { m: "raccourci", action: "aide" }, "aide.html"],
+  ]) {
+    await barre.evaluer(`window.ipc.postMessage(${JSON.stringify(JSON.stringify(geste))}), true`);
+    const page = await connecter((await attendreCible(PORT, adresse)).webSocketDebuggerUrl);
+    await pause(1500);
+    for (let essai = 1; essai <= 3; essai += 1) {
+      await boutonBarre("btn-page");
+      await menuTient(`bouton « … » sur une ${quoi}, clic ${essai}`);
+      await cliquer(page, 200, 300);
+      await pause(700);
+      ok((await barre.evaluer("window.innerHeight")) < 120, "un clic dans la page referme le menu");
+    }
+    await boutonBarre("btn-ext");
+    ok(await barre.evaluer(`!document.getElementById("panneau").hidden && !!document.querySelector("#extensions .menu-colonne")`), `puzzle des extensions sur une ${quoi} : il s'ouvre`);
+    await cliquer(page, 200, 300);
+    await pause(700);
+    await boutonBarre("btn-ext");
+    ok(await barre.evaluer(`!document.getElementById("panneau").hidden`), "et se rouvre après un clic dans la page");
+    await refermer();
+    page.fermer();
+  }
+  serveur.close();
 
   // ---- la hauteur choisie a la poignee : ni un clic ne l'enregistre, ni une valeur perimee
   // ne doit plafonner le menu (defaut du 2026-11-23 : 250 px pour un contenu de 893).

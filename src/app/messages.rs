@@ -5,6 +5,17 @@
 
 use super::*;
 
+/// Ce qu'une page envoie toute seule, sans geste de Clement : teinte de son icone, defilement (une
+/// discussion qui s'ecrit), stockage d'une extension livree, mesures, chargement, erreurs. Rien de
+/// cela ne doit refermer un menu ouvert : « couleur » fermait celui d'un onglet 200 ms apres son
+/// premier clic (mesure du 2026-12-28). Un vrai clic dans la page envoie `clicPage`.
+pub(super) fn message_spontane(m: &str) -> bool {
+    matches!(
+        m,
+        "couleur" | "defilement" | "extCall" | "zapCompte" | "pret" | "hello" | "largeurPage" | "erreurUi" | "ongletActif"
+    )
+}
+
 impl App {
     pub(super) fn traiter_ipc(&mut self, source: Source, corps: &str, origine: &str) {
         let Ok(v) = serde_json::from_str::<Value>(corps) else {
@@ -50,7 +61,8 @@ impl App {
         // en echec deux fois sur trois).
         if self.panneau_ouvert
             && !matches!(source, Source::Barre)
-            && !matches!(m, "bulle" | "menuPage" | "menuAcces" | "largeurPage" | "erreurUi" | "ongletActif")
+            && !matches!(m, "bulle" | "menuPage" | "menuAcces")
+            && !message_spontane(m)
         {
             info!("panneau ferme par le message « {m} »");
             self.panneau_ouvert = false;
@@ -407,9 +419,9 @@ impl App {
                 let posee_bas = zone.map(|z| z.2 > 0.0).unwrap_or(false);
                 let plafond = if posee_bas {
                     let fenetre = self.window.inner_size().height as f64 / self.window.scale_factor();
-                    fenetre.max(720.0)
+                    fenetre.max(780.0)
                 } else {
-                    720.0
+                    780.0
                 };
                 let hauteur = v["hauteur"]
                     .as_f64()
@@ -1748,6 +1760,21 @@ impl App {
                 self.eval_sur(source, &js);
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::message_spontane;
+
+    #[test]
+    fn seuls_les_gestes_referment_un_menu() {
+        for m in ["couleur", "defilement", "extCall", "zapCompte", "largeurPage", "pret"] {
+            assert!(message_spontane(m), "{m} part sans geste");
+        }
+        for m in ["clicPage", "raccourci", "lienACote", "activer"] {
+            assert!(!message_spontane(m), "{m} est un geste");
         }
     }
 }

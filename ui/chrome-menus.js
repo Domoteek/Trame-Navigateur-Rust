@@ -154,7 +154,6 @@ function ouvrirCalqueRaccourcis() {
   zone.appendChild(pied);
   zone.hidden = false;
   calqueVisible = true;
-  calqueOuvertA = Date.now();
   ajusterHauteur();
 }
 
@@ -211,9 +210,9 @@ function ouvrirMenuCommandes(liste) {
   if (liste) {
     const colonne = colonneCommandes(liste, fermerPanneau);
     zone.appendChild(colonne);
-    // Bornee a la place reelle (fenetre, 720 px au plus pour la barre), et defilante : sans cela
+    // Bornee a la place reelle (fenetre, 780 px au plus pour la barre), et defilante : sans cela
     // ses 843 px sortaient de toute fenetre plus basse (`outils/eprouver-menus.mjs`, 2026-11-24).
-    const plafond = Math.min(720, (etat && etat.hauteurFenetre) || 720);
+    const plafond = Math.min(780, (etat && etat.hauteurFenetre) || 780);
     colonne.style.maxHeight = Math.max(160, plafond - zone.getBoundingClientRect().top - 8) + "px";
   }
   ajusterHauteur();
@@ -307,11 +306,11 @@ function echeances() {
    « Plus… » pour la longue traine. L'explication d'une ligne s'affiche en bas du menu, au
    survol, une seule a la fois : elle ne coute plus 15 px par ligne mais 34 px par menu. */
 
-/* Les deux blocs replies du menu d'un onglet. L'etat vit HORS du rendu : `rendreMenuPage`
+/* Les trois blocs replies du menu d'un onglet. L'etat vit HORS du rendu : `rendreMenuPage`
    reconstruit la colonne a chaque changement d'etat, et un menu qui se referme sous le doigt
    serait pire qu'un menu long. Remis a zero a chaque ouverture (`ouvrirMenuPage`), comme les
    menus de Windows. */
-let replies = { plus: false, fils: false };
+let replies = { plus: false, fils: false, rdv: false };
 let etatMenuPage = null; // le dernier etat recu, pour redessiner apres un depliage
 let repliFrais = null; // le bloc qui vient d'etre deplie : on l'amene a l'ecran une fois
 
@@ -452,6 +451,27 @@ function puces(liste) {  const zone = elem("div", "menu-puces");
   return zone;
 }
 
+/** Rendez-vous et fermeture programmee d'un onglet, affiche ou non (demande de Clement, 2026-12-28 :
+ *  ils etaient au fond de « Plus… », et seulement pour la page affichee). */
+function blocRendezVous(actif) {
+  const bloc = elem("div", "menu-bloc rdv");
+  bloc.appendChild(elem("div", "menu-sous", "Rendez-vous — l'onglet revient tout seul"));
+  bloc.appendChild(
+    puces(echeances().map((e) => ({ t: e.t, titre: "Revient " + e.libelle, message: { m: "rendezVous", id: actif.id, quand: e.quand, libelle: e.libelle } })))
+  );
+  const fermetures = [
+    { t: "Dans 1 h", quand: Date.now() + 3600e3, libelle: "dans 1 h" },
+    { t: "Dans 3 h", quand: Date.now() + 3 * 3600e3, libelle: "dans 3 h" },
+    { t: "Ce soir", quand: aHeure(new Date().getHours() >= 23 ? 1 : 0, 23), libelle: "ce soir à 23 h" },
+  ].map((e) => ({ t: e.t, titre: "Se ferme " + e.libelle, message: { m: "fermeture", id: actif.id, quand: e.quand, libelle: e.libelle } }));
+  if (actif.fermeture) {
+    fermetures.push({ t: "Annuler (" + heure(actif.fermeture) + ")", classe: "annuler", message: { m: "fermeture", id: actif.id, quand: null } });
+  }
+  bloc.appendChild(elem("div", "menu-sous", "Fermer tout seul"));
+  bloc.appendChild(puces(fermetures));
+  return bloc;
+}
+
 function rendreMenuPage(s) {
   const zone = document.getElementById("menu-page");
   const c = s.carnet || {};
@@ -568,6 +588,20 @@ function rendreMenuPage(s) {
         ? lignePage("Retirer de « à lire »", "l'onglet redevient une page comme les autres", "livre", { m: "alire", id: actif.id, actif: false }, "on")
         : lignePage("À lire plus tard", "le garde hors de la veille, pour y revenir", "livre", { m: "alire", id: actif.id, actif: true })
     );
+
+    if (/^https?:/.test(actif.url || "")) {
+      colonne.appendChild(
+        ligneBouton(
+          "Rendez-vous, fermeture programmée",
+          replies.rdv ? "referme les échéances" : "l'onglet revient, ou se ferme, tout seul à l'heure dite",
+          "chevron",
+          () => basculerRepli("rdv"),
+          "repli rdv" + (replies.rdv ? " ouvert" : ""),
+          actif.fermeture ? "se ferme à " + heure(actif.fermeture) : ""
+        )
+      );
+      if (replies.rdv) colonne.appendChild(blocRendezVous(actif));
+    }
 
     // ----------------------------------------------------------------- Ranger
     const autres = fils.filter((f) => f.id !== actif.fil);
@@ -723,25 +757,10 @@ function rendreMenuPage(s) {
       } else {
         bloc.appendChild(elem("div", "menu-astuce", "Ce site n'est jamais gardé (Réglages pour changer)."));
       }
-      // Rendez-vous
-      bloc.appendChild(elem("div", "menu-sous", "Rendez-vous — l'onglet revient tout seul"));
-      bloc.appendChild(
-        puces(echeances().map((e) => ({ t: e.t, titre: "Revient " + e.libelle, message: { m: "rendezVous", id: actif.id, quand: e.quand, libelle: e.libelle } })))
-      );
-      const fermetures = [
-        { t: "Dans 1 h", quand: Date.now() + 3600e3, libelle: "dans 1 h" },
-        { t: "Dans 3 h", quand: Date.now() + 3 * 3600e3, libelle: "dans 3 h" },
-        { t: "Ce soir", quand: aHeure(new Date().getHours() >= 23 ? 1 : 0, 23), libelle: "ce soir à 23 h" },
-      ].map((e) => ({ t: e.t, titre: "Se ferme " + e.libelle, message: { m: "fermeture", id: actif.id, quand: e.quand, libelle: e.libelle } }));
-      if (actif.fermeture) {
-        fermetures.push({ t: "Annuler (" + heure(actif.fermeture) + ")", classe: "annuler", message: { m: "fermeture", id: actif.id, quand: null } });
-      }
-      bloc.appendChild(elem("div", "menu-sous", "Fermer tout seul"));
-      bloc.appendChild(puces(fermetures));
     }
-    // Cote a cote sans paire : les deux places, et le rappel du clavier.
-    if (surPage && !paire) {
-      const aPlacer = cibleMenu ? actif : c.precedent;
+    // Cote a cote sans paire : l'onglet du rail vise, ou le dernier regarde, prend une des places.
+    if (!paire) {
+      const aPlacer = surPage ? c.precedent : actif;
       if (aPlacer && aPlacer.id && affiche.id && aPlacer.id !== affiche.id) {
         bloc.appendChild(elem("div", "menu-sous", "Côte à côte"));
         bloc.appendChild(
@@ -755,10 +774,10 @@ function rendreMenuPage(s) {
           })
         );
       }
-      bloc.appendChild(elem("div", "menu-astuce", "Dans la barre d'adresse : Alt+Entrée ouvre dans un nouvel onglet de ce fil, Maj+Entrée à côté de cette page."));
+      if (surPage) bloc.appendChild(elem("div", "menu-astuce", "Dans la barre d'adresse : Alt+Entrée ouvre dans un nouvel onglet de ce fil, Maj+Entrée à côté de cette page."));
     }
     if (!surPage) {
-      bloc.appendChild(elem("div", "menu-astuce", "Clic sur l'onglet pour l'afficher : favori, impression, guet et côte à côte s'y trouvent."));
+      bloc.appendChild(elem("div", "menu-astuce", "Clic sur l'onglet pour l'afficher : favori, impression et guet s'y trouvent."));
     }
     bloc.appendChild(lignePage("Historique", "Ctrl+H · les pages visitées, jour par jour", "horloge", { m: "raccourci", action: "historique" }));
     bloc.appendChild(elem("div", "menu-sous", "Aide"));
@@ -792,7 +811,7 @@ function rendreMenuPage(s) {
   if (repliFrais) {
     const cle = repliFrais;
     repliFrais = null;
-    const bloc = colonne.querySelector(".menu-bloc" + (cle === "plus" ? ".plus" : ".fils"));
+    const bloc = colonne.querySelector(".menu-bloc." + cle);
     if (bloc) bloc.scrollIntoView({ block: "nearest" });
   }
 }
@@ -813,11 +832,11 @@ function placerMenuPage() {
   // Hauteur choisie a la poignee (gardee d'une ouverture a l'autre), bornee par la place reelle.
   const choisie = tailleMenuChoisie();
   if (!ancreMenu) {
-    // Sous le bouton « … » : l'hote accorde 720 px au plus a la barre, et jamais plus que la
+    // Sous le bouton « … » : l'hote accorde 780 px au plus a la barre, et jamais plus que la
     // fenetre. La hauteur maximale ne suit pas 100vh : la barre, encore basse a l'ouverture,
     // bridait le menu a quelques lignes. Mais supposer 720 px coupait le bas du menu (son
     // « Côte à côte → Quitter ») dans une fenetre plus basse, sans defilement possible (2026-11-24).
-    const plafond = Math.min(720, (etat && etat.hauteurFenetre) || 720);
+    const plafond = Math.min(780, (etat && etat.hauteurFenetre) || 780);
     const dispoBouton = Math.max(160, plafond - haut - marge);
     colonne.style.marginTop = "";
     colonne.style.maxHeight = Math.min(dispoBouton, choisie || dispoBouton) + "px";
@@ -863,9 +882,9 @@ function poserPoignee(colonne) {
     // et un menu plus tardif restait plafonne a cette valeur, coupe au milieu de ses lignes
     // (constat du 2026-11-23 : 250 px enregistres pour un contenu de 893).
     let tiree = false;
-    // Place reelle : jusqu'au bas de la fenetre (ancre) ou jusqu'aux 720 px de la barre.
+    // Place reelle : jusqu'au bas de la fenetre (ancre) ou jusqu'aux 780 px de la barre.
     const haut = colonne.getBoundingClientRect().top;
-    const limite = Math.max(160, (ancreMenu ? ancreMenu.h : 720) - haut - 8);
+    const limite = Math.max(160, (ancreMenu ? ancreMenu.h : 780) - haut - 8);
     const bouger = (ev) => {
       if (!tiree && Math.abs(ev.clientY - depart) < 4) return;
       tiree = true;

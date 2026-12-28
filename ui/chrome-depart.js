@@ -93,19 +93,24 @@ function brancherBarre() {
   document.getElementById("btn-moteur").onclick = () => versHote({ m: "ouvrirReglages" });
   document.getElementById("btn-dossier-ext").onclick = () => versHote({ m: "dossierExtensions" });
 
-  // Perdre le focus de la fenetre = clic dans la page : le panneau se referme.
+  // Perdre le focus de la fenetre = clic dans la page : le panneau se referme. Mais l'hote redonne
+  // le focus a la barre pour Ctrl+K, Ctrl+D ou Ctrl+/ : si elle l'avait deja, elle le perd et le
+  // retrouve en quelques millisecondes, et refermait aussitot ce qui venait de s'ouvrir (mesures du
+  // 2026-11-24 et du 2026-12-28). On attend donc de voir s'il revient — et un menu ouvert entre-temps
+  // (clic droit dans le rail) n'est pas celui qu'on quittait.
   window.addEventListener("blur", () => {
-    // Le calque vient de s'ouvrir sur Ctrl+/ : l'hote donne alors le focus a la barre, et ce
-    // passage produit un « blur » qui le refermait aussitot (mesure du 2026-11-24, banc des menus).
-    if (calqueVisible && Date.now() - calqueOuvertA < 400) return;
-    if (panneauOuvert) fermerPanneau();
-    // La saisie est abandonnee : le champ reprend l'adresse reelle de la page tout de suite,
-    // sans attendre la prochaine poussee d'etat.
-    const c = champ();
-    if (document.activeElement === c) {
-      c.blur();
-      if (etat) c.value = etat.interne ? "" : etat.url;
-    }
+    const quitte = numeroPanneau;
+    setTimeout(() => {
+      if (document.hasFocus()) return;
+      if (panneauOuvert && numeroPanneau === quitte) fermerPanneau();
+      // La saisie est abandonnee : le champ reprend l'adresse reelle de la page tout de suite,
+      // sans attendre la prochaine poussee d'etat.
+      const c = champ();
+      if (document.activeElement === c) {
+        c.blur();
+        if (etat) c.value = etat.interne ? "" : etat.url;
+      }
+    }, 60);
   });
 }
 

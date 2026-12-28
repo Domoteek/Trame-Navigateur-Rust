@@ -579,7 +579,7 @@ function ligneOnglet(o) {
     // Hauteur du clic : le menu s'ouvre a cote de l'onglet, pas en haut a droite.
     versHote({ m: "menuPage", id: o.id, y: Math.round(e.clientY) });
   };
-  d.title += "\nMaj+clic : à côté de la page affichée · clic droit : rendez-vous, guet…";
+  d.title += "\nMaj+clic : à côté de la page affichée · clic droit : rendez-vous, déplacer, épingler…";
   d.addEventListener("dragstart", (e) => {
     e.dataTransfer.setData("text/plain", String(o.id));
     e.dataTransfer.effectAllowed = "move";

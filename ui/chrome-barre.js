@@ -12,7 +12,6 @@ let pageVisible = false;
 let ancreMenu = null;
 let commandesVisibles = false;
 let calqueVisible = false;
-let calqueOuvertA = 0;
 let signaturePage = "";
 let lecturesAttendues = false;
 let panneauOuvert = false;
@@ -60,17 +59,28 @@ function ouvrirPanneau() {
   ajusterHauteur();
 }
 
+/** La fenetre d'un favori enregistre ce qui a ete tape, quelle que soit la facon de la quitter
+ *  (Entree, clic dans la page, autre menu) — sauf Echap et « Supprimer », qui l'ont videe. */
+function garderFavoriOuvert() {
+  if (!carteFavoriOuverte) return;
+  const c = carteFavoriOuverte;
+  carteFavoriOuverte = null;
+  c.enregistrer();
+}
+
 function fermerPanneau() {
-  // La fenetre d'un favori enregistre ce qui a ete tape, quelle que soit la facon de la quitter
-  // (Entree, clic dans la page, autre menu) — sauf Echap et « Supprimer », qui l'ont videe.
-  if (carteFavoriOuverte) {
-    const c = carteFavoriOuverte;
-    carteFavoriOuverte = null;
-    c.enregistrer();
-  }
+  garderFavoriOuvert();
   if (!panneauOuvert) return;
-  panneauOuvert = false;
   versHote({ m: "panneau", open: false });
+  rangerPanneau();
+  champ().blur();
+}
+
+/** Oublie TOUT ce que le panneau montrait. Aussi quand c'est l'hote qui l'a ferme (clic dans la
+ *  page) : `pageVisible` restait vrai, et les boutons « … » et puzzle croyaient ensuite refermer un
+ *  menu deja ferme — ils ne repondaient plus du tout (Clement, 2026-12-28, 0.4.163). */
+function rangerPanneau() {
+  panneauOuvert = false;
   document.getElementById("panneau").hidden = true;
   document.getElementById("extensions").hidden = true;
   document.getElementById("menu-page").hidden = true;
@@ -80,7 +90,6 @@ function fermerPanneau() {
   pageVisible = false;
   commandesVisibles = false;
   calqueVisible = false;
-  champ().blur();
 }
 
 function demander() {
@@ -353,7 +362,10 @@ function rendreExtensions(s) {
   const zone = document.getElementById("extensions");
   document.getElementById("resultats").hidden = true;
   document.getElementById("menu-commandes").hidden = true;
+  // Le menu « … » aussi : passer de l'un a l'autre les empilait (2026-12-28).
+  document.getElementById("menu-page").hidden = true;
   commandesVisibles = false;
+  pageVisible = false;
   zone.hidden = false;
   extensionsVisibles = true;
 
@@ -767,8 +779,8 @@ function rendreBarre(s) {
   badgePage.textContent = carnet.guetsNonVus || "";
 
   if (!s.panneau && panneauOuvert && s.panneauNumero === numeroPanneau) {
-    panneauOuvert = false;
-    document.getElementById("panneau").hidden = true;
+    garderFavoriOuvert();
+    rangerPanneau();
   }
   if (extensionsVisibles) rendreExtensions(s);
   if (pageVisible) rendreMenuPage(s);
@@ -781,9 +793,9 @@ let cibleMenu = null; // onglet clique dans le rail ; null : la page affichee (b
 function ouvrirMenuPage(ancre) {
   ancreMenu = ancre && typeof ancre.y === "number" ? ancre : null;
   cibleMenu = ancre && ancre.cible ? ancre.cible : null;
-  // Un menu rouvert repart replie : « Plus… » et « Déplacer vers un fil » ne se souviennent
+  // Un menu rouvert repart replie : « Plus… », les rendez-vous et « Déplacer vers un fil » ne se souviennent
   // pas de l'ouverture precedente (comme les menus de Windows).
-  replies = { plus: false, fils: false };
+  replies = { plus: false, fils: false, rdv: false };
   // Un menu et le panneau d'une extension occupent le meme coin : sans cela, le panneau restait
   // ouvert SOUS le menu — deux popups de largeurs differentes superposes, d'ou l'effet de
   // decalage signale par Clement le 2026-12-13. Le bouton « … » ouvre ce menu-ci sans passer par
