@@ -16,6 +16,10 @@ let calqueOuvertA = 0;
 let signaturePage = "";
 let lecturesAttendues = false;
 let panneauOuvert = false;
+/* Numero de la derniere ouverture du panneau, renvoye par l'hote dans son etat. Un etat « ferme »
+   parti AVANT l'ouverture arrivait apres elle : le menu d'un onglet se cachait et la barre restait
+   agrandie, vide (clic droit, 2026-12-28). Un etat d'une ouverture precedente ne ferme donc rien. */
+let numeroPanneau = 0;
 // Signatures de rendu : une poussee d'etat qui ne change rien ne doit rien reconstruire.
 // Sans cela, chaque defilement de page (une poussee toutes les 400 ms) reconstruisait tout le
 // rail — dizaines de noeuds, favicons recharges — et le CPU du moteur suivait.
@@ -36,14 +40,15 @@ function ouvrirPanneau() {
   // Tout autre contenu du panneau remplace le calque des raccourcis.
   calqueVisible = false;
   document.getElementById("calque-raccourcis").hidden = true;
+  numeroPanneau += 1;
+  // La mesure qui suit doit toujours partir, meme identique a la precedente : elle porte le numero,
+  // et le message d'ouverture sans zone EFFACE la zone cote hote, qui replafonne alors la barre a
+  // 72 % de la fenetre — rouvrir le meme menu le coupait net a mi-hauteur (2026-11-23, 0.4.57).
+  derniereHauteur = 0;
+  derniereCle = "";
   if (!panneauOuvert) {
     panneauOuvert = true;
-    versHote({ m: "panneau", open: true });
-    // Ce message sans zone EFFACE la zone cote hote, qui replafonne alors la barre a 72 % de la
-    // fenetre. La mesure qui suit doit donc toujours partir, meme identique a celle d'avant la
-    // fermeture : sans cela, rouvrir le meme menu le coupait net a mi-hauteur (2026-11-23, 0.4.57).
-    derniereHauteur = 0;
-    derniereCle = "";
+    versHote({ m: "panneau", open: true, n: numeroPanneau });
     document.getElementById("panneau").hidden = false;
     // Pas de requete ici : c'est la saisie (focus, frappe) qui la declenche. Sans cela,
     // cliquer sur ◇ affichait la liste des extensions puis la remplacait aussitot par des
@@ -136,7 +141,7 @@ function ajusterHauteur() {
     if (Math.abs(total - derniereHauteur) < 4 && cle === derniereCle) return;
     derniereHauteur = total;
     derniereCle = cle;
-    versHote({ m: "panneau", open: true, hauteur: total, zone });
+    versHote({ m: "panneau", open: true, n: numeroPanneau, hauteur: total, zone });
   }, 30);
 }
 
@@ -761,7 +766,7 @@ function rendreBarre(s) {
   badgePage.hidden = !carnet.guetsNonVus;
   badgePage.textContent = carnet.guetsNonVus || "";
 
-  if (!s.panneau && panneauOuvert) {
+  if (!s.panneau && panneauOuvert && s.panneauNumero === numeroPanneau) {
     panneauOuvert = false;
     document.getElementById("panneau").hidden = true;
   }
@@ -782,8 +787,9 @@ function ouvrirMenuPage(ancre) {
   // Un menu et le panneau d'une extension occupent le meme coin : sans cela, le panneau restait
   // ouvert SOUS le menu — deux popups de largeurs differentes superposes, d'ou l'effet de
   // decalage signale par Clement le 2026-12-13. Le bouton « … » ouvre ce menu-ci sans passer par
-  // l'hote, donc la fermeture part d'ici (`chromePopup` sur le panneau ouvert le bascule).
-  if (etat && etat.panneauExtension) versHote({ m: "chromePopup", id: etat.panneauExtension });
+  // l'hote, donc la fermeture part d'ici (`chromePopup` sur le panneau ouvert le bascule). Pour un
+  // clic droit dans le rail (`ancre`), l'hote l'a deja ferme : basculer le ROUVRIRAIT.
+  if (!ancre && etat && etat.panneauExtension) versHote({ m: "chromePopup", id: etat.panneauExtension, menu: true });
   ouvrirPanneau();
   extensionsVisibles = false;
   commandesVisibles = false;

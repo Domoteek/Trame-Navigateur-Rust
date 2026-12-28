@@ -3089,6 +3089,18 @@ Signalé par Clément : Gmail de nouveau sans icônes, logo ni photo, F5 sans ef
 **Éprouvé** : `outils/eprouver-images-manquantes.mjs`, pages locales. La vraie panne de Gmail n'a pas été
 reproduite : rien ne prouve encore que la relance la répare. Lire la ligne au journal la prochaine fois.
 
+### Clic droit sur un onglet : un grand rectangle vide (2026-12-28, 0.4.162)
+
+Signalé par Clément sur la 0.4.161. Le clic droit fait envoyer un état « panneau fermé », qui pouvait arriver
+juste APRÈS l'ouverture du menu : la barre le cachait et restait agrandie, vide, à 72 % de la fenêtre.
+
+- Chaque ouverture du panneau porte un numéro (`numeroPanneau`, `panneauNumero` dans l'état) : la barre
+  ignore une fermeture d'avant son ouverture.
+- Clic droit pendant qu'une fenêtre d'extension est ouverte : elle se ferme, elle n'est plus rouverte.
+
+**Éprouvé** : `outils/eprouver-menu-onglet.mjs` (vrai clic droit, barre occupée, extension ouverte ; 9 échecs
+sur la 0.4.161). Il n'était pas dans `tout-eprouver.mjs`, il y est désormais.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

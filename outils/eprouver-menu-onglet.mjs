@@ -12,11 +12,16 @@
  *   2. le menu ne deborde jamais de la webview qui le porte ;
  *   3. le menu reste visible a chaque clic.
  *
+ * Depuis le 2026-12-28 (0.4.161, « le clic droit sur un onglet ne fonctionne plus ») : un VRAI clic
+ * droit a la souris, barre occupee (un etat « panneau ferme », parti avant l'ouverture, cachait le
+ * menu en laissant un grand rectangle vide), fenetre d'extension ouverte, et bouton « … ».
+ *
  * Usage : node outils/eprouver-menu-onglet.mjs
  * Code de retour : 0 si les trois tiennent, 1 sinon.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -33,10 +38,22 @@ const ok = (condition, quoi) => {
   if (!condition) echecs += 1;
 };
 
+// Une extension d'essai, pour ouvrir sa fenetre avant le clic droit.
+const cle = generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ type: "spki", format: "der" });
+const EXTENSION = [...createHash("sha256").update(cle).digest("hex").slice(0, 32)]
+  .map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+const dossierExt = join(profil, "extensions-chrome", EXTENSION);
+mkdirSync(dossierExt, { recursive: true });
+writeFileSync(join(dossierExt, "manifest.json"), JSON.stringify({
+  manifest_version: 3, name: "essai menu", version: "1.0", key: cle.toString("base64"), action: { default_popup: "popup.html" },
+}));
+writeFileSync(join(dossierExt, "popup.html"), `<!doctype html><body style="width:300px;height:200px">essai</body>`);
+
 const enfant = spawn(BINAIRE, [], {
   env: {
     ...process.env,
     TRAME_PROFIL: profil,
+    TRAME_CACHEE: "1", // ne prend pas le focus de Clement
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
   },
   stdio: "ignore",
@@ -125,9 +142,58 @@ try {
     await pause(1000);
     const m = await mesurer();
     ok(
-      m.visible && m.bas <= m.viewport && m.viewport >= 200,
+      m.visible && m.haut > 100 && m.bas <= m.viewport && m.viewport >= 200,
       `réouverture ${essai} : le menu tient dans la barre (${m.bas} ≤ ${m.viewport})`
     );
+  }
+
+  // ---- 2026-12-28 : un vrai clic droit, dans les conditions qui le cassaient.
+  const refermer = async () => {
+    await barre.evaluer(`fermerPanneau(), true`);
+    await pause(500);
+  };
+  const clicDroit = async () => {
+    const pt = await rail.evaluer(`(() => {
+      const r = document.querySelector(".onglet").getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await rail.envoyer("Input.dispatchMouseEvent", { type, ...pt, button: "right", buttons: type === "mousePressed" ? 2 : 0, clickCount: 1 });
+    }
+  };
+  const menuTient = async (quoi) => {
+    const m = await mesurer();
+    ok(m.visible && m.haut > 100 && m.bas <= m.viewport, `${quoi} : le menu est dessiné en entier (menu ${m.haut} px, barre ${m.viewport} px)`);
+  };
+  await refermer();
+  await clicDroit();
+  await pause(900);
+  await menuTient("vrai clic droit");
+  for (let essai = 1; essai <= 3; essai += 1) {
+    await refermer();
+    // La barre calcule pendant 500 ms : tout ce que Trame lui envoie l'attend, dans l'ordre.
+    await barre.evaluer(`setTimeout(() => { const fin = Date.now() + 500; while (Date.now() < fin); }, 0), true`);
+    await clicDroit();
+    await pause(1500);
+    await menuTient(`barre occupée, essai ${essai}`);
+  }
+  await refermer();
+  ok((await barre.evaluer("window.innerHeight")) < 120, "menu refermé : la barre reprend sa hauteur");
+
+  const journal = () => (existsSync(join(profil, "trame.log")) ? readFileSync(join(profil, "trame.log"), "utf8") : "");
+  for (let i = 0; i < 60 && !journal().includes(`Ajout de ${EXTENSION} fait`); i += 1) await pause(200);
+  const extensionAffichee = () => barre.evaluer("!!(etat && etat.panneauExtension)");
+  for (const [quoi, geste] of [
+    ["clic droit, fenêtre d'extension ouverte", clicDroit],
+    ["bouton « … », fenêtre d'extension ouverte", () => barre.evaluer(`document.getElementById("btn-page").click(), true`)],
+  ]) {
+    await barre.evaluer(`window.ipc.postMessage(JSON.stringify({ m: "chromePopup", id: "${EXTENSION}" })), true`);
+    await pause(1200);
+    ok(await extensionAffichee(), "la fenêtre de l'extension est ouverte");
+    await geste();
+    await pause(1200);
+    await menuTient(quoi);
+    ok(!(await extensionAffichee()), "et la fenêtre de l'extension s'est fermée");
+    await refermer();
   }
 
   // ---- la hauteur choisie a la poignee : ni un clic ne l'enregistre, ni une valeur perimee

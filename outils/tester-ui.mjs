@@ -2534,9 +2534,13 @@ async function suite() {
     await p.click("#btn-page");
     egal(
       (await messages(p)).filter((m) => m.m === "chromePopup"),
-      [{ m: "chromePopup", id: "bw" }],
+      [{ m: "chromePopup", id: "bw", menu: true }],
       "le panneau se referme avant que le menu s'ouvre"
     );
+    // Clic droit dans le rail : l'hote l'a deja fermee, la basculer la rouvrirait (2026-12-28).
+    await vider(p);
+    await p.evaluate(() => window.trame.menuPage({ y: 150, h: 900, cible: 1 }));
+    verifier(!(await messages(p)).some((m) => m.m === "chromePopup"), "clic droit : la fenêtre de l'extension n'est pas rouverte");
     await p.close();
   });
 
