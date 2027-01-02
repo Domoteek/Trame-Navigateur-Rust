@@ -3120,6 +3120,16 @@ Signalé par Clément sur la 0.4.163 : les rendez-vous de la Notice introuvables
 **Éprouvé** : `outils/eprouver-fonctions.mjs`, nouveau : chaque bouton et chaque raccourci de la Notice, deux
 fois de suite. Hors de ce banc : Ctrl+F, Ctrl+P, F12, la vidéo flottante et la livraison réelle d'un rendez-vous à l'heure.
 
+### Adresses du réseau local en http (2027-01-02, 0.4.165)
+
+Signalé par Clément sur la 0.4.164 : `192.168.1.11:8720` tapé sans schéma donnait ERR_SSL_PROTOCOL_ERROR.
+
+- `normaliser_avec` mettait `https://` à tout sauf `localhost`. `local_sans_tls` (`src/urls.rs`) met `http://`
+  aux adresses IPv4 privées et aux noms en `.local`, `.lan`, `.home.arpa`.
+- Les ports d'administration chiffrés (443, 4443, 8006, 8007, 8443, 9443) restent en `https://`.
+
+**Éprouvé** : test `saisies` de `src/urls.rs`.
+
 ## 12. Où lire quoi
 
 | Question | Réponse |

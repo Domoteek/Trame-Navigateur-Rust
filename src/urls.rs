@@ -70,12 +70,28 @@ pub fn interne_chromium(url: &str) -> bool {
     .any(|schema| minuscule.starts_with(schema))
 }
 
+/// Vrai si la saisie vise un appareil du reseau local qui ne parle sans doute pas TLS.
+///
+/// `192.168.1.11:8720` partait en `https://` et finissait en ERR_SSL_PROTOCOL_ERROR. Les ports
+/// d'administration habituellement chiffres (OPNsense, Proxmox, Portainer...) restent en `https://`.
+fn local_sans_tls(saisie: &str) -> bool {
+    let autorite = saisie.split(['/', '?', '#']).next().unwrap_or(saisie).to_ascii_lowercase();
+    let (hote, port) = autorite.split_once(':').unwrap_or((autorite.as_str(), ""));
+    if matches!(port, "443" | "4443" | "8006" | "8007" | "8443" | "9443") {
+        return false;
+    }
+    match hote.parse::<std::net::Ipv4Addr>() {
+        Ok(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        Err(_) => [".local", ".lan", ".home.arpa"].iter().any(|fin| hote.ends_with(fin)),
+    }
+}
+
 /// Transforme une saisie en URL navigable, avec le moteur choisi.
 ///
 /// Regles, dans l'ordre :
 /// 1. vide -> page d'accueil interne ;
 /// 2. schema explicite -> conserve tel quel ;
-/// 3. forme `hote[:port][/chemin]` sans espace -> `https://` ;
+/// 3. forme `hote[:port][/chemin]` sans espace -> `https://`, ou `http://` sur le reseau local ;
 /// 4. sinon -> recherche sur le moteur choisi.
 pub fn normaliser_avec(saisie: &str, moteur_id: &str) -> String {
     let s = saisie.trim();
@@ -97,7 +113,7 @@ pub fn normaliser_avec(saisie: &str, moteur_id: &str) -> String {
     }
 
     if ressemble_a_un_hote(s) {
-        let prefixe = if s.starts_with("localhost") { "http://" } else { "https://" };
+        let prefixe = if s.starts_with("localhost") || local_sans_tls(s) { "http://" } else { "https://" };
         return format!("{prefixe}{s}");
     }
 
@@ -384,6 +400,13 @@ mod tests {
         assert_eq!(normaliser("example.com"), "https://example.com");
         assert_eq!(normaliser("localhost:3080"), "http://localhost:3080");
         assert_eq!(normaliser("https://a.fr/x"), "https://a.fr/x");
+        // Reseau local : http, sauf les ports d'administration chiffres.
+        assert_eq!(normaliser("192.168.1.11:8720"), "http://192.168.1.11:8720");
+        assert_eq!(normaliser("192.168.1.11:8720/controle"), "http://192.168.1.11:8720/controle");
+        assert_eq!(normaliser("homeassistant.local:8123"), "http://homeassistant.local:8123");
+        assert_eq!(normaliser("192.168.1.5:8006"), "https://192.168.1.5:8006");
+        assert_eq!(normaliser("192.168.1.1:4443"), "https://192.168.1.1:4443");
+        assert_eq!(normaliser("8.8.8.8"), "https://8.8.8.8");
         assert!(normaliser("combien d onglets").starts_with("https://www.perplexity.ai/search?q="));
         assert_eq!(domaine_enregistrable("https://fr.wikipedia.org/wiki/X"), "wikipedia.org");
         assert_eq!(domaine_enregistrable("https://news.bbc.co.uk/x"), "bbc.co.uk");
